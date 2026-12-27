@@ -9,8 +9,6 @@
 ## Live Portal
 
 - **GitHub Pages:** [`https://nikhilgajam.github.io/ComputerConcepts/`](https://nikhilgajam.github.io/ComputerConcepts/)
-- **Repository:** [`https://github.com/nikhilgajam/ComputerConcepts`](https://github.com/nikhilgajam/ComputerConcepts)
-- **Root Portal (`index.html`):** [`./index.html`](index.html)
 
 ### Quick Index
 
