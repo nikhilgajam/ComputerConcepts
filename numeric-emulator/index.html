@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Numerical Methods &amp; Scientific Computing Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); background: #0b0f17; border: 1px solid var(--border); padding: 3px 8px; border-radius: 4px; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+    .slider-field { display: flex; flex-direction: column; gap: 4px; }
+    .slider-field label { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .slider-field label code { color: var(--accent); font-family: var(--font-mono); font-size: 11.5px; text-transform: none; }
+    .status-banner { padding: 10px 14px; border-radius: 7px; border: 1px solid var(--border-strong); font-family: var(--font-mono); font-size: 12.5px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: #0c121c; color: var(--text-secondary); }
+    .status-banner.ok { background: rgba(52,211,153,0.1); border-color: #34d399; color: #6ee7b7; }
+    .status-banner.warn { background: rgba(251,191,36,0.1); border-color: #fbbf24; color: #fde68a; }
+    .status-banner.err { background: rgba(251,113,133,0.12); border-color: #fb7185; color: #fda4af; }
+    .status-verdict { font-size: 13.5px; font-weight: 800; letter-spacing: 0.02em; }
+    .mat-bracket { display: inline-grid; gap: 5px; padding: 9px 12px; border-left: 2.5px solid var(--accent); border-right: 2.5px solid var(--indigo); border-radius: 4px; background: #080c13; }
+    .mat-cell-in { width: 64px; text-align: center; font-family: var(--font-mono); font-size: 12.5px; padding: 4px 3px; }
+    .mat-static { display: inline-grid; gap: 4px 10px; padding: 7px 11px; border-left: 2px solid var(--accent); border-right: 2px solid var(--indigo); border-radius: 4px; background: #080c13; font-family: var(--font-mono); font-size: 12px; }
+    .mat-static span { text-align: right; min-width: 44px; color: #f1f5f9; }
+    .mat-static span.zero { color: #334155; }
+    .sparse-grid { display: grid; grid-template-columns: repeat(6, minmax(40px, 1fr)); gap: 5px; max-width: 390px; }
+    .sp-cell { height: 42px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 13px; font-weight: 700; border-radius: 5px; border: 1px solid var(--border); background: #0a0f18; color: #334155; cursor: pointer; user-select: none; transition: border-color 0.1s, background 0.1s; }
+    .sp-cell:hover { border-color: var(--accent); }
+    .sp-cell.nz { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.65); color: #f8fafc; }
+    .sp-cell.nz-neg { background: rgba(251, 113, 133, 0.18); border-color: rgba(251, 113, 133, 0.65); color: #fecdd3; }
+    .arr-strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+    .arr-box { min-width: 30px; padding: 3px 6px; border-radius: 4px; font-family: var(--font-mono); font-size: 11.5px; text-align: center; background: #090d14; border: 1px solid var(--border-strong); color: #e2e8f0; }
+    .arr-box.hi { border-color: var(--accent); background: var(--accent-dim); color: #7dd3fc; font-weight: 700; }
+    .arr-box.ptr { border-color: var(--amber); background: var(--amber-dim); color: #fde68a; font-weight: 700; }
+    .arr-box.idx { border-color: var(--green); background: var(--green-dim); color: #6ee7b7; font-weight: 700; }
+    .tut-check-lbl { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+    .tut-check-lbl input { accent-color: var(--green); width: 15px; height: 15px; cursor: pointer; }
+    .plot-interactive { cursor: crosshair; }
+    .compact-tbl { max-height: 280px; overflow-y: auto; }
+    .inline-vec { display: flex; flex-direction: column; gap: 5px; }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">f(x)</div>
+          <div class="brand-text">
+            <span class="brand-title">Numerical Methods Studio</span>
+            <span class="brand-sub">Roots, Quadrature, ODEs, Splines, Linear Solvers, Conditioning, Sparse &amp; Finite Diff</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">EXACT ENGINE</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Calculus &amp; Solvers</div>
+        <button class="nav-item active" data-view="roots"><span class="nav-icon">f=0</span><div><div class="nav-label">Root-Finding</div><div class="nav-sub">Bisection, Newton, Secant</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="quad"><span class="nav-icon">&int;dx</span><div><div class="nav-label">Numerical Integration</div><div class="nav-sub">Riemann, Trap, Simpson, GL</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="ode"><span class="nav-icon">y&prime;</span><div><div class="nav-label">ODE Solvers &amp; Stiff</div><div class="nav-sub">Euler, Midpoint, RK4</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="interp"><span class="nav-icon">P<sub>n</sub></span><div><div class="nav-label">Interpolation &amp; Splines</div><div class="nav-sub">Runge, Chebyshev, Cubic</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Linear Algebra &amp; Error</div>
+        <button class="nav-item" data-view="linear"><span class="nav-icon">LU</span><div><div class="nav-label">Linear Systems</div><div class="nav-sub">PA=LU, Cholesky, Jacobi</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="cond"><span class="nav-icon">&kappa;(A)</span><div><div class="nav-label">Conditioning &amp; Error</div><div class="nav-sub">Hilbert, Cancel, Kahan</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="sparse"><span class="nav-icon">CSR</span><div><div class="nav-label">Sparse Formats</div><div class="nav-sub">Dense, COO, CSR, CSC</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="fd"><span class="nav-icon">&Delta;/h</span><div><div class="nav-label">Finite Diff U-Curve</div><div class="nav-sub">Fwd, Central, Complex-Step</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: ROOT-FINDING ===================== -->
+        <div class="view active" id="view-roots">
+          <div class="view-head">
+            <div>
+              <h2>Root-Finding Comparator &mdash; Bisection, Newton&ndash;Raphson &amp; Secant</h2>
+              <p>Compare bracketed linear safety (<code>p = 1</code>), superlinear secant (<code>p &approx; 1.618</code>), and quadratic Newton (<code>p = 2</code>) &mdash; including flat-derivative limit-cycle traps.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs root-preset active" data-preset="sqrt2">x&sup2; &minus; 2 (&radic;2)</button>
+              <button class="btn btn-ghost btn-xs root-preset" data-preset="cubic">x&sup3; &minus; x &minus; 2</button>
+              <button class="btn btn-ghost btn-xs root-preset" data-preset="cosx">cos(x) &minus; x</button>
+              <button class="btn btn-ghost btn-xs root-preset" data-preset="exp3x">e&#739; &minus; 3x</button>
+              <button class="btn btn-warn btn-xs root-preset" data-preset="flat">Flat Pitfall!</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span id="rootExprTitle">f(x) = x&sup2; &minus; 2</span><span class="tag" id="rootExactTag">exact &approx; 1.4142135624</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Bracket a</label><input id="rootA" type="number" step="0.1" value="1" /></div>
+                <div class="field"><label>Bracket b</label><input id="rootB" type="number" step="0.1" value="2" /></div>
+                <div class="field"><label>Initial x&#8320; (Newton / Secant)</label><input id="rootX0" type="number" step="0.1" value="1.5" /></div>
+                <div class="field"><label>Initial x&#8321; (Secant)</label><input id="rootX1" type="number" step="0.1" value="1.9" /></div>
+                <div class="field"><label>Tolerance</label>
+                  <select id="rootTol">
+                    <option value="1e-6">1e-6</option>
+                    <option value="1e-10">1e-10</option>
+                    <option value="1e-12" selected>1e-12</option>
+                    <option value="1e-14">1e-14</option>
+                  </select>
+                </div>
+                <div class="field"><label>Inspect Step (k)</label><input id="rootStepSlider" type="range" min="1" max="8" value="2" /></div>
+              </div>
+              <div class="small muted mt-8" id="rootNote"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="rootKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Function Plot &amp; Tangent / Secant / Bracket Step</span>
+                <div class="legend-row">
+                  <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>f(x)</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span>Newton Tangent</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span>Secant</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#c084fc"></span>Bracket</span>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <svg id="rootPlotSvg" class="svg-box" viewBox="0 0 640 310"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <span>Log-Error Convergence Rate (|x&#8345; &minus; r|)</span>
+                <span class="tag indigo">Linear vs 1.618 vs Quadratic</span>
+              </div>
+              <div class="card-body tight">
+                <svg id="rootConvSvg" class="svg-box" viewBox="0 0 640 310"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Iteration Trace Table</span>
+              <div class="btn-group">
+                <button class="btn btn-xs btn-seg active root-tbl-tab" data-method="newton">Newton&ndash;Raphson</button>
+                <button class="btn btn-xs btn-seg root-tbl-tab" data-method="secant">Secant</button>
+                <button class="btn btn-xs btn-seg root-tbl-tab" data-method="bisection">Bisection</button>
+              </div>
+            </div>
+            <div class="card-body tight compact-tbl">
+              <div class="table-wrap" id="rootTableWrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: NUMERICAL INTEGRATION ===================== -->
+        <div class="view" id="view-quad">
+          <div class="view-head">
+            <div>
+              <h2>Numerical Integration &mdash; Riemann, Trapezoid, Simpson&rsquo;s 1/3 &amp; Gauss&ndash;Legendre</h2>
+              <p>Visualize shaded quadrature approximations and measure exact log&ndash;log convergence slopes: <code>O(h)</code>, <code>O(h&sup2;)</code>, <code>O(h&#8308;)</code>, and spectral Gauss&ndash;Legendre.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs quad-preset active" data-preset="sin">sin(x) [0, &pi;]</button>
+              <button class="btn btn-ghost btn-xs quad-preset" data-preset="gauss">e&#8315;&#739;&sup2; [0, 2]</button>
+              <button class="btn btn-ghost btn-xs quad-preset" data-preset="atan">1/(1+x&sup2;) [0, 1]</button>
+              <button class="btn btn-ghost btn-xs quad-preset" data-preset="poly">x&sup3;&minus;2x+4 [0, 3]</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span id="quadTitle">Integrand: sin(x) on [0, &pi;]</span><span class="tag ok" id="quadExactTag">Exact = 2</span></div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div class="slider-field">
+                  <label>Subintervals N <code id="quadNVal">8</code></label>
+                  <input id="quadN" type="range" min="2" max="64" step="2" value="8" />
+                </div>
+                <div class="field">
+                  <label>Shaded Plot Method</label>
+                  <div class="btn-group">
+                    <button class="btn btn-sm btn-seg quad-vis" data-vis="riemann">Riemann</button>
+                    <button class="btn btn-sm btn-seg quad-vis" data-vis="trapezoid">Trapezoid</button>
+                    <button class="btn btn-sm btn-seg active quad-vis" data-vis="simpson">Simpson 1/3</button>
+                    <button class="btn btn-sm btn-seg quad-vis" data-vis="gauss">Gauss Nodes</button>
+                  </div>
+                </div>
+              </div>
+              <div class="small muted mt-8" id="quadNote"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="quadKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Shaded Area Approximation</span><span class="tag" id="quadVisTag">Simpson's 1/3</span></div>
+              <div class="card-body tight">
+                <svg id="quadAreaSvg" class="svg-box" viewBox="0 0 640 310"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Error vs N (Log&ndash;Log Slope)</span><span class="tag purple" id="quadSlopeTag">Slopes</span></div>
+              <div class="card-body tight">
+                <svg id="quadConvSvg" class="svg-box" viewBox="0 0 640 310"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: ODE SOLVERS ===================== -->
+        <div class="view" id="view-ode">
+          <div class="view-head">
+            <div>
+              <h2>ODE Solvers &mdash; Forward Euler, Midpoint (RK2), Classical RK4 &amp; Stiff Trap</h2>
+              <p>Compare numerical trajectories against exact analytical solutions and trigger the explicit stability explosion when <code>|1 + h&lambda;| &gt; 1</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs ode-preset active" data-preset="decay">y&prime; = &minus;y</button>
+              <button class="btn btn-ghost btn-xs ode-preset" data-preset="growth">y&prime; = y</button>
+              <button class="btn btn-ghost btn-xs ode-preset" data-preset="logistic">Logistic</button>
+              <button class="btn btn-ghost btn-xs ode-preset" data-preset="oscillator">Damped Osc.</button>
+              <button class="btn btn-warn btn-xs ode-preset" data-preset="stiff">Stiff y&prime;=&minus;15y!</button>
+            </div>
+          </div>
+
+          <div id="odeBanner" class="status-banner ok">
+            <span class="status-verdict" id="odeBannerTitle">STABLE REGION</span>
+            <span id="odeBannerDetail">Step size well within explicit stability limit</span>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span id="odeEqTitle">y&prime; = &minus;y, y(0) = 1</span><span class="tag" id="odeLimitTag">Euler limit: h &le; 2.00</span></div>
+            <div class="card-body">
+              <div class="slider-field">
+                <label>Step Size h <code id="odeHVal">0.400</code></label>
+                <input id="odeH" type="range" min="0.05" max="1.5" step="0.01" value="0.4" />
+              </div>
+              <div class="small muted mt-8" id="odeNote"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="odeKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Trajectory Comparison: Exact vs Euler vs Midpoint vs RK4</span>
+              <div class="legend-row">
+                <span class="legend-item"><span class="legend-dot" style="background:#f8fafc"></span>Exact</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#fb7185"></span>Euler O(h)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span>Midpoint O(h&sup2;)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span>RK4 O(h&#8308;)</span>
+              </div>
+            </div>
+            <div class="card-body tight">
+              <svg id="odePlotSvg" class="svg-box" viewBox="0 0 960 350"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: INTERPOLATION & SPLINES ===================== -->
+        <div class="view" id="view-interp">
+          <div class="view-head">
+            <div>
+              <h2>Polynomial Interpolation, Runge&rsquo;s Phenomenon &amp; Natural Cubic Splines</h2>
+              <p>Click the plot to add custom points (or drag existing points vertically) &mdash; see equispaced Lagrange explode while Chebyshev nodes and <code>C&sup2;</code> Cubic Splines stay smooth.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs interp-preset active" data-preset="runge">Runge 1/(1+25x&sup2;)</button>
+              <button class="btn btn-ghost btn-xs interp-preset" data-preset="step">Sharp Step</button>
+              <button class="btn btn-ghost btn-xs interp-preset" data-preset="sine">sin(&pi;x)</button>
+              <button class="btn btn-danger btn-xs" id="interpResetBtn">Reset Points</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Controls</span><span class="tag" id="interpModeTag">Preset Nodes</span></div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div class="slider-field">
+                  <label>Number of Nodes n <code id="interpNVal">11</code></label>
+                  <input id="interpN" type="range" min="3" max="19" step="2" value="11" />
+                </div>
+                <div class="row-gap" style="align-items:flex-end;">
+                  <label class="check-row"><input type="checkbox" id="chkEqPoly" checked /> Equispaced Lagrange</label>
+                  <label class="check-row"><input type="checkbox" id="chkChPoly" checked /> Chebyshev Lagrange</label>
+                  <label class="check-row"><input type="checkbox" id="chkSpline" checked /> Natural Cubic Spline</label>
+                </div>
+              </div>
+              <div class="small muted mt-8" id="interpNote"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="interpKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Interpolation Canvas (drag dots or click empty area to add)</span>
+              <div class="legend-row">
+                <span class="legend-item"><span class="legend-dot" style="background:#94a3b8"></span>True f(x)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#fb7185"></span>Equispaced P(x)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>Chebyshev P(x)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span>Cubic Spline</span>
+              </div>
+            </div>
+            <div class="card-body tight">
+              <svg id="interpSvg" class="svg-box plot-interactive" viewBox="0 0 960 370"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: LINEAR SYSTEMS ===================== -->
+        <div class="view" id="view-linear">
+          <div class="view-head">
+            <div>
+              <h2>Linear Systems &mdash; Direct PA = LU, Cholesky &amp; Iterative Jacobi / Gauss&ndash;Seidel</h2>
+              <p>Edit <code>A</code> and <code>b</code> live to compare direct factorization against iterative residual convergence <code>&#8214;b &minus; Ax&#8317;&#7503;&#8318;&#8214;&#8322; / &#8214;b&#8214;&#8322;</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs lin-preset active" data-preset="spd3">3&times;3 SPD</button>
+              <button class="btn btn-ghost btn-xs lin-preset" data-preset="dom4">4&times;4 Diag-Dom</button>
+              <button class="btn btn-warn btn-xs lin-preset" data-preset="nondom3">3&times;3 Non-Dominant</button>
+              <button class="btn btn-ghost btn-xs lin-preset" data-preset="pivot3">3&times;3 Zero Pivot</button>
+            </div>
+          </div>
+
+          <div id="linBanner" class="status-banner ok">
+            <span class="status-verdict" id="linBannerTitle">STRICTLY DIAGONALLY DOMINANT</span>
+            <span id="linBannerDetail">Iterative solvers guaranteed to converge</span>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>System Ax = b (Editable)</span><button id="btnLinSolve" class="btn btn-run btn-xs">Solve &amp; Compare</button></div>
+              <div class="card-body">
+                <div class="row-gap" style="align-items:center; gap:14px;">
+                  <div>
+                    <div class="small muted mb-8">Matrix A</div>
+                    <div id="linMatA" class="mat-bracket"></div>
+                  </div>
+                  <div class="mono muted" style="font-size:18px;">x =</div>
+                  <div>
+                    <div class="small muted mb-8">Vector b</div>
+                    <div id="linVecB" class="mat-bracket"></div>
+                  </div>
+                </div>
+                <div class="small muted mt-12" id="linNote"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Solution Comparison</span><span class="tag" id="linDetTag">det(A)</span></div>
+              <div class="card-body">
+                <div id="linSummary" class="kv-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Iterative Residual Decay (Log Scale)</span><span class="tag indigo">Jacobi vs Gauss&ndash;Seidel</span></div>
+              <div class="card-body tight">
+                <svg id="linConvSvg" class="svg-box" viewBox="0 0 640 280"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Factorizations: L, U (PA = LU) &amp; Cholesky</span><span class="tag ok" id="linCholTag">SPD</span></div>
+              <div class="card-body" id="linFactorsBox"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: CONDITIONING & CANCELLATION ===================== -->
+        <div class="view" id="view-cond">
+          <div class="view-head">
+            <div>
+              <h2>Condition Number, Catastrophic Cancellation &amp; Floating-Point Error</h2>
+              <p>Watch a <code>0.001</code> rounding tweak explode by <code>&kappa;(A)</code>, then rescue naive formulas via rationalization, Citardauq quadratics, backward sums &amp; Kahan compensation.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs cond-preset active" data-preset="hilbert">2&times;2 Hilbert</button>
+              <button class="btn btn-warn btn-xs cond-preset" data-preset="nearsing">Near-Singular</button>
+              <button class="btn btn-ghost btn-xs cond-preset" data-preset="well">Well-Conditioned</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>2&times;2 Perturbation Demo: Ax = b vs A(x + &delta;x) = b + &delta;b</span><span class="tag" id="condKappaTag">&kappa;&#8322;(A)</span></div>
+            <div class="card-body">
+              <div class="grid-main-side">
+                <div class="row-gap" style="gap:16px; align-items:center;">
+                  <div>
+                    <div class="small muted mb-8">Matrix A</div>
+                    <div class="mat-bracket" style="grid-template-columns:repeat(2,66px);">
+                      <input id="cA" class="mat-cell-in" type="number" step="0.001" value="1" />
+                      <input id="cB" class="mat-cell-in" type="number" step="0.001" value="0.5" />
+                      <input id="cC" class="mat-cell-in" type="number" step="0.001" value="0.5" />
+                      <input id="cD" class="mat-cell-in" type="number" step="0.001" value="0.3333333" />
+                    </div>
+                  </div>
+                  <div>
+                    <div class="small muted mb-8">RHS b</div>
+                    <div class="mat-bracket" style="grid-template-columns:66px;">
+                      <input id="cB1" class="mat-cell-in" type="number" step="0.01" value="1.5" />
+                      <input id="cB2" class="mat-cell-in" type="number" step="0.01" value="1.0" />
+                    </div>
+                  </div>
+                  <div>
+                    <div class="small muted mb-8">Noise &delta;b</div>
+                    <div class="mat-bracket" style="grid-template-columns:66px;">
+                      <input id="cDb1" class="mat-cell-in" type="number" step="0.001" value="0.001" />
+                      <input id="cDb2" class="mat-cell-in" type="number" step="0.001" value="-0.001" />
+                    </div>
+                  </div>
+                </div>
+                <div id="condStatsBox" class="kv-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Cancellation: &radic;(x+1) &minus; &radic;x vs 1/(&radic;(x+1)+&radic;x)</span><span class="tag err">Subtractive Loss</span></div>
+              <div class="card-body tight compact-tbl" id="condSqrtWrap"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Kahan Summation, Citardauq Quadratic &amp; Harmonic Sum</span><span class="tag ok">Stable Forms</span></div>
+              <div class="card-body" id="condStableWrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: SPARSE MATRIX FORMATS ===================== -->
+        <div class="view" id="view-sparse">
+          <div class="view-head">
+            <div>
+              <h2>Sparse Matrix Formats &mdash; Dense vs COO vs CSR vs CSC &amp; SpMV</h2>
+              <p>Click any cell in the <code>6&times;6</code> grid to toggle non-zeros and inspect live <code>values</code>, <code>colIdx</code>, <code>rowPtr</code> arrays, memory savings, and <code>y = Ax</code> trace.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs sp-preset active" data-preset="banded">Banded</button>
+              <button class="btn btn-ghost btn-xs sp-preset" data-preset="diagonal">Diagonal</button>
+              <button class="btn btn-ghost btn-xs sp-preset" data-preset="graph">Graph</button>
+              <button class="btn btn-ghost btn-xs sp-preset" data-preset="random">Random</button>
+              <button class="btn btn-danger btn-xs" id="spClearBtn">Clear</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="spKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Interactive 6&times;6 Sparse Matrix (click cell to cycle 0 &rarr; +val &rarr; &minus;val &rarr; 0)</span><span class="tag" id="spDensityTag">Density</span></div>
+              <div class="card-body">
+                <div class="row-gap" style="gap:20px; align-items:flex-start;">
+                  <div>
+                    <div id="spGrid" class="sparse-grid"></div>
+                  </div>
+                  <div style="flex:1; min-width:220px;">
+                    <div class="small muted mb-8">Vector x (for SpMV y = Ax)</div>
+                    <div id="spVecX" class="row-gap mb-12"></div>
+                    <div class="small muted mb-8">CSR Arrays</div>
+                    <div id="spArraysBox"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>SpMV Check: CSR === Dense === COO</span><span class="tag ok" id="spMatchTag">EXACT MATCH</span></div>
+              <div class="card-body">
+                <div id="spTraceBox" class="box scroll-y"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>COO &amp; CSC Representations</span><span class="tag indigo">Row vs Column Compressed</span></div>
+            <div class="card-body" id="spCooCscBox"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: FINITE DIFFERENCE U-CURVE ===================== -->
+        <div class="view" id="view-fd">
+          <div class="view-head">
+            <div>
+              <h2>Finite Difference Derivatives &amp; Truncation vs Roundoff U-Curve</h2>
+              <p>Sweep step size <code>h = 10&#8315;&sup1; .. 10&#8315;&sup1;&#8310;</code> to witness Forward <code>O(h)</code>, Central <code>O(h&sup2;)</code>, and cancellation-free <strong>Complex-Step</strong> <code>Im(f(x+ih))/h</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs fd-preset active" data-preset="sin">sin(x)</button>
+              <button class="btn btn-ghost btn-xs fd-preset" data-preset="exp">e&#739;</button>
+              <button class="btn btn-ghost btn-xs fd-preset" data-preset="log">ln(x)</button>
+              <button class="btn btn-ghost btn-xs fd-preset" data-preset="expCos">e&#739;/(sin&sup3;+cos&sup3;)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span id="fdTitle">f(x) = sin(x) at x = 1.0</span><span class="tag ok" id="fdExactTag">f&prime;(x)</span></div>
+            <div class="card-body">
+              <div class="row-gap" style="gap:16px; align-items:flex-end;">
+                <div class="field"><label>Evaluation Point x</label><input id="fdX" type="number" step="0.1" value="1.0" class="num-input" /></div>
+                <div class="small muted" id="fdNote" style="flex:1;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="fdKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Absolute Derivative Error vs Step Size h (Log&ndash;Log V-Curve)</span>
+              <div class="legend-row">
+                <span class="legend-item"><span class="legend-dot" style="background:#fb7185"></span>Forward O(h)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#fbbf24"></span>Central O(h&sup2;)</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span>Complex-Step</span>
+              </div>
+            </div>
+            <div class="card-body tight">
+              <svg id="fdPlotSvg" class="svg-box" viewBox="0 0 960 350"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Step Sweep Table (h = 10&#8315;&sup1; .. 10&#8315;&sup1;&#8310;)</span></div>
+            <div class="card-body tight compact-tbl" id="fdTableWrap"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">NUMERIC ACADEMY</span><h2>Numerical Methods Curriculum (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Numerical Analysis Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search Newton, Simpson, RK4, Runge, Chebyshev, LU, Kahan, CSR, Complex-Step..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

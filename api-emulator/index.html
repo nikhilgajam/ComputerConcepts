@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API &amp; Backend Studio — REST, GraphQL, gRPC, OpenAPI, Webhooks &amp; RFC 9457</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact API & Backend Studio enhancements (reusing shared dark theme) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .proto-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .proto-card { background: #0b0f17; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.12s, background 0.12s; }
+    .proto-card:hover { background: var(--bg-hover); }
+    .proto-card.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .proto-card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 700; color: #f8fafc; font-size: 12.6px; }
+    .proto-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-family: var(--font-mono); font-size: 11px; }
+    .proto-metric { background: #070a0f; border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; }
+    .proto-metric span { display: block; font-size: 9.5px; color: var(--text-muted); text-transform: uppercase; }
+    .proto-metric strong { color: #e2e8f0; font-size: 12px; }
+    .err-row { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border: 1px solid rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.08); border-radius: 5px; font-family: var(--font-mono); font-size: 11.8px; margin-bottom: 6px; }
+    .err-path { color: #fde68a; font-weight: 700; white-space: nowrap; }
+    .pg-row-new { background: rgba(52, 211, 153, 0.12); }
+    .pg-row-dup { background: rgba(251, 113, 133, 0.14); }
+    .status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 6px; }
+    .status-pill { background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 5px; padding: 6px 8px; cursor: pointer; text-align: left; font-family: var(--font-mono); color: var(--text-secondary); transition: border-color 0.12s; }
+    .status-pill:hover, .status-pill.active { border-color: var(--accent); background: var(--accent-dim); color: #f8fafc; }
+    .status-pill strong { display: block; font-size: 14px; }
+    .status-pill span { display: block; font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-pill.c2 strong { color: var(--green); }
+    .status-pill.c3 strong { color: var(--accent); }
+    .status-pill.c4 strong { color: var(--amber); }
+    .status-pill.c5 strong { color: var(--rose); }
+    .chg-row { padding: 7px 10px; border-radius: 5px; border: 1px solid var(--border); background: #0b0f17; margin-bottom: 6px; font-size: 12px; display: flex; gap: 9px; align-items: flex-start; }
+    .chg-row.breaking { border-color: rgba(251, 113, 133, 0.45); background: rgba(251, 113, 133, 0.08); }
+    .chg-row.caution { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.07); }
+    .chg-row.safe { border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.07); }
+    .log-feed { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .log-entry { background: #090d14; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 4px; padding: 7px 10px; font-family: var(--font-mono); font-size: 11.5px; }
+    .log-entry.ok { border-left-color: var(--green); }
+    .log-entry.warn { border-left-color: var(--amber); }
+    .log-entry.err { border-left-color: var(--rose); }
+    .meter-track { height: 14px; background: #070a0f; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
+    .meter-fill { height: 100%; background: linear-gradient(90deg, #34d399, #38bdf8); transition: width 0.2s; }
+    .meter-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .meter-fill.err { background: linear-gradient(90deg, #e11d48, #fb7185); }
+    .mono-sm { font-family: var(--font-mono); font-size: 11.6px; }
+    .editor-tall { min-height: 230px; font-size: 11.8px; }
+    .editor-med { min-height: 160px; font-size: 11.8px; }
+    @media (max-width: 960px) {
+      .proto-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">API</div>
+          <div class="brand-text">
+            <span class="brand-title">API &amp; Backend Studio</span>
+            <span class="brand-sub">REST, GraphQL, gRPC, OpenAPI, Webhooks &amp; RFC 9457</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE SPECS</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Protocols &amp; Contracts</div>
+        <button class="nav-item active" data-view="protocols"><span class="nav-icon">PR</span><div><div class="nav-label">Protocol Comparator</div><div class="nav-sub">REST, GraphQL, gRPC, WS, SSE</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="schema"><span class="nav-icon">JS</span><div><div class="nav-label">OpenAPI &amp; Schema</div><div class="nav-sub">Live JSON Schema validator</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="pagination"><span class="nav-icon">PG</span><div><div class="nav-label">Pagination Lab</div><div class="nav-sub">Offset drift vs Cursor/Keyset</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Reliability &amp; Events</div>
+        <button class="nav-item" data-view="idempotency"><span class="nav-icon">ID</span><div><div class="nav-label">Idempotency &amp; Retries</div><div class="nav-sub">Safe POST /payments replay</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="webhooks"><span class="nav-icon">WH</span><div><div class="nav-label">Webhooks &amp; HMAC</div><div class="nav-sub">SHA-256 sign, verify, DLQ</div></div><span class="nav-lvl">5</span></button>
+
+        <div class="sidebar-group-title">Errors, Limits &amp; Scale</div>
+        <button class="nav-item" data-view="status"><span class="nav-icon">94</span><div><div class="nav-label">RFC 9457 &amp; Status</div><div class="nav-sub">Problem Details builder</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="ratelimit"><span class="nav-icon">RL</span><div><div class="nav-label">Rate Limits &amp; Backoff</div><div class="nav-sub">429, Retry-After &amp; Jitter</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="versioning"><span class="nav-icon">v2</span><div><div class="nav-label">Versioning &amp; Diff</div><div class="nav-sub">Breaking-change detector</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: PROTOCOL COMPARATOR ===================== -->
+        <div class="view active" id="view-protocols">
+          <div class="view-head">
+            <div>
+              <h2>Protocol Comparator &amp; Request Simulator</h2>
+              <p>Compare <strong>REST</strong>, <strong>GraphQL</strong>, <strong>gRPC (Protobuf)</strong>, <strong>WebSocket</strong>, and <strong>SSE</strong> side-by-side on the exact same <code>Order + Items + Customer</code> workload.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group" id="protoScenarioBtns">
+                <button class="btn btn-seg btn-sm active" data-sc="full">Full Order + Customer + Items</button>
+                <button class="btn btn-seg btn-sm" data-sc="summary">Dashboard Card (4 fields)</button>
+                <button class="btn btn-seg btn-sm" data-sc="stream">Live Status Stream (4 events)</button>
+              </div>
+              <button id="btnProtoSim" class="btn btn-run btn-sm">&#9654; Simulate Request</button>
+            </div>
+          </div>
+
+          <div id="protoCards" class="proto-grid"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Simulated Request &amp; Wire Overhead</span><span id="protoSelTag" class="tag">REST</span></div>
+              <div class="card-body">
+                <pre id="protoReqOut" class="code-block mt-0" style="max-height:210px;overflow:auto;"></pre>
+                <div class="callout mt-8" id="protoTradeoff"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Simulated Response &amp; Headers</span><span id="protoBytesTag" class="tag ok">0 B</span></div>
+              <div class="card-body">
+                <pre id="protoHdrOut" class="code-block mt-0" style="color:#7dd3fc;"></pre>
+                <pre id="protoRespOut" class="code-block" style="max-height:220px;overflow:auto;margin-bottom:0;"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Payload Byte Comparison (Body vs Total with Headers)</span><span class="tag indigo">Measured Wire Cost</span></div>
+            <div class="card-body" id="protoBars"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: OPENAPI / JSON SCHEMA ===================== -->
+        <div class="view" id="view-schema">
+          <div class="view-head">
+            <div>
+              <h2>OpenAPI / JSON Schema Validator</h2>
+              <p>Live Draft 2020-12 / OpenAPI 3.1 subset validator checking <code>type</code>, <code>required</code>, <code>properties</code>, <code>minimum</code>/<code>maximum</code>, <code>minLength</code>/<code>maxLength</code>, <code>enum</code>, <code>pattern</code>, <code>items</code> &amp; <code>additionalProperties</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs schema-pre" data-pre="createUser">Create User</button>
+              <button class="btn btn-ghost btn-xs schema-pre" data-pre="paymentIntent">Payment Intent</button>
+              <button class="btn btn-ghost btn-xs schema-pre" data-pre="invalidPayload">Invalid Payload</button>
+              <button class="btn btn-ghost btn-xs schema-pre" data-pre="typeMismatch">Type Mismatch</button>
+              <button id="btnValidateSchema" class="btn btn-run btn-sm">&#9654; Validate JSON</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>JSON Schema (OpenAPI 3.1 Component)</span><span class="tag">Editable</span></div>
+              <div class="card-body"><textarea id="schemaInput" class="editor-tall" spellcheck="false"></textarea></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Request Payload JSON</span><span class="tag purple">Live Check</span></div>
+              <div class="card-body"><textarea id="payloadInput" class="editor-tall" spellcheck="false"></textarea></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Validation Report (Exact JSONPath Errors)</span><span id="schemaStatusTag" class="tag ok">Ready</span></div>
+            <div class="card-body" id="schemaResult"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: PAGINATION LAB ===================== -->
+        <div class="view" id="view-pagination">
+          <div class="view-head">
+            <div>
+              <h2>Pagination Lab — Offset vs Cursor / Keyset</h2>
+              <p>Step through 25 real rows (ordered newest-first), then <strong>insert a new row at the top mid-browse</strong> to watch Offset produce <strong>duplicate / shifted rows</strong> while Cursor stays perfectly stable.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">Page size:
+                <select id="pgLimit">
+                  <option value="5" selected>5 rows</option>
+                  <option value="6">6 rows</option>
+                  <option value="8">8 rows</option>
+                </select>
+              </label>
+              <button id="btnPgInsert" class="btn btn-warn btn-sm">+ Insert New Row at Top</button>
+              <button id="btnPgReset" class="btn btn-ghost btn-sm">Reset (25 rows)</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="pgKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Offset / Limit Pagination</span>
+                <div class="row-gap">
+                  <button id="btnOffPrev" class="btn btn-ghost btn-xs">&larr; Prev</button>
+                  <span id="offPageTag" class="tag">Page 1</span>
+                  <button id="btnOffNext" class="btn btn-accent btn-xs">Next Page &rarr;</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="offDriftBanner" class="mb-8"></div>
+                <div class="table-wrap" id="offTable"></div>
+                <pre id="offSql" class="code-block mt-8 mb-0"></pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Cursor / Keyset Pagination</span>
+                <div class="row-gap">
+                  <button id="btnCurReset" class="btn btn-ghost btn-xs">First Page</button>
+                  <span id="curPageTag" class="tag ok">Page 1</span>
+                  <button id="btnCurNext" class="btn btn-accent btn-xs">Next Cursor &rarr;</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="curDriftBanner" class="mb-8"></div>
+                <div class="table-wrap" id="curTable"></div>
+                <pre id="curSql" class="code-block mt-8 mb-0"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>SQL Scan Cost Estimator (Deep Pagination)</span><span class="tag indigo">DB Performance</span></div>
+            <div class="card-body">
+              <div class="row-gap mb-12">
+                <label class="inline-lbl">OFFSET depth: <input id="pgOffDepth" type="number" class="num-input" style="width:105px" value="100000" min="0" step="10000" /></label>
+                <label class="inline-lbl">LIMIT: <input id="pgCostLimit" type="number" class="num-input" value="25" min="1" max="500" /></label>
+                <button id="btnPgCost" class="btn btn-accent btn-xs">Compare Cost</button>
+              </div>
+              <div id="pgCostOut"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: IDEMPOTENCY & RETRIES ===================== -->
+        <div class="view" id="view-idempotency">
+          <div class="view-head">
+            <div>
+              <h2>Idempotency Key &amp; Safe Retries Simulator</h2>
+              <p>Simulate flaky networks on <code>POST /v1/payments</code> with a real server-side idempotency store, canonical SHA-256 payload fingerprinting &amp; charge ledger.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnIdemNewKey" class="btn btn-ghost btn-sm">New UUID Key</button>
+              <button id="btnIdemReset" class="btn btn-danger btn-sm">Reset Server &amp; Ledger</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Send POST /v1/payments</span><span id="idemStoreTag" class="tag">0 keys stored</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-8">
+                  <div class="field" style="grid-column: span 2;">
+                    <label>Idempotency-Key Header (clear to test UNSAFE retry!)</label>
+                    <input id="idemKeyInput" type="text" class="full-input" value="idem_8f31c9a2-7b4d-4e90" />
+                  </div>
+                  <div class="field">
+                    <label>Mismatch Status</label>
+                    <select id="idemConflictCode">
+                      <option value="422" selected>422 Unprocessable</option>
+                      <option value="409">409 Conflict</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="grid-form mb-12">
+                  <div class="field"><label>Amount (cents)</label><input id="idemAmount" type="number" value="4900" min="50" step="100" /></div>
+                  <div class="field"><label>Currency</label><select id="idemCurrency"><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></div>
+                  <div class="field"><label>Customer ID</label><input id="idemCustomer" type="text" value="cus_4410" /></div>
+                </div>
+                <div class="row-gap">
+                  <button id="btnIdemSendOk" class="btn btn-run btn-sm">Send Request</button>
+                  <button id="btnIdemSendDrop" class="btn btn-warn btn-sm">Commit &amp; Drop Response (Flaky Net)</button>
+                  <button id="btnIdemNoKey" class="btn btn-danger btn-sm">Send Without Key (Bug!)</button>
+                  <button id="btnIdemTamper" class="btn btn-ghost btn-sm">Same Key + Change Amount</button>
+                </div>
+                <div id="idemLastResp" class="mt-12"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Actual Charges Ledger</span><span id="idemLedgerTag" class="tag ok">0 charges ($0.00)</span></div>
+              <div class="card-body table-wrap" id="idemLedger"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Server Idempotency Store</span><span class="tag indigo">SHA-256 Fingerprinted</span></div>
+              <div class="card-body table-wrap" id="idemStoreTable"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Network &amp; Retry Trace Log</span><button id="btnIdemClearLog" class="btn btn-ghost btn-xs">Clear</button></div>
+              <div class="card-body"><div id="idemLog" class="log-feed"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: WEBHOOKS & HMAC ===================== -->
+        <div class="view" id="view-webhooks">
+          <div class="view-head">
+            <div>
+              <h2>Webhook Delivery, HMAC-SHA256 Signatures &amp; Retries</h2>
+              <p>Real pure-JS <strong>HMAC-SHA256</strong> signer &amp; constant-time verifier (<code>X-Signature: t=...,v1=...</code>) with replay-window enforcement and exponential backoff timeline (<code>0s, 5s, 30s, 2m, 10m → DLQ</code>).</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnWhSign" class="btn btn-run btn-sm">Sign Payload</button>
+              <button id="btnWhTamper" class="btn btn-warn btn-sm">Tamper Body (+$100)</button>
+              <button id="btnWhReplay" class="btn btn-danger btn-sm">Expire Timestamp (-10m)</button>
+              <button id="btnWhVerify" class="btn btn-accent btn-sm">Verify Signature</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Sender — Event Payload &amp; Secret</span><span class="tag">Signing</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-8">
+                  <div class="field"><label>Webhook Secret</label><input id="whSecret" type="text" class="full-input" value="whsec_test_91e2a7c8b4f03" /></div>
+                  <div class="field"><label>Timestamp (Unix sec)</label><input id="whTimestamp" type="number" class="full-input" /></div>
+                  <div class="field"><label>Replay Tolerance (s)</label><input id="whTolerance" type="number" value="300" min="10" step="30" /></div>
+                </div>
+                <div class="field">
+                  <label>Raw JSON Body (exact bytes signed)</label>
+                  <textarea id="whBody" class="editor-med" spellcheck="false"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Receiver — Signature Verification</span><span id="whVerifyTag" class="tag ok">Pending</span></div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label>X-Signature Header (editable to test tampering)</label>
+                  <textarea id="whSigHeader" rows="3" spellcheck="false"></textarea>
+                </div>
+                <div id="whVerifyResult"></div>
+                <div class="callout mt-8 small"><strong>Formula:</strong> <code>v1 = HMAC_SHA256(secret, t + "." + raw_body)</code> — always hash raw unparsed bytes and compare with constant-time equality.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Exponential Backoff Delivery Timeline (0s → 5s → 30s → 2m → 10m → DLQ)</span>
+              <div class="row-gap">
+                <select id="whReceiverMode">
+                  <option value="200">Receiver returns 200 OK</option>
+                  <option value="500_then_200" selected>Two 500s, then 200 OK</option>
+                  <option value="always_500">Always 500 (hits DLQ)</option>
+                  <option value="timeout">Always 504 Timeout (hits DLQ)</option>
+                  <option value="410">410 Gone (Stop Retrying)</option>
+                </select>
+                <button id="btnWhSimRetry" class="btn btn-accent btn-xs">Simulate Delivery</button>
+              </div>
+            </div>
+            <div class="card-body" id="whTimeline"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: RFC 9457 & STATUS CODES ===================== -->
+        <div class="view" id="view-status">
+          <div class="view-head">
+            <div>
+              <h2>RFC 9457 Problem Details &amp; Status Code Builder</h2>
+              <p>Explore HTTP status semantics (<code>2xx/3xx/4xx/5xx</code>) and construct validated <code>application/problem+json</code> responses with extension fields &amp; <code>Retry-After</code>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group" id="stFilterBtns">
+                <button class="btn btn-seg btn-xs active" data-cls="all">All</button>
+                <button class="btn btn-seg btn-xs" data-cls="2xx">2xx</button>
+                <button class="btn btn-seg btn-xs" data-cls="3xx">3xx</button>
+                <button class="btn btn-seg btn-xs" data-cls="4xx">4xx</button>
+                <button class="btn btn-seg btn-xs" data-cls="5xx">5xx</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>HTTP Status Code Explorer (RFC 9110 / RFC 6585)</span><span id="stSelTag" class="tag">422</span></div>
+            <div class="card-body">
+              <div id="statusGrid" class="status-grid mb-12"></div>
+              <div id="statusDetail" class="callout"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>RFC 9457 Builder</span><div class="row-gap">
+                <button class="btn btn-ghost btn-xs pd-pre" data-pd="validation">Validation 422</button>
+                <button class="btn btn-ghost btn-xs pd-pre" data-pd="ratelimit">Rate Limit 429</button>
+                <button class="btn btn-ghost btn-xs pd-pre" data-pd="funds">Insufficient Funds</button>
+              </div></div>
+              <div class="card-body">
+                <div class="grid-form mb-8">
+                  <div class="field"><label>Status Code</label><input id="pdStatus" type="number" value="422" min="100" max="599" /></div>
+                  <div class="field"><label>Retry-After (429/503)</label><input id="pdRetryAfter" type="text" placeholder="e.g. 30" /></div>
+                </div>
+                <div class="field mb-8"><label>type (URI, URN, relative path, or about:blank)</label><input id="pdType" type="text" class="full-input" value="urn:problem:validation-failed" /></div>
+                <div class="field mb-8"><label>title (stable human summary)</label><input id="pdTitle" type="text" class="full-input" value="Request validation failed" /></div>
+                <div class="field mb-8"><label>detail (specific occurrence)</label><input id="pdDetail" type="text" class="full-input" value="Field $.user.email failed regex validation." /></div>
+                <div class="field mb-8"><label>instance (trace/request URI)</label><input id="pdInstance" type="text" class="full-input" value="/requests/req_8f91c" /></div>
+                <div class="field"><label>Extension Fields JSON (merged into root)</label><textarea id="pdExt" rows="4" spellcheck="false">{
+  "errors": [
+    { "path": "$.user.email", "reason": "pattern" }
+  ],
+  "trace_id": "4bf92f3577b34da6"
+}</textarea></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Generated Response &amp; RFC 9457 Audit</span><span id="pdValidTag" class="tag ok">VALID</span></div>
+              <div class="card-body">
+                <pre id="pdOutput" class="code-block mt-0"></pre>
+                <div id="pdAudit" class="mt-8"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: RATE LIMITS & BACKOFF ===================== -->
+        <div class="view" id="view-ratelimit">
+          <div class="view-head">
+            <div>
+              <h2>Rate-Limit Headers &amp; Backoff Lab</h2>
+              <p>Burst requests against <strong>Token Bucket</strong>, <strong>Fixed Window</strong>, or <strong>Sliding Window Log</strong> limiters — inspect standard <code>RateLimit-*</code>, <code>X-RateLimit-*</code> &amp; <code>Retry-After</code> headers.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnRlSend1" class="btn btn-run btn-sm">Send 1</button>
+              <button id="btnRlBurst5" class="btn btn-accent btn-sm">Burst ×5</button>
+              <button id="btnRlBurst15" class="btn btn-warn btn-sm">Burst ×15 (429!)</button>
+              <button id="btnRlAdvance10" class="btn btn-ghost btn-sm">+10s Clock</button>
+              <button id="btnRlReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Limiter Configuration</span><span id="rlClockTag" class="tag">t = 0s</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label>Algorithm</label><select id="rlAlgo"><option value="token_bucket" selected>Token Bucket</option><option value="fixed_window">Fixed Window</option><option value="sliding_window">Sliding Window Log</option></select></div>
+                <div class="field"><label>Quota (requests)</label><input id="rlLimit" type="number" value="10" min="1" max="100" /></div>
+                <div class="field"><label>Window (seconds)</label><input id="rlWindow" type="number" value="60" min="5" max="300" /></div>
+                <div class="field"><label>Auto-Countdown</label><button id="btnRlTick" class="btn btn-ghost btn-sm" style="margin-top:1px;">&#9654; Start Real-Time Tick</button></div>
+              </div>
+              <div class="kpi-row mb-12" id="rlKpis"></div>
+              <div class="meter-track"><div id="rlMeter" class="meter-fill" style="width:100%"></div></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Latest HTTP Response Headers</span><span id="rlLastTag" class="tag ok">200 OK</span></div>
+              <div class="card-body">
+                <pre id="rlHeadersOut" class="code-block mt-0"></pre>
+                <div class="log-feed mt-8" id="rlLog"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Client Exponential Backoff + Full Jitter</span><span class="tag purple">Thundering Herd Fix</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-8">
+                  <label class="inline-lbl">Base (s): <input id="boBase" type="number" class="num-input" value="1" min="0.5" step="0.5" /></label>
+                  <label class="inline-lbl">Cap (s): <input id="boCap" type="number" class="num-input" value="32" min="2" step="2" /></label>
+                </div>
+                <div class="table-wrap" id="boTable"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: VERSIONING & BREAKING CHANGES ===================== -->
+        <div class="view" id="view-versioning">
+          <div class="view-head">
+            <div>
+              <h2>API Versioning, Contracts &amp; Breaking-Change Checker</h2>
+              <p>Diff <code>v1</code> vs <code>v2</code> endpoint schemas to automatically flag <strong>BREAKING</strong> changes (removed fields, type shifts, new required inputs, narrowed enums) vs <strong>NON-BREAKING</strong> additive evolution.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs ver-pre" data-pre="breakingOrder">Breaking Order</button>
+              <button class="btn btn-ghost btn-xs ver-pre" data-pre="additiveSafe">Additive Safe</button>
+              <button class="btn btn-ghost btn-xs ver-pre" data-pre="enumNarrow">Enum Narrowing</button>
+              <button id="btnVerDiff" class="btn btn-run btn-sm">&#9654; Check Diff</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Contract v1 (Current Production)</span><span class="tag">JSON</span></div>
+              <div class="card-body"><textarea id="verV1Input" class="editor-tall" spellcheck="false"></textarea></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Contract v2 (Proposed Change)</span><span class="tag purple">JSON</span></div>
+              <div class="card-body"><textarea id="verV2Input" class="editor-tall" spellcheck="false"></textarea></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Compatibility Diff Report</span><span id="verSummaryTag" class="tag ok">Ready</span></div>
+            <div class="card-body" id="verDiffOut"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>API Versioning Strategies Compared</span><span class="tag indigo">Architecture</span></div>
+            <div class="card-body table-wrap" id="verStratTable"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">API ACADEMY</span><h2>Complete API &amp; Backend Tutorial (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>API &amp; Backend Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search REST, GraphQL, gRPC, SSE, JSON Schema, HMAC, RFC 9457, 429, Retry-After..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

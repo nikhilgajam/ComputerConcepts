@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8086 Studio — Complete Intel 8086 Microprocessor Emulator &amp; IDE</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP COMMAND BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-chip" aria-hidden="true">8086</div>
+          <div class="brand-text">
+            <span class="brand-title">8086 Studio</span>
+            <span class="brand-sub">16-Bit Microprocessor IDE</span>
+          </div>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <div class="example-picker">
+          <label for="exampleSelect" class="sr-only">Load Example Program</label>
+          <select id="exampleSelect" title="Load a sample 8086 assembly program">
+            <option value="">Examples Library...</option>
+          </select>
+        </div>
+
+        <div class="btn-group">
+          <button id="btnNew" class="btn btn-ghost btn-sm" title="New blank file">New</button>
+          <button id="btnOpen" class="btn btn-ghost btn-sm" title="Open .asm file">Open</button>
+          <button id="btnSave" class="btn btn-ghost btn-sm" title="Save .asm file">Save</button>
+          <button id="btnExportBin" class="btn btn-ghost btn-sm" title="Export assembled machine code (.bin)">.BIN</button>
+          <input id="fileInput" type="file" accept=".asm,.s,.txt" hidden />
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <button id="btnAssemble" class="btn btn-accent" title="Assemble source code (Ctrl+Enter)">
+          <span class="icon">&#9881;</span> Assemble
+        </button>
+        <div class="btn-group exec-group">
+          <button id="btnRun" class="btn btn-run" title="Run / Pause (F5)">
+            <span class="icon" id="runIcon">&#9654;</span> <span id="runLabel">Run</span>
+          </button>
+          <button id="btnStep" class="btn btn-control" title="Step Into (F7)">
+            <span class="icon">&#8627;</span> Step
+          </button>
+          <button id="btnStepOver" class="btn btn-control" title="Step Over CALL/INT/REP (F8)">
+            <span class="icon">&#8631;</span> Over
+          </button>
+          <button id="btnReset" class="btn btn-control" title="Reset CPU & Memory (Ctrl+R)">
+            <span class="icon">&#8634;</span> Reset
+          </button>
+        </div>
+
+        <div class="speed-control" title="Execution Clock Speed">
+          <label for="speedSelect">Clock</label>
+          <select id="speedSelect" autocomplete="off">
+            <option value="1">1 Hz</option>
+            <option value="5" selected>5 Hz</option>
+            <option value="20">20 Hz</option>
+            <option value="100">100 Hz</option>
+            <option value="500">500 Hz</option>
+            <option value="5000">5 kHz</option>
+            <option value="50000">50 kHz</option>
+            <option value="max">Turbo</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="telemetry">
+          <span id="statusBadge" class="status-badge status-ready">READY</span>
+          <span class="metric" title="Instructions Executed"><strong id="instrCount">0</strong> inst</span>
+          <span class="metric" title="Estimated Clock Cycles"><strong id="cycleCount">0</strong> clk</span>
+        </div>
+        <button id="btnTutorial" class="btn btn-accent btn-sm" title="Interactive 8086 Tutorial &amp; Learning Guide">
+          &#128214; Tutorial
+        </button>
+        <button id="btnReference" class="btn btn-ghost btn-sm" title="Instruction Set, Interrupts & Ports Reference">
+          ? Ref
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 3-COLUMN WORKSPACE -->
+    <main class="workspace" id="workspace">
+      <!-- LEFT PANEL: EDITOR, LISTING & CONSOLE -->
+      <section class="panel panel-left" id="panelLeft">
+        <div class="panel-tabs">
+          <button class="tab-btn active" data-panel="left" data-tab="editor">Source (.ASM)</button>
+          <button class="tab-btn" data-panel="left" data-tab="listing">Listing</button>
+          <button class="tab-btn" data-panel="left" data-tab="symbols">Symbols</button>
+          <div class="tab-spacer"></div>
+          <span id="cursorPos" class="tab-meta">Ln 1, Col 1</span>
+          <button id="btnToggleLeft" class="panel-icon-btn" title="Collapse / Expand Editor Panel">&#9664;</button>
+        </div>
+
+        <div class="tab-body active" id="left-editor">
+          <div class="editor-container">
+            <div class="editor-gutter" id="editorGutter" aria-hidden="true"></div>
+            <div class="editor-scroll-wrap" id="editorScrollWrap">
+              <div class="editor-active-line" id="editorActiveLine"></div>
+              <pre class="editor-highlight" id="editorHighlight" aria-hidden="true"></pre>
+              <textarea
+                id="codeEditor"
+                class="editor-textarea"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                wrap="off"
+                aria-label="8086 Assembly Source Editor"
+              ></textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-body" id="left-listing">
+          <div class="table-wrap">
+            <table class="mono-table listing-table">
+              <thead>
+                <tr>
+                  <th style="width: 82px;">ADDR</th>
+                  <th style="width: 120px;">BYTES</th>
+                  <th>SOURCE / DISASSEMBLY</th>
+                </tr>
+              </thead>
+              <tbody id="listingBody">
+                <tr><td colspan="3" class="empty-cell">Assemble a program to inspect machine code bytes and addresses.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-body" id="left-symbols">
+          <div class="table-wrap">
+            <table class="mono-table">
+              <thead>
+                <tr>
+                  <th>SYMBOL</th>
+                  <th>TYPE</th>
+                  <th>SEG:OFF</th>
+                  <th>VALUE</th>
+                </tr>
+              </thead>
+              <tbody id="symbolsBody">
+                <tr><td colspan="4" class="empty-cell">No symbols assembled yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- HORIZONTAL RESIZER: EDITOR <-> CONSOLE -->
+        <div class="resizer-h" id="resizerConsole" title="Drag to resize Console height"></div>
+
+        <!-- BOTTOM CONSOLE / DIAGNOSTICS -->
+        <div class="console-pane" id="consolePane">
+          <div class="console-header">
+            <div class="console-tabs">
+              <button class="ctab-btn active" data-ctab="log">Assembler Log <span id="diagCount" class="pill">0</span></button>
+              <button class="ctab-btn" data-ctab="trace">Execution Trace</button>
+            </div>
+            <div class="console-actions">
+              <button id="btnClearConsole" class="btn-link">Clear</button>
+            </div>
+          </div>
+          <div class="console-body active" id="ctab-log">
+            <div id="logOutput" class="log-list"></div>
+          </div>
+          <div class="console-body" id="ctab-trace">
+            <div id="traceOutput" class="trace-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESIZER: LEFT <-> CENTER -->
+      <div class="resizer" id="resizerLeft" title="Drag to resize Editor panel"></div>
+
+      <!-- CENTER PANEL: VIRTUAL HARDWARE & DISPLAYS -->
+      <section class="panel panel-center" id="panelCenter">
+        <div class="panel-tabs">
+          <button id="btnRestoreLeft" class="panel-icon-btn hidden" title="Show Editor Panel">&#9654; Code</button>
+          <button class="tab-btn active" data-panel="center" data-tab="terminal">Terminal</button>
+          <button class="tab-btn" data-panel="center" data-tab="graphics">Graphics</button>
+          <button class="tab-btn" data-panel="center" data-tab="hardware">I/O Devices</button>
+          <button class="tab-btn" data-panel="center" data-tab="ports">Ports</button>
+          <button class="tab-btn" data-panel="center" data-tab="ivt">IVT</button>
+          <div class="tab-spacer"></div>
+          <button id="btnExpandScreen" class="panel-icon-btn panel-expand-btn" title="Expand / Restore Output Screen (Bigger View)">&#x26F6; Bigger</button>
+          <button id="btnRestoreRight" class="panel-icon-btn hidden" title="Show CPU Panel">CPU &#9664;</button>
+        </div>
+
+        <!-- 80x25 TEXT VIDEO / CONSOLE -->
+        <div class="tab-body active" id="center-terminal">
+          <div class="screen-toolbar">
+            <span class="badge-mini">B800:0000 &bull; INT 10h / 21h</span>
+            <span id="cursorCoords" class="tab-meta">Row 0, Col 0</span>
+            <div class="tab-spacer"></div>
+            <span id="inputHint" class="input-hint">Click screen to type</span>
+            <button id="btnTextZoom" class="btn btn-ghost btn-xs" title="Toggle between Large 40x14 zoom and Full 80x25 screen">Zoom: 80&times;25</button>
+            <button id="btnClearScreen" class="btn btn-ghost btn-xs">Clear</button>
+          </div>
+          <div class="crt-frame" id="crtFrame" tabindex="0" title="Click and type to send keyboard input to INT 16h / INT 21h">
+            <canvas id="vgaTextCanvas" width="800" height="500"></canvas>
+            <div id="waitingKeyBanner" class="waiting-banner hidden">
+              &#9000; CPU waiting for keyboard input (type a key or press Enter)
+            </div>
+          </div>
+          <div class="kbd-bar">
+            <input id="kbdInput" type="text" placeholder="Send text to keyboard buffer..." autocomplete="off" />
+            <button id="btnSendText" class="btn btn-ghost btn-xs">Send</button>
+            <button id="btnSendEnter" class="btn btn-ghost btn-xs">Enter</button>
+            <span class="tab-meta">Buf: <strong id="kbdBufCount">0</strong></span>
+          </div>
+        </div>
+
+        <!-- 320x200 MODE 13h GRAPHICS -->
+        <div class="tab-body" id="center-graphics">
+          <div class="screen-toolbar">
+            <span class="badge-mini">A000:0000 &bull; VGA Mode 13h (320&times;200, 256 Colors)</span>
+            <div class="tab-spacer"></div>
+            <button id="btnClearGfx" class="btn btn-ghost btn-xs">Clear</button>
+          </div>
+          <div class="gfx-frame">
+            <canvas id="vgaGfxCanvas" width="320" height="200"></canvas>
+          </div>
+          <p class="helper-note">
+            Write pixels using <code>INT 10h (AH=00h, AL=13h)</code> + <code>AH=0Ch</code>, or directly to video memory segment <code>0A000h</code>.
+          </p>
+        </div>
+
+        <!-- VIRTUAL HARDWARE PERIPHERALS -->
+        <div class="tab-body" id="center-hardware">
+          <div class="hw-grid">
+            <!-- 7-Segment Display -->
+            <div class="hw-card">
+              <div class="hw-card-head">
+                <span>4-Digit 7-Segment Display</span>
+                <code class="port-tag">0x10–0x14</code>
+              </div>
+              <div class="seven-seg-row" id="sevenSegRow"></div>
+              <div class="hw-card-foot">
+                <span>Ports 10h–13h: raw segments &bull; Port 14h: hex/BCD auto</span>
+              </div>
+            </div>
+
+            <!-- 16x2 Character LCD -->
+            <div class="hw-card">
+              <div class="hw-card-head">
+                <span>16&times;2 Character LCD</span>
+                <code class="port-tag">0x08 / 0x09</code>
+              </div>
+              <div class="lcd-bezel">
+                <div class="lcd-screen" id="lcdScreen">
+                  <div class="lcd-row" id="lcdRow0">                </div>
+                  <div class="lcd-row" id="lcdRow1">                </div>
+                </div>
+              </div>
+              <div class="hw-card-foot">
+                <span>08h: Cmd (01h clear, 80h row0, C0h row1) &bull; 09h: Char</span>
+              </div>
+            </div>
+
+            <!-- Traffic Light Controller -->
+            <div class="hw-card">
+              <div class="hw-card-head">
+                <span>Traffic Light Controller</span>
+                <code class="port-tag">0x06</code>
+              </div>
+              <div class="traffic-grid">
+                <div class="tl-pole">
+                  <span class="tl-label">N / S</span>
+                  <div class="tl-housing">
+                    <span class="tl-lamp tl-red" id="tlNsRed"></span>
+                    <span class="tl-lamp tl-yellow" id="tlNsYellow"></span>
+                    <span class="tl-lamp tl-green" id="tlNsGreen"></span>
+                  </div>
+                </div>
+                <div class="tl-pole">
+                  <span class="tl-label">E / W</span>
+                  <div class="tl-housing">
+                    <span class="tl-lamp tl-red" id="tlEwRed"></span>
+                    <span class="tl-lamp tl-yellow" id="tlEwYellow"></span>
+                    <span class="tl-lamp tl-green" id="tlEwGreen"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="hw-card-foot">
+                <span>Bits 0–2: NS (R/Y/G) &bull; Bits 3–5: EW (R/Y/G)</span>
+              </div>
+            </div>
+
+            <!-- Stepper Motor -->
+            <div class="hw-card">
+              <div class="hw-card-head">
+                <span>4-Phase Stepper Motor</span>
+                <code class="port-tag">0x07</code>
+              </div>
+              <div class="stepper-wrap">
+                <svg id="stepperSvg" viewBox="0 0 120 120" class="stepper-svg" aria-label="Stepper motor rotor">
+                  <circle cx="60" cy="60" r="48" class="st-ring" />
+                  <circle id="coil0" cx="60" cy="14" r="6" class="st-coil" />
+                  <circle id="coil1" cx="106" cy="60" r="6" class="st-coil" />
+                  <circle id="coil2" cx="60" cy="106" r="6" class="st-coil" />
+                  <circle id="coil3" cx="14" cy="60" r="6" class="st-coil" />
+                  <g id="stepperRotor" transform="rotate(0 60 60)">
+                    <line x1="60" y1="60" x2="60" y2="24" class="st-needle" />
+                    <circle cx="60" cy="24" r="4" class="st-tip" />
+                    <circle cx="60" cy="60" r="9" class="st-hub" />
+                  </g>
+                </svg>
+                <div class="stepper-info">
+                  <div>Angle: <strong id="stepperAngle">0&deg;</strong></div>
+                  <div>Coils: <code id="stepperCoils">0000</code></div>
+                  <div>Steps: <strong id="stepperSteps">0</strong></div>
+                </div>
+              </div>
+              <div class="hw-card-foot">
+                <span>Bits 0–3 drive coils A, B, C, D</span>
+              </div>
+            </div>
+
+            <!-- LED Array & Switches -->
+            <div class="hw-card hw-card-wide">
+              <div class="hw-card-head">
+                <span>8-Bit LED Bar &amp; DIP Switch Bank</span>
+                <code class="port-tag">OUT 0x04 / IN 0x05</code>
+              </div>
+              <div class="io-strip">
+                <div class="io-strip-label">LEDs (04h) <code id="ledHex">0x00</code></div>
+                <div class="led-row" id="ledRow"></div>
+              </div>
+              <div class="io-strip">
+                <div class="io-strip-label">Switches (05h) <code id="swHex">0x00</code></div>
+                <div class="sw-row" id="swRow"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PORT MONITOR -->
+        <div class="tab-body" id="center-ports">
+          <div class="screen-toolbar">
+            <span class="badge-mini">I/O Port Space (0x0000–0xFFFF)</span>
+            <div class="tab-spacer"></div>
+            <div class="inline-form">
+              <input id="portAddrInput" type="text" class="mini-input" placeholder="Port (0x04)" />
+              <input id="portValInput" type="text" class="mini-input" placeholder="Val (0xFF)" />
+              <button id="btnPortWrite" class="btn btn-ghost btn-xs">Write</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="mono-table">
+              <thead>
+                <tr>
+                  <th>PORT</th>
+                  <th>HEX</th>
+                  <th>BIN</th>
+                  <th>DEC</th>
+                  <th>DEVICE</th>
+                </tr>
+              </thead>
+              <tbody id="portsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- INTERRUPT VECTOR TABLE -->
+        <div class="tab-body" id="center-ivt">
+          <div class="screen-toolbar">
+            <span class="badge-mini">IVT @ 0000:0000 (256 Vectors)</span>
+            <div class="tab-spacer"></div>
+            <button id="btnIvtRefresh" class="btn btn-ghost btn-xs">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="mono-table">
+              <thead>
+                <tr>
+                  <th>INT</th>
+                  <th>IVT ADDR</th>
+                  <th>HANDLER (SEG:OFF)</th>
+                  <th>DESCRIPTION</th>
+                </tr>
+              </thead>
+              <tbody id="ivtBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- RESIZER: CENTER <-> RIGHT -->
+      <div class="resizer" id="resizerRight" title="Drag to resize CPU/Memory panel"></div>
+
+      <!-- RIGHT PANEL: CPU STATE, FLAGS, MEMORY & STACK -->
+      <section class="panel panel-right" id="panelRight">
+        <div class="cpu-top-section" id="cpuTopSection">
+        <!-- REGISTERS -->
+        <div class="section-card">
+          <div class="section-head">
+            <span>CPU Registers</span>
+            <div class="section-head-actions">
+              <span class="tab-meta">Click to edit</span>
+              <button id="btnToggleRight" class="panel-icon-btn" title="Collapse / Expand CPU Panel">&#9654;</button>
+            </div>
+          </div>
+          <div class="reg-groups">
+            <div class="reg-group">
+              <div class="reg-group-title">General Purpose (16 / 8-bit)</div>
+              <div id="regsGeneral" class="reg-grid"></div>
+            </div>
+            <div class="reg-group">
+              <div class="reg-group-title">Pointers &amp; Index</div>
+              <div id="regsPointer" class="reg-grid"></div>
+            </div>
+            <div class="reg-group">
+              <div class="reg-group-title">Segments</div>
+              <div id="regsSegment" class="reg-grid reg-grid-seg"></div>
+            </div>
+          </div>
+          <div class="phys-bar">
+            <span title="Current instruction physical address">CS:IP <code id="physCsIp">01000</code></span>
+            <span title="Current stack top physical address">SS:SP <code id="physSsSp">0FFFE</code></span>
+            <span title="Data index physical address">DS:SI <code id="physDsSi">00000</code></span>
+          </div>
+        </div>
+
+        <!-- FLAGS -->
+        <div class="section-card">
+          <div class="section-head">
+            <span>FLAGS Register</span>
+            <code id="flagsHex" class="port-tag">0x0002</code>
+          </div>
+          <div id="flagsGrid" class="flags-grid"></div>
+        </div>
+        </div>
+
+        <!-- HORIZONTAL RESIZER: FLAGS <-> MEMORY/STACK -->
+        <div class="resizer-h" id="resizerMem" title="Drag to resize Memory / Stack section"></div>
+
+        <!-- MEMORY & STACK TABS -->
+        <div class="section-card section-fill" id="memSection">
+          <div class="panel-tabs sub-tabs">
+            <button class="tab-btn active" data-panel="mem" data-tab="dump">Memory (1 MB)</button>
+            <button class="tab-btn" data-panel="mem" data-tab="stack">Stack</button>
+            <button class="tab-btn" data-panel="mem" data-tab="disasm">Disasm</button>
+          </div>
+
+          <div class="tab-body active" id="mem-dump">
+            <div class="mem-toolbar">
+              <input id="memAddrInput" type="text" class="mini-input mem-input" value="0100:0000" placeholder="SEG:OFF or 0xADDR" />
+              <button id="btnMemGo" class="btn btn-ghost btn-xs">Go</button>
+              <div class="mem-presets">
+                <button class="preset-btn" data-mem="cs:ip">CS:IP</button>
+                <button class="preset-btn" data-mem="ds:0">DS:0</button>
+                <button class="preset-btn" data-mem="ss:sp">SS:SP</button>
+                <button class="preset-btn" data-mem="b800:0">B800</button>
+              </div>
+            </div>
+            <div id="memDumpView" class="mem-dump" title="Double-click a byte to edit"></div>
+          </div>
+
+          <div class="tab-body" id="mem-stack">
+            <div class="table-wrap">
+              <table class="mono-table">
+                <thead>
+                  <tr>
+                    <th>SS:OFFSET</th>
+                    <th>HEX</th>
+                    <th>DEC</th>
+                    <th>NOTE</th>
+                  </tr>
+                </thead>
+                <tbody id="stackBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="tab-body" id="mem-disasm">
+            <div class="table-wrap">
+              <table class="mono-table">
+                <thead>
+                  <tr>
+                    <th>ADDR</th>
+                    <th>BYTES</th>
+                    <th>INSTRUCTION</th>
+                  </tr>
+                </thead>
+                <tbody id="disasmBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- REFERENCE MODAL -->
+  <div id="refModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="refTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="refTitle">Intel 8086 Reference &amp; Interrupt Guide</h2>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="modal-toolbar">
+        <input id="refSearch" type="text" placeholder="Search instructions, interrupts, ports (e.g. MOV, INT 21h, JNE, 0x06)..." />
+        <div class="ref-filter-tabs" id="refFilterTabs">
+          <button class="ref-tab active" data-cat="all">All</button>
+          <button class="ref-tab" data-cat="instructions">Instructions</button>
+          <button class="ref-tab" data-cat="interrupts">Interrupts</button>
+          <button class="ref-tab" data-cat="ports">I/O Ports</button>
+          <button class="ref-tab" data-cat="addressing">Addressing</button>
+        </div>
+      </div>
+      <div class="modal-body" id="refContent"></div>
+    </div>
+  </div>
+
+  <!-- TUTORIAL MODAL -->
+  <div id="tutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <span class="badge-mini">8086 ACADEMY</span>
+          <h2 id="tutTitle">Complete Intel 8086 Interactive Tutorial</h2>
+        </div>
+        <div class="tut-head-right">
+          <span id="tutProgress" class="tab-meta">Lesson 1 / 10</span>
+          <button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button>
+        </div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar" id="tutSidebar" aria-label="Tutorial lessons"></nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Previous</button>
+            <button id="btnTutTry" class="btn btn-run btn-sm">&#9654; Load &amp; Try in Editor</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/cpu.js"></script>
+  <script src="js/assembler.js"></script>
+  <script src="js/peripherals.js"></script>
+  <script src="js/examples.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

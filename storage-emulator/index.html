@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Distributed Storage &amp; File Systems Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .shard-hit { cursor: pointer; transition: filter 0.12s; }
+    .shard-hit:hover { filter: brightness(1.18); }
+    .ftl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .ftl-block { background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .ftl-block.active-blk { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56,189,248,0.22); }
+    .ftl-blk-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+    .ftl-pages { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .ftl-page { border-radius: 4px; padding: 5px 6px; font-family: var(--font-mono); font-size: 10.5px; border: 1px solid var(--border); background: #101622; color: var(--text-muted); min-height: 44px; display: flex; flex-direction: column; justify-content: space-between; }
+    .ftl-page.valid { background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.55); color: #d1fae5; }
+    .ftl-page.invalid { background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.55); color: #fef3c7; }
+    .ftl-page.dead-valid { background: rgba(251,113,133,0.18); border-color: rgba(251,113,133,0.65); color: #ffe4e6; }
+    .node-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 9px; }
+    .dyn-node { background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 6px; padding: 9px; display: flex; flex-direction: column; gap: 5px; }
+    .dyn-node.down { border-color: var(--rose); background: rgba(251,113,133,0.06); }
+    .dyn-node.primary { border-color: var(--accent); }
+    .dyn-node-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+    .dyn-kv { font-family: var(--font-mono); font-size: 10.8px; color: var(--text-secondary); line-height: 1.45; }
+    .part-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; }
+    .part-cell { background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 4px; padding: 5px 6px; font-family: var(--font-mono); font-size: 10.2px; text-align: center; }
+    .part-cell.retry { border-color: var(--amber); background: rgba(251,191,36,0.14); color: #fde68a; }
+    .journal-step { padding: 8px 10px; border: 1px solid var(--border); border-radius: 5px; background: #0b0f17; cursor: pointer; display: grid; grid-template-columns: 28px 1fr; gap: 8px; align-items: start; }
+    .journal-step:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .journal-step.active { border-color: var(--accent); background: var(--accent-dim); }
+    .journal-step.crashed { border-color: var(--rose); background: rgba(251,113,133,0.12); }
+    .check-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 5px; background: #0b0f17; font-size: 12.2px; }
+    .check-row.ok { border-color: rgba(52,211,153,0.45); }
+    .check-row.err { border-color: rgba(251,113,133,0.5); }
+    .snap-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 5px; background: #0b0f17; font-family: var(--font-mono); font-size: 11.4px; }
+    .event-log { max-height: 170px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-family: var(--font-mono); font-size: 11.2px; }
+    .event-line { padding: 4px 8px; background: #090d14; border-left: 2px solid var(--border-strong); color: var(--text-secondary); }
+    .event-line:first-child { border-left-color: var(--accent); color: #f8fafc; }
+    .inline-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.2px; color: var(--text-secondary); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">ST</div>
+          <div class="brand-text">
+            <span class="brand-title">Storage &amp; FS Studio</span>
+            <span class="brand-sub">EC, CoW, NVMe FTL, S3, Dynamo, Ext4 &amp; Backups</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">ENGINES READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Durability &amp; File Systems</div>
+        <button class="nav-item active" data-view="ec"><span class="nav-icon">EC</span><div><div class="nav-label">EC vs Replication</div><div class="nav-sub">RS GF(2&#8312;) &amp; Markov MTTF</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="cow"><span class="nav-icon">CoW</span><div><div class="nav-label">CoW &amp; Snapshots</div><div class="nav-sub">ZFS, Bit-Rot &amp; Scrub</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="ftl"><span class="nav-icon">SSD</span><div><div class="nav-label">NVMe FTL &amp; TRIM</div><div class="nav-sub">6&#215;4 NAND, GC &amp; WAF</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Cloud &amp; Distributed</div>
+        <button class="nav-item" data-view="s3"><span class="nav-icon">S3</span><div><div class="nav-label">Object Storage</div><div class="nav-sub">Prefixes, Multipart &amp; Cost</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="dynamo"><span class="nav-icon">DY</span><div><div class="nav-label">Dynamo Quorum</div><div class="nav-sub">Hints &amp; Merkle Diff</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="fs"><span class="nav-icon">FS</span><div><div class="nav-label">Ext4 &amp; Journaling</div><div class="nav-sub">Extents &amp; Crash Sim</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Resilience &amp; Hardware</div>
+        <button class="nav-item" data-view="backup"><span class="nav-icon">BKP</span><div><div class="nav-label">3-2-1-1-0 &amp; GFS</div><div class="nav-sub">Chains, RPO &amp; RTO</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="media"><span class="nav-icon">IO</span><div><div class="nav-label">Media &amp; RAID</div><div class="nav-sub">Latency Scale &amp; Matcher</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>&#8211;<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: EC vs REPLICATION ===================== -->
+        <div class="view active" id="view-ec">
+          <div class="view-head">
+            <div>
+              <h2>Erasure Coding (k+m) vs Replication</h2>
+              <p>Encode real bytes with systematic Cauchy Reed-Solomon over <code>GF(2&#8312;)</code>, fail shards interactively, and compare Birth-Death Markov durability vs 2&#215;/3&#215; replication.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs ec-pre" data-k="4" data-m="2">EC (4+2)</button>
+              <button class="btn btn-ghost btn-xs ec-pre" data-k="8" data-m="3">EC (8+3)</button>
+              <button class="btn btn-ghost btn-xs ec-pre" data-k="10" data-m="4">EC (10+4)</button>
+              <button id="ecClearFails" class="btn btn-run btn-xs">Restore All Shards</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Stripe &amp; Durability Parameters</span><span id="ecStatusTag" class="tag ok">Healthy</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Data Shards (k)</label><input id="ecK" type="number" min="1" max="12" value="4" /></div>
+                <div class="field"><label>Parity Shards (m)</label><input id="ecM" type="number" min="1" max="6" value="2" /></div>
+                <div class="field"><label>Disk AFR % / yr</label><input id="ecAfr" type="number" min="0.1" max="20" step="0.1" value="2.0" /></div>
+                <div class="field"><label>Rebuild Hours</label><input id="ecRebuild" type="number" min="0.5" max="168" step="0.5" value="12" /></div>
+                <div class="field"><label>Cluster Disks</label><input id="ecCluster" type="number" min="10" max="100000" step="100" value="1000" /></div>
+                <div class="field"><label>Stripe Payload</label><input id="ecMsg" type="text" value="STORAGE_STUDIO_OK!" /></div>
+              </div>
+              <div class="row-gap mt-8">
+                <label class="inline-check"><input id="ecParallel" type="checkbox" checked /> Parallel declustered rebuild (repair rate = i&#183;&#956;)</label>
+              </div>
+            </div>
+          </div>
+
+          <div id="ecKpis" class="kpi-row"></div>
+
+          <div class="card">
+            <div class="card-head"><span>Interactive RS Stripe (Click any shard to toggle disk failure)</span><span id="ecFailTag" class="tag">0 failed</span></div>
+            <div class="card-body">
+              <svg id="ecSvg" class="svg-box" viewBox="0 0 920 190"></svg>
+              <div id="ecReconstructBox" class="callout ok mt-12"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Markov Durability Comparison: EC vs 2&#215; Mirror vs 3&#215; Replication</span><span class="tag indigo">Exact Birth-Death Chain</span></div>
+            <div class="card-body table-wrap" id="ecTableWrap"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: CoW & SNAPSHOTS ===================== -->
+        <div class="view" id="view-cow">
+          <div class="view-head">
+            <div>
+              <h2>Copy-on-Write Snapshots &amp; Merkle Scrub</h2>
+              <p>Simulate ZFS/Btrfs out-of-place overwrites, zero-copy snapshots with refcount GC, silent bit-rot corruption, and end-to-end self-healing scrubs.</p>
+            </div>
+            <div class="view-actions">
+              <button id="cowReset" class="btn btn-ghost btn-xs">Reset FS</button>
+              <button id="cowScrub" class="btn btn-run btn-sm">Scrub &amp; Heal</button>
+            </div>
+          </div>
+
+          <div id="cowKpis" class="kpi-row"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>CoW Block Graph &amp; Checksum Tree</span><span id="cowRootTag" class="tag ok">Root Healthy</span></div>
+              <div class="card-body">
+                <svg id="cowSvg" class="svg-box" viewBox="0 0 780 300"></svg>
+                <div class="row-gap mt-12">
+                  <select id="cowBlockSel">
+                    <option value="0">L0</option><option value="1">L1</option><option value="2">L2</option>
+                    <option value="3">L3</option><option value="4">L4</option><option value="5">L5</option>
+                  </select>
+                  <input id="cowWriteVal" type="text" placeholder="New data (e.g. HDR:v2)" value="ROW:201" />
+                  <button id="cowWriteBtn" class="btn btn-accent btn-sm">CoW Write</button>
+                  <select id="cowRotSel"></select>
+                  <button id="cowRotBtn" class="btn btn-danger btn-sm">Inject Bit-Rot</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Zero-Copy Snapshots</span><span id="cowSnapTag" class="tag">0 snaps</span></div>
+                <div class="card-body">
+                  <div class="row-gap mb-8">
+                    <input id="cowSnapName" type="text" placeholder="@snap name" style="flex:1;min-width:110px;" />
+                    <button id="cowSnapBtn" class="btn btn-accent btn-sm">Take Snapshot</button>
+                  </div>
+                  <div id="cowSnapList" style="display:flex;flex-direction:column;gap:6px;"></div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Transaction Log</span></div>
+                <div class="card-body tight"><div id="cowEvents" class="event-log"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: SSD / NVMe FTL ===================== -->
+        <div class="view" id="view-ftl">
+          <div class="view-head">
+            <div>
+              <h2>SSD / NVMe FTL, Wear Leveling &amp; TRIM</h2>
+              <p>Observe out-of-place page writes across a <code>6&#215;4</code> NAND die, compare Greedy vs Wear-Aware GC, and see how disabling <code>TRIM</code> spikes Write Amplification (<code>WAF</code>).</p>
+            </div>
+            <div class="view-actions">
+              <button id="ftlReset" class="btn btn-ghost btn-xs">Reset Die</button>
+              <button id="ftlBurst" class="btn btn-accent btn-xs">Burst 6 Writes</button>
+              <button id="ftlRunGc" class="btn btn-warn btn-sm">Run GC</button>
+            </div>
+          </div>
+
+          <div id="ftlKpis" class="kpi-row"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Host I/O &amp; FTL Policy</span>
+              <div class="row-gap">
+                <label class="inline-check"><input id="ftlTrim" type="checkbox" checked /> TRIM / UNMAP Enabled</label>
+                <select id="ftlStrategy">
+                  <option value="greedy">GC: Greedy (most invalid)</option>
+                  <option value="wear">GC: Wear-Aware (lowest P/E)</option>
+                </select>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="row-gap">
+                <label class="inline-lbl">LBA: <select id="ftlLba"></select></label>
+                <input id="ftlVal" type="text" placeholder="Value (auto)" style="width:120px;" />
+                <button id="ftlWriteBtn" class="btn btn-run btn-sm">Write LBA</button>
+                <button id="ftlDelBtn" class="btn btn-danger btn-sm">Delete LBA</button>
+                <span class="chip ok">Valid</span>
+                <span class="chip warn">Invalid (stale)</span>
+                <span class="chip err">OS-Dead / Still Valid!</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>NAND Physical Die (6 Blocks &#215; 4 Pages)</span><span id="ftlDieTag" class="tag">24 pages</span></div>
+              <div class="card-body"><div id="ftlGrid" class="ftl-grid"></div></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>L2P Mapping Table</span></div>
+                <div class="card-body tight"><div id="ftlL2p" class="chip-row"></div></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>FTL Activity Log</span></div>
+                <div class="card-body tight"><div id="ftlEvents" class="event-log"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: S3 OBJECT STORAGE ===================== -->
+        <div class="view" id="view-s3">
+          <div class="view-head">
+            <div>
+              <h2>Object Storage (S3), Multipart &amp; Lifecycle</h2>
+              <p>Inspect prefix hotspots vs FNV-1a hashed partitioning, plan parallel multipart uploads with retry savings, and optimize 5-tier S3 lifecycle bills.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Prefix Hotspot vs Hashed Partitioning</span><span class="tag">Strong Read-After-Write</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-8">
+                  <input id="s3KeyInput" type="text" value="logs/2026-06-01/app-01.log" style="flex:1;min-width:170px;" />
+                  <label class="inline-lbl">Parts: <input id="s3NumParts" type="number" min="4" max="16" value="8" class="num-input" style="width:58px;" /></label>
+                  <button id="s3AddKey" class="btn btn-accent btn-xs">Add Key</button>
+                  <button id="s3ResetKeys" class="btn btn-ghost btn-xs">Reset Batch</button>
+                </div>
+                <div class="row-gap mb-8">
+                  <button class="btn btn-ghost btn-xs s3-pre" data-key="logs/2026-06-01/app-02.log">+ Sequential log</button>
+                  <button class="btn btn-ghost btn-xs s3-pre" data-key="a7f2/logs/2026-06-01/b.log">+ Hashed prefix</button>
+                </div>
+                <div id="s3PartBars" class="mb-8"></div>
+                <div id="s3KeyTable" class="table-wrap"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Multipart Upload Planner (5 MB &#8211; 5 GB / part)</span><span id="s3MpTag" class="tag ok">Valid S3</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-8">
+                  <div class="field"><label>File Size (MB)</label><input id="s3FileMB" type="number" min="5" max="500000" value="512" /></div>
+                  <div class="field"><label>Part Size (MB)</label><input id="s3PartMB" type="number" min="5" max="5120" value="32" /></div>
+                  <div class="field"><label>Concurrency</label><input id="s3Conc" type="number" min="1" max="32" value="4" /></div>
+                  <div class="field"><label>Failed Part #s</label><input id="s3FailParts" type="text" value="5, 12" placeholder="e.g. 3, 7" /></div>
+                </div>
+                <div id="s3MpKpis" class="kpi-row mb-8"></div>
+                <div id="s3MpGrid" class="part-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Lifecycle Tiering Cost Calculator</span><span id="s3SaveTag" class="tag ok">0% saved</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label>Total Data (TB)</label><input id="s3TotalTB" type="number" min="1" max="10000" value="100" /></div>
+                <div class="field"><label>Hot / Standard %</label><input id="s3HotPct" type="number" min="0" max="100" value="15" /></div>
+                <div class="field"><label>Warm / IA %</label><input id="s3WarmPct" type="number" min="0" max="100" value="25" /></div>
+                <div class="field"><label>Cold / Glacier IR %</label><input id="s3ColdPct" type="number" min="0" max="100" value="30" /></div>
+                <div class="field"><label>Monthly Retrieval (GB)</label><input id="s3RetrGB" type="number" min="0" max="100000" value="500" /></div>
+              </div>
+              <div id="s3CostKpis" class="kpi-row mb-12"></div>
+              <div class="grid-2">
+                <div id="s3CostBars"></div>
+                <div id="s3TierTable" class="table-wrap"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: DYNAMO QUORUM ===================== -->
+        <div class="view" id="view-dynamo">
+          <div class="view-head">
+            <div>
+              <h2>Dynamo Sloppy Quorum, Hinted Handoff &amp; Merkle Anti-Entropy</h2>
+              <p>Operate a 5-node consistent-hashing ring (<code>N=3, W=2, R=2</code>), fail nodes to trigger hinted handoff, replay hints on recovery, and heal divergence via 4-leaf Merkle diffs.</p>
+            </div>
+            <div class="view-actions">
+              <button id="dynReset" class="btn btn-ghost btn-xs">Reset Ring</button>
+              <button id="dynReplay" class="btn btn-run btn-sm">Replay Hints</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Client Operations &amp; Fault Injection</span><span id="dynQuorumTag" class="tag ok">W+R=4 &gt; N=3</span></div>
+            <div class="card-body">
+              <div class="row-gap mb-8">
+                <input id="dynKey" type="text" value="order:99" placeholder="key" style="width:130px;" />
+                <input id="dynVal" type="text" value="paid" placeholder="value" style="width:120px;" />
+                <button id="dynPutBtn" class="btn btn-accent btn-sm">PUT</button>
+                <button id="dynGetBtn" class="btn btn-run btn-sm">GET</button>
+                <span class="divider-v"></span>
+                <span class="small muted">Nodes:</span>
+                <div id="dynToggleBar" class="row-gap"></div>
+              </div>
+              <div class="row-gap">
+                <label class="inline-lbl">Diverge: <select id="dynDivNode"></select></label>
+                <input id="dynDivKey" type="text" value="user:alice" style="width:110px;" />
+                <input id="dynDivVal" type="text" value="stale_v0" style="width:100px;" />
+                <button id="dynDivBtn" class="btn btn-danger btn-xs">Inject Stale</button>
+                <span class="divider-v"></span>
+                <label class="inline-lbl">Peer A: <select id="dynPeerA"></select></label>
+                <label class="inline-lbl">Peer B: <select id="dynPeerB"></select></label>
+                <button id="dynDiffBtn" class="btn btn-warn btn-xs">Diff Merkle</button>
+                <button id="dynSyncBtn" class="btn btn-run btn-xs">Sync Anti-Entropy</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>5-Node Consistent Hashing Ring</span><span id="dynAngleTag" class="tag">key angle</span></div>
+              <div class="card-body"><svg id="dynRingSvg" class="svg-box" viewBox="0 0 420 290"></svg></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Merkle Tree Anti-Entropy Diff (4 Leaves)</span><span id="dynMerkleTag" class="tag ok">Select peers</span></div>
+              <div class="card-body">
+                <svg id="dynMerkleSvg" class="svg-box" viewBox="0 0 480 215"></svg>
+                <div id="dynMerkleSummary" class="callout mt-8"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Node Stores &amp; Hinted Handoff Queues</span></div>
+            <div class="card-body"><div id="dynNodesGrid" class="node-grid"></div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Cluster Event Log</span></div>
+            <div class="card-body tight"><div id="dynEvents" class="event-log"></div></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: EXT4 & JOURNALING ===================== -->
+        <div class="view" id="view-fs">
+          <div class="view-head">
+            <div>
+              <h2>Ext4 / XFS Extents &amp; Journaling Crash Lab</h2>
+              <p>Compare classic Ext2/3 indirect block pointers against 12-byte Ext4/XFS extents and step through power-loss crashes across all three journaling modes.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Inode Indirect Pointers vs Ext4 / XFS Extents</span><span id="fsDepthTag" class="tag ok">Depth 0</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label>File Size (KB)</label><input id="fsSizeKB" type="number" min="4" max="2097152" step="64" value="65536" /></div>
+                <div class="field"><label>Block Size (KB)</label><select id="fsBlockKB"><option value="4" selected>4 KB</option><option value="8">8 KB</option><option value="16">16 KB</option></select></div>
+                <div class="field"><label>Fragments</label><input id="fsFrags" type="number" min="1" max="500" value="3" /></div>
+              </div>
+              <div id="fsKpis" class="kpi-row mb-12"></div>
+              <svg id="fsSvg" class="svg-box" viewBox="0 0 880 185"></svg>
+              <div id="fsExtTable" class="table-wrap mt-12"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Journaling Crash Consistency Simulator</span>
+              <select id="fsJMode">
+                <option value="journal">data=journal (Full Data + Meta)</option>
+                <option value="ordered" selected>data=ordered (Ext4 Default)</option>
+                <option value="writeback">data=writeback (Fastest, Riskiest)</option>
+              </select>
+            </div>
+            <div class="card-body">
+              <p class="muted small mt-0 mb-8">Click any step below to inject a sudden power loss right after that operation:</p>
+              <div id="fsJSteps" style="display:flex;flex-direction:column;gap:6px;"></div>
+              <div id="fsJOutcome" class="callout mt-12"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: 3-2-1-1-0 BACKUP & GFS ===================== -->
+        <div class="view" id="view-backup">
+          <div class="view-head">
+            <div>
+              <h2>Backup Strategy (3-2-1-1-0), GFS Retention &amp; RPO/RTO</h2>
+              <p>Model Grandfather-Father-Son retention chains, deduplication &amp; compression savings, restore throughput against RTO, and verify 3-2-1-1-0 ransomware readiness.</p>
+            </div>
+          </div>
+
+          <div id="bkpKpis" class="kpi-row"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Retention &amp; Sizing Inputs</span><span class="tag">GFS Policy</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field"><label>Source Data (TB)</label><input id="bkpSource" type="number" min="0.5" max="10000" step="1" value="20" /></div>
+                  <div class="field"><label>Daily Change %</label><input id="bkpChange" type="number" min="0.5" max="100" step="0.5" value="5" /></div>
+                  <div class="field"><label>Dedup Ratio</label><input id="bkpDedup" type="number" min="1" max="20" step="0.5" value="3" /></div>
+                  <div class="field"><label>Compression Ratio</label><input id="bkpComp" type="number" min="1" max="5" step="0.1" value="1.5" /></div>
+                  <div class="field"><label>Backup Scheme</label>
+                    <select id="bkpScheme">
+                      <option value="weekly-full-inc" selected>Weekly Full + Daily Inc</option>
+                      <option value="forever-incremental">Forever Incremental</option>
+                      <option value="monthly-full-inc">Monthly Full + Inc</option>
+                      <option value="differential">Weekly Full + Differential</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>Restore MB/s</label><input id="bkpRate" type="number" min="20" max="20000" step="50" value="800" /></div>
+                  <div class="field"><label>Target RTO (min)</label><input id="bkpRto" type="number" min="5" max="10080" value="480" /></div>
+                  <div class="field"><label>Target RPO (min)</label><input id="bkpRpo" type="number" min="1" max="1440" value="60" /></div>
+                </div>
+                <div class="grid-4">
+                  <div class="field"><label>Daily</label><input id="bkpD" type="number" min="0" max="90" value="7" /></div>
+                  <div class="field"><label>Weekly</label><input id="bkpW" type="number" min="0" max="52" value="4" /></div>
+                  <div class="field"><label>Monthly</label><input id="bkpM" type="number" min="0" max="24" value="6" /></div>
+                  <div class="field"><label>Yearly</label><input id="bkpY" type="number" min="0" max="10" value="2" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>3-2-1-1-0 Compliance Checklist</span><span id="bkpScoreTag" class="tag ok">5 / 5</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <label class="inline-lbl">Copies: <input id="bkpCopies" type="number" min="1" max="6" value="3" class="num-input" style="width:52px;" /></label>
+                  <label class="inline-lbl">Media: <input id="bkpMedia" type="number" min="1" max="4" value="2" class="num-input" style="width:52px;" /></label>
+                  <label class="inline-check"><input id="bkpOffsite" type="checkbox" checked /> Offsite</label>
+                  <label class="inline-check"><input id="bkpImmutable" type="checkbox" checked /> Immutable</label>
+                  <label class="inline-check"><input id="bkpZeroErr" type="checkbox" checked /> Drill Passed</label>
+                </div>
+                <div id="bkpChecks" style="display:flex;flex-direction:column;gap:6px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Chain Breakdown &amp; Restore Analysis</span></div>
+            <div class="card-body" id="bkpBars"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: MEDIA & RAID ===================== -->
+        <div class="view" id="view-media">
+          <div class="view-head">
+            <div>
+              <h2>Storage Media Hierarchy, Workload Matcher &amp; RAID</h2>
+              <p>Compare latency across 10+ orders of magnitude from CPU L1 Cache (<code>1 ns</code>) to LTO-9 Tape (<code>45 s</code>), score tiers for your workload, and size RAID arrays.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Log-Scale Latency Hierarchy (1 ns &#8594; 45 s)</span><span class="tag indigo">log&#8321;&#8320;(ns)</span></div>
+            <div class="card-body"><svg id="mediaSvg" class="svg-box" viewBox="0 0 900 235"></svg></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Workload Media Matcher</span><span id="mediaTopTag" class="tag ok">Top Match</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field"><label>Latency Weight (<span id="wLatVal">4</span>)</label><input id="wLat" type="range" min="0" max="5" value="4" /></div>
+                  <div class="field"><label>IOPS Weight (<span id="wIopsVal">4</span>)</label><input id="wIops" type="range" min="0" max="5" value="4" /></div>
+                  <div class="field"><label>Cost Weight (<span id="wCostVal">3</span>)</label><input id="wCost" type="range" min="0" max="5" value="3" /></div>
+                  <div class="field"><label>Throughput Weight (<span id="wSeqVal">2</span>)</label><input id="wSeq" type="range" min="0" max="5" value="2" /></div>
+                </div>
+                <label class="inline-check mb-8"><input id="wPersist" type="checkbox" checked /> Must be persistent (exclude SRAM / DRAM)</label>
+                <div id="mediaMatchOut" style="display:flex;flex-direction:column;gap:6px;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>RAID Array Spec Calculator</span><span id="raidTag" class="tag">RAID10</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field"><label>RAID Level</label>
+                    <select id="raidLevel">
+                      <option value="RAID0">RAID 0 (Stripe)</option>
+                      <option value="RAID1">RAID 1 (Mirror)</option>
+                      <option value="RAID5">RAID 5 (Single Parity)</option>
+                      <option value="RAID6">RAID 6 (Dual Parity)</option>
+                      <option value="RAID10" selected>RAID 10 (Mirrored Stripe)</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>Disks</label><input id="raidDisks" type="number" min="2" max="24" value="6" /></div>
+                  <div class="field"><label>Disk Size (TB)</label><input id="raidSizeTB" type="number" min="0.5" max="32" step="0.5" value="8" /></div>
+                </div>
+                <div id="raidKpis" class="kpi-row mb-8"></div>
+                <div id="raidNote" class="callout"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Complete Storage Media Specification Table</span></div>
+            <div class="card-body table-wrap" id="mediaSpecTable"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">STORAGE ACADEMY</span><h2>Distributed Storage &amp; FS Tutorial (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Storage &amp; File Systems Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search EC, ZFS, WAF, TRIM, S3, sloppy quorum, extents, 3-2-1-1-0..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RL &amp; Game AI Studio — MDPs, Bandits, Q-Learning, Minimax, MCTS, PPO &amp; RLHF</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact RL-specific styling (shared theme stays untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 138px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 8px 14px; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); align-items: center; }
+    .leg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+    .leg-line { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: 2px; }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+
+    /* GridWorld Heatmap */
+    .gw-board { display: grid; gap: 4px; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; padding: 10px; justify-content: center; }
+    .gw-cell {
+      position: relative; aspect-ratio: 1 / 1; min-width: 64px; min-height: 64px;
+      border-radius: 5px; border: 1px solid rgba(148, 163, 184, 0.22);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; user-select: none; font-family: var(--font-mono);
+      transition: transform 0.08s, border-color 0.12s;
+    }
+    .gw-cell:hover { border-color: #f8fafc; z-index: 2; }
+    .gw-cell.selected { border: 2px solid var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25); z-index: 3; }
+    .gw-cell.wall { background: repeating-linear-gradient(45deg, #1e293b, #1e293b 6px, #0f172a 6px, #0f172a 12px); border-color: #334155; color: #64748b; }
+    .gw-cell.goal { background: rgba(16, 185, 129, 0.28); border-color: #34d399; color: #ecfdf5; }
+    .gw-cell.trap { background: rgba(244, 63, 94, 0.28); border-color: #fb7185; color: #fff1f2; }
+    .gw-arrow { font-size: 20px; font-weight: 800; line-height: 1; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85); }
+    .gw-val { font-size: 11px; font-weight: 700; margin-top: 2px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
+    .gw-badge { position: absolute; top: 3px; left: 4px; font-size: 9px; font-weight: 700; opacity: 0.9; padding: 0 3px; border-radius: 2px; background: rgba(6, 10, 18, 0.65); color: #e2e8f0; }
+
+    /* Cliff Walking SVG container */
+    .svg-scroll { overflow-x: auto; }
+    .svg-interactive { cursor: pointer; }
+
+    /* Bandit Arm Editor */
+    .arm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+    .arm-card { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; font-family: var(--font-mono); font-size: 11px; }
+    .arm-card.best { border-color: rgba(52, 211, 153, 0.65); background: rgba(52, 211, 153, 0.06); }
+    .arm-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-weight: 700; }
+
+    /* Tic-Tac-Toe Board */
+    .ttt-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(350px, 100%); margin: 0 auto; }
+    .ttt-cell {
+      position: relative; aspect-ratio: 1 / 1; border-radius: 8px;
+      background: #0a0f18; border: 2px solid var(--border-strong);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 46px; font-weight: 800;
+      cursor: pointer; user-select: none; color: #f8fafc;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .ttt-cell:hover:not(.filled):not(.locked) { background: #141d2e; border-color: var(--accent); }
+    .ttt-cell.x { color: #38bdf8; }
+    .ttt-cell.o { color: #fb7185; }
+    .ttt-cell.win { background: rgba(52, 211, 153, 0.2); border-color: #34d399; }
+    .ttt-cell.best-hint { border-color: rgba(52, 211, 153, 0.55); box-shadow: inset 0 0 12px rgba(52, 211, 153, 0.12); }
+    .ttt-overlay { position: absolute; bottom: 5px; left: 5px; right: 5px; display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; pointer-events: none; }
+    .ttt-score-pos { color: #34d399; }
+    .ttt-score-zero { color: #fbbf24; }
+    .ttt-score-neg { color: #fb7185; }
+    .ttt-idx { position: absolute; top: 4px; left: 6px; font-size: 9px; color: #475569; pointer-events: none; }
+
+    /* Policy Gradient Action Rows */
+    .pg-action-row { display: grid; grid-template-columns: 76px 1fr 1fr 64px 72px; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 5px; background: #0a0f18; border: 1px solid var(--border); font-family: var(--font-mono); font-size: 11px; }
+    .pg-action-row .act-lbl { font-weight: 700; color: #f8fafc; }
+    .pg-mini-bar { height: 10px; background: #111827; border-radius: 4px; overflow: hidden; border: 1px solid var(--border); }
+    .pg-mini-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #818cf8); transition: width 0.15s; }
+    .leaf-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 5px; }
+    .leaf-inputs input { width: 100%; text-align: center; font-family: var(--font-mono); font-size: 11.5px; padding: 4px; }
+    .event-log { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-family: var(--font-mono); font-size: 11.2px; }
+    .event-line { padding: 4px 7px; border-radius: 4px; background: #090d14; border-left: 2px solid var(--border-strong); color: var(--text-secondary); }
+    .event-line.active { background: var(--accent-dim); border-left-color: var(--accent); color: #f8fafc; }
+    .event-line.prune { background: rgba(251, 113, 133, 0.1); border-left-color: var(--rose); color: #fecdd3; }
+    .pipe-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .pipe-stage { background: #0a0f18; border: 1px solid var(--border-strong); border-radius: 6px; padding: 10px 12px; }
+    .pipe-stage h4 { margin: 0 0 4px; font-size: 12.5px; color: var(--accent); }
+    .pipe-stage p { margin: 0; font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+    @media (max-width: 720px) {
+      .pg-action-row { grid-template-columns: 60px 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">RL</div>
+          <div class="brand-text">
+            <span class="brand-title">RL &amp; Game AI Studio</span>
+            <span class="brand-sub">MDPs, Bandits, Q-Learning, Minimax, MCTS, PPO &amp; RLHF</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">EXACT MATH</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Foundations &amp; Tabular RL</div>
+        <button class="nav-item active" data-view="gridworld"><span class="nav-icon">MDP</span><div><div class="nav-label">GridWorld MDP</div><div class="nav-sub">Value &amp; Policy Iteration</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="cliff"><span class="nav-icon">QL</span><div><div class="nav-label">Cliff-Walking RL</div><div class="nav-sub">Q-Learning vs SARSA</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="bandit"><span class="nav-icon">MAB</span><div><div class="nav-label">Multi-Armed Bandits</div><div class="nav-sub">ε-Greedy, UCB1, Thompson</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="tdmc"><span class="nav-icon">TD</span><div><div class="nav-label">MC vs TD(0) vs n-Step</div><div class="nav-sub">Random Walk RMS Error</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Game AI &amp; Tree Search</div>
+        <button class="nav-item" data-view="minimax"><span class="nav-icon">αβ</span><div><div class="nav-label">Minimax &amp; Alpha–Beta</div><div class="nav-sub">Pruning Tree Trace</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="ttt"><span class="nav-icon">TTT</span><div><div class="nav-label">Tic-Tac-Toe AI</div><div class="nav-sub">Play Unbeatable Search</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="mcts"><span class="nav-icon">MC</span><div><div class="nav-label">MCTS Explorer</div><div class="nav-sub">UCB1, Rollout, Backprop</div></div><span class="nav-lvl">7</span></button>
+
+        <div class="sidebar-group-title">Policy &amp; Alignment</div>
+        <button class="nav-item" data-view="pg"><span class="nav-icon">PPO</span><div><div class="nav-label">Policy Grad &amp; PPO</div><div class="nav-sub">Softmax, Clip &amp; RLHF</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: GRIDWORLD MDP ===================== -->
+        <div class="view active" id="view-gridworld">
+          <div class="view-head">
+            <div>
+              <h2>GridWorld MDP — Value Iteration &amp; Policy Iteration</h2>
+              <p>Solve exact Bellman optimality backups under stochastic slip transitions <code>P(s'|s,a)</code>. Click any cell to inspect all four Q-values or paint obstacles.</p>
+            </div>
+            <div class="view-actions">
+              <button id="gwStepVI" class="btn btn-accent btn-sm">VI Step</button>
+              <button id="gwRunVI" class="btn btn-run btn-sm">&#9654; Converge VI</button>
+              <button id="gwStepPI" class="btn btn-accent btn-sm">PI Step</button>
+              <button id="gwRunPI" class="btn btn-run btn-sm">&#9654; Converge PI</button>
+              <button id="gwReset" class="btn btn-ghost btn-sm">Reset V</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="gwPreset">Environment Preset</label>
+                <select id="gwPreset">
+                  <option value="classic5">Classic 5×5</option>
+                  <option value="cliff5">Bridge Hazard 5×5</option>
+                  <option value="detour5">Two Rewards 5×5</option>
+                  <option value="maze6">Maze 6×6</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="gwClickMode">Cell Click Mode</label>
+                <select id="gwClickMode">
+                  <option value="inspect">Inspect Bellman Q-Values</option>
+                  <option value="wall">Toggle Wall</option>
+                  <option value="goal">Set Goal (+1)</option>
+                  <option value="trap">Set Trap (−1)</option>
+                  <option value="empty">Clear Cell</option>
+                </select>
+              </div>
+              <div class="slider-field">
+                <label for="gwGamma"><span>Discount γ</span><strong id="gwGammaVal">0.90</strong></label>
+                <input id="gwGamma" type="range" min="0.10" max="0.99" step="0.01" value="0.90" />
+              </div>
+              <div class="slider-field">
+                <label for="gwLiving"><span>Living Cost</span><strong id="gwLivingVal">-0.04</strong></label>
+                <input id="gwLiving" type="range" min="-0.40" max="0.02" step="0.01" value="-0.04" />
+              </div>
+              <div class="slider-field">
+                <label for="gwSlip"><span>Slip Prob</span><strong id="gwSlipVal">0.20</strong></label>
+                <input id="gwSlip" type="range" min="0.00" max="0.60" step="0.05" value="0.20" />
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><div class="kpi-label">Algorithm</div><div class="kpi-value accent" id="gwAlgoKpi">Ready</div><div class="kpi-sub">Dynamic Programming</div></div>
+            <div class="kpi-card"><div class="kpi-label">Iterations</div><div class="kpi-value" id="gwIterKpi">0</div><div class="kpi-sub">Sweeps / Policy steps</div></div>
+            <div class="kpi-card"><div class="kpi-label">Max |ΔV|</div><div class="kpi-value warn" id="gwDeltaKpi">0.0000</div><div class="kpi-sub">Bellman residual</div></div>
+            <div class="kpi-card"><div class="kpi-label">Status</div><div class="kpi-value ok" id="gwStatusKpi">Idle</div><div class="kpi-sub" id="gwStartValKpi">V(start) = 0.000</div></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>State-Value Heatmap &amp; Greedy Policy π(s)</span>
+                <div class="legend-row">
+                  <span><span class="leg-dot" style="background:#34d399"></span>Goal / +V</span>
+                  <span><span class="leg-dot" style="background:#fb7185"></span>Trap / −V</span>
+                  <span><span class="leg-dot" style="background:#475569"></span>Wall</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="gwBoard" class="gw-board"></div>
+              </div>
+              <div class="card-foot">With slip probability <em>p</em>, intended action succeeds with prob <code>1−p</code> and drifts perpendicular left/right with prob <code>p/2</code> each. Bumping a wall stays in place.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Bellman Cell Inspector</span><span id="gwInspCoord" class="tag">Click a cell</span></div>
+              <div class="card-body" id="gwInspector">
+                <p class="muted small">Click any cell on the GridWorld heatmap to inspect its exact transition outcomes and 1-step Bellman lookahead <code>Q(s,a)</code> for ↑ → ↓ ←.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: CLIFF WALKING ===================== -->
+        <div class="view" id="view-cliff">
+          <div class="view-head">
+            <div>
+              <h2>Cliff-Walking — Q-Learning (Off-Policy) vs SARSA (On-Policy)</h2>
+              <p>Train both agents side-by-side on the classic 4×12 grid. Watch why Q-Learning hugs the cliff (optimal greedy path) while SARSA takes the safer upper route during <code>ε</code>-greedy exploration.</p>
+            </div>
+            <div class="view-actions">
+              <button id="cwStep1" class="btn btn-accent btn-sm">+1 Ep</button>
+              <button id="cwStep25" class="btn btn-accent btn-sm">+25 Ep</button>
+              <button id="cwStep100" class="btn btn-run btn-sm">+100 Ep</button>
+              <button id="cwStep500" class="btn btn-run btn-sm">+500 Ep</button>
+              <button id="cwReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field">
+                <label for="cwAlpha"><span>Learning Rate α</span><strong id="cwAlphaVal">0.50</strong></label>
+                <input id="cwAlpha" type="range" min="0.05" max="1.00" step="0.05" value="0.50" />
+              </div>
+              <div class="slider-field">
+                <label for="cwEpsilon"><span>Exploration ε</span><strong id="cwEpsilonVal">0.10</strong></label>
+                <input id="cwEpsilon" type="range" min="0.00" max="0.40" step="0.02" value="0.10" />
+              </div>
+              <div class="slider-field">
+                <label for="cwGamma"><span>Discount γ</span><strong id="cwGammaVal">0.99</strong></label>
+                <input id="cwGamma" type="range" min="0.50" max="1.00" step="0.01" value="0.99" />
+              </div>
+              <label class="check-row"><input type="checkbox" id="cwShowPath" checked /> Show greedy path</label>
+              <label class="check-row"><input type="checkbox" id="cwShowQText" /> Show Q numbers</label>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><div class="kpi-label">Episodes Trained</div><div class="kpi-value" id="cwEpKpi">0</div><div class="kpi-sub">Shared ε-greedy settings</div></div>
+            <div class="kpi-card"><div class="kpi-label">Q-Learning Avg Return</div><div class="kpi-value err" id="cwRetQKpi">—</div><div class="kpi-sub">Last 25 episodes</div></div>
+            <div class="kpi-card"><div class="kpi-label">SARSA Avg Return</div><div class="kpi-value ok" id="cwRetSKpi">—</div><div class="kpi-sub">Last 25 episodes</div></div>
+            <div class="kpi-card"><div class="kpi-label">Cliff Falls (Q / SARSA)</div><div class="kpi-value warn" id="cwFallsKpi">0 / 0</div><div class="kpi-sub">Reward −100 per fall</div></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Q-Learning (Off-Policy: maxₐ′ Q(s′,a′))</span><span id="cwPathQTag" class="tag">Greedy path: —</span></div>
+              <div class="card-body tight svg-scroll">
+                <svg id="cwSvgQ" class="svg-box" viewBox="0 0 720 240" aria-label="Q-Learning 4-triangle Q-values grid"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>SARSA (On-Policy: Q(s′,a′))</span><span id="cwPathSTag" class="tag ok">Greedy path: —</span></div>
+              <div class="card-body tight svg-scroll">
+                <svg id="cwSvgS" class="svg-box" viewBox="0 0 720 240" aria-label="SARSA 4-triangle Q-values grid"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Episode Return Curve (Smoothed Moving Average)</span>
+              <div class="legend-row">
+                <span><span class="leg-line" style="background:#fb7185"></span>Q-Learning</span>
+                <span><span class="leg-line" style="background:#34d399"></span>SARSA</span>
+              </div>
+            </div>
+            <div class="card-body tight">
+              <svg id="cwCurveSvg" class="svg-box" viewBox="0 0 920 220" aria-label="Cliff-Walking return curve"></svg>
+            </div>
+            <div class="card-foot">Each cell is divided into 4 triangles representing action values <strong>↑</strong> (top), <strong>→</strong> (right), <strong>↓</strong> (bottom), <strong>←</strong> (left). Green = higher Q, Red = lower Q.</div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: MULTI-ARMED BANDITS ===================== -->
+        <div class="view" id="view-bandit">
+          <div class="view-head">
+            <div>
+              <h2>Multi-Armed Bandits — Exploration vs Exploitation</h2>
+              <p>Compare <strong>Random</strong>, <strong>ε-Greedy</strong>, <strong>Optimistic Initial Values</strong>, <strong>UCB1</strong>, and Bayesian <strong>Thompson Sampling</strong> on identical Bernoulli coin flips.</p>
+            </div>
+            <div class="view-actions">
+              <button id="bdRun" class="btn btn-run btn-sm">&#9654; Run Simulation</button>
+              <button id="bdReseed" class="btn btn-ghost btn-sm">New Seed</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="bdPreset">Arm Preset</label>
+                <select id="bdPreset">
+                  <option value="standard">Standard 5-Arm</option>
+                  <option value="close">Close Arms (Hard)</option>
+                  <option value="needle">One Winner</option>
+                  <option value="balanced">Wide Spread</option>
+                </select>
+              </div>
+              <div class="slider-field">
+                <label for="bdSteps"><span>Horizon T</span><strong id="bdStepsVal">1000</strong></label>
+                <input id="bdSteps" type="range" min="200" max="3000" step="100" value="1000" />
+              </div>
+              <div class="slider-field">
+                <label for="bdRuns"><span>Runs (avg)</span><strong id="bdRunsVal">15</strong></label>
+                <input id="bdRuns" type="range" min="1" max="40" step="1" value="15" />
+              </div>
+              <div class="slider-field">
+                <label for="bdEps"><span>ε-Greedy ε</span><strong id="bdEpsVal">0.10</strong></label>
+                <input id="bdEps" type="range" min="0.01" max="0.40" step="0.01" value="0.10" />
+              </div>
+              <div class="slider-field">
+                <label for="bdUcbC"><span>UCB1 c</span><strong id="bdUcbCVal">1.40</strong></label>
+                <input id="bdUcbC" type="range" min="0.20" max="3.00" step="0.10" value="1.40" />
+              </div>
+              <div class="slider-field">
+                <label for="bdOpt"><span>Optimistic Q₀</span><strong id="bdOptVal">2.0</strong></label>
+                <input id="bdOpt" type="range" min="0.5" max="5.0" step="0.5" value="2.0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>True Arm Win Probabilities (pₐ)</span><span id="bdBestTag" class="tag ok">Oracle p*</span></div>
+            <div class="card-body"><div id="bdArmsWrap" class="arm-grid"></div></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Cumulative Regret L(t) = Σ(p* − pₐₜ) — Lower Is Better</span>
+                <div class="legend-row" id="bdLegend"></div>
+              </div>
+              <div class="card-body tight">
+                <svg id="bdRegretSvg" class="svg-box" viewBox="0 0 760 280" aria-label="Bandit cumulative regret chart"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Final Regret &amp; % Optimal Arm</span><span class="tag indigo">Ranking</span></div>
+              <div class="card-body">
+                <div id="bdBars"></div>
+                <div class="mt-12" id="bdTableWrap"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Optimal Action Selected (%) Over Time</span><span class="tag">Higher Is Better</span></div>
+            <div class="card-body tight">
+              <svg id="bdOptSvg" class="svg-box" viewBox="0 0 920 200" aria-label="Bandit optimal action percentage chart"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: MC vs TD(0) vs n-STEP ===================== -->
+        <div class="view" id="view-tdmc">
+          <div class="view-head">
+            <div>
+              <h2>Monte Carlo vs TD(0) vs n-Step TD — Random Walk MRP</h2>
+              <p>Compare exact empirical RMS error against analytical <code>V*(s) = (I − γP)⁻¹r</code> on Sutton &amp; Barto's classic Random Walk chain.</p>
+            </div>
+            <div class="view-actions">
+              <button id="tdRun" class="btn btn-run btn-sm">&#9654; Simulate</button>
+              <button id="tdReseed" class="btn btn-ghost btn-sm">New Seed</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field">
+                <label for="tdStates"><span>Chain States</span><strong id="tdStatesVal">5</strong></label>
+                <input id="tdStates" type="range" min="5" max="9" step="2" value="5" />
+              </div>
+              <div class="slider-field">
+                <label for="tdAlpha"><span>Step Size α</span><strong id="tdAlphaVal">0.10</strong></label>
+                <input id="tdAlpha" type="range" min="0.02" max="0.40" step="0.02" value="0.10" />
+              </div>
+              <div class="slider-field">
+                <label for="tdGamma"><span>Discount γ</span><strong id="tdGammaVal">1.00</strong></label>
+                <input id="tdGamma" type="range" min="0.70" max="1.00" step="0.05" value="1.00" />
+              </div>
+              <div class="slider-field">
+                <label for="tdNStep"><span>n-Step Backup n</span><strong id="tdNStepVal">3</strong></label>
+                <input id="tdNStep" type="range" min="1" max="12" step="1" value="3" />
+              </div>
+              <div class="slider-field">
+                <label for="tdEps"><span>Episodes</span><strong id="tdEpsVal">100</strong></label>
+                <input id="tdEps" type="range" min="20" max="250" step="10" value="100" />
+              </div>
+              <div class="slider-field">
+                <label for="tdRuns"><span>Runs (avg)</span><strong id="tdRunsVal">20</strong></label>
+                <input id="tdRuns" type="range" min="5" max="40" step="5" value="20" />
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><div class="kpi-label">Final MC RMS Error</div><div class="kpi-value err" id="tdRmsMC">—</div><div class="kpi-sub">Unbiased, high variance</div></div>
+            <div class="kpi-card"><div class="kpi-label">Final TD(0) RMS Error</div><div class="kpi-value accent" id="tdRmsTD">—</div><div class="kpi-sub">1-step bootstrapping</div></div>
+            <div class="kpi-card"><div class="kpi-label">Final n-Step RMS Error</div><div class="kpi-value ok" id="tdRmsN">—</div><div class="kpi-sub" id="tdRmsNSub">n = 3 backup</div></div>
+            <div class="kpi-card"><div class="kpi-label">Winner at End</div><div class="kpi-value warn" id="tdWinner">—</div><div class="kpi-sub">Lowest final RMS</div></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Empirical RMS Error Across Episodes</span>
+                <div class="legend-row">
+                  <span><span class="leg-line" style="background:#fb7185"></span>Monte Carlo</span>
+                  <span><span class="leg-line" style="background:#38bdf8"></span>TD(0)</span>
+                  <span><span class="leg-line" style="background:#34d399"></span>n-Step TD</span>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <svg id="tdRmsSvg" class="svg-box" viewBox="0 0 760 270" aria-label="RMS error comparison curve"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Learned V(s) vs Exact V*(s)</span><span class="tag">Linear System</span></div>
+              <div class="card-body tight">
+                <svg id="tdValSvg" class="svg-box" viewBox="0 0 420 220" aria-label="State values comparison"></svg>
+                <div class="mt-8 table-wrap" id="tdValTable"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Sample Episode Backup Targets Trace (Final Episode, Run 1)</span><span class="tag indigo">Step-by-step</span></div>
+            <div class="card-body tight table-wrap" id="tdTraceWrap"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: MINIMAX & ALPHA-BETA ===================== -->
+        <div class="view" id="view-minimax">
+          <div class="view-head">
+            <div>
+              <h2>Minimax vs Alpha–Beta Pruning — Game Tree Trace</h2>
+              <p>Step through exact DFS evaluation with live <code>[α, β]</code> intervals. Pruned subtrees are skipped without changing the root value or Principal Variation (PV).</p>
+            </div>
+            <div class="view-actions">
+              <button id="mmPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+              <button id="mmNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+              <button id="mmPlay" class="btn btn-run btn-sm">&#9654; Auto</button>
+              <button id="mmEnd" class="btn btn-ghost btn-sm">Show Final</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="mmPreset">Tree Preset</label>
+                <select id="mmPreset">
+                  <option value="classic3">Classic 3-Ply (8 Leaves)</option>
+                  <option value="deepCutoff3">Heavy Pruning 3-Ply</option>
+                  <option value="worstOrder3">Worst Ordering 3-Ply</option>
+                  <option value="bestOrder3">Best Ordering 3-Ply</option>
+                  <option value="deep4">4-Ply Tree (16 Leaves)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mmMode">Active Algorithm Trace</label>
+                <select id="mmMode">
+                  <option value="alphabeta">Alpha–Beta Pruning</option>
+                  <option value="minimax">Plain Minimax (No Pruning)</option>
+                </select>
+              </div>
+              <div style="flex:1;min-width:240px;">
+                <div class="small muted mb-8" style="margin-bottom:4px;font-weight:600;text-transform:uppercase;font-size:10.5px;">Editable Leaf Scores (left → right)</div>
+                <div id="mmLeafInputs" class="leaf-inputs"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><div class="kpi-label">Root Value (Exact)</div><div class="kpi-value accent" id="mmRootVal">—</div><div class="kpi-sub" id="mmMatchSub">Matches Minimax</div></div>
+            <div class="kpi-card"><div class="kpi-label">Minimax Nodes</div><div class="kpi-value" id="mmNodesMM">—</div><div class="kpi-sub">Evaluated (full tree)</div></div>
+            <div class="kpi-card"><div class="kpi-label">Alpha–Beta Nodes</div><div class="kpi-value ok" id="mmNodesAB">—</div><div class="kpi-sub" id="mmSavedSub">—% saved</div></div>
+            <div class="kpi-card"><div class="kpi-label">β/α Cutoffs</div><div class="kpi-value warn" id="mmCutoffs">—</div><div class="kpi-sub" id="mmStepSub">Step 0 / 0</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Game Tree Visualization (▲ MAX · ▼ MIN)</span>
+              <div class="legend-row">
+                <span><span class="leg-line" style="background:#34d399"></span>Principal Variation</span>
+                <span><span class="leg-line" style="background:#38bdf8"></span>Active Node</span>
+                <span><span class="leg-line" style="background:#fb7185"></span>Pruned Branch</span>
+              </div>
+            </div>
+            <div class="card-body tight svg-scroll">
+              <svg id="mmTreeSvg" class="svg-box" viewBox="0 0 960 360" aria-label="Minimax and Alpha-Beta game tree"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Execution Trace Events</span><span id="mmEventNote" class="tag">Ready</span></div>
+            <div class="card-body tight"><div id="mmEventLog" class="event-log"></div></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: TIC-TAC-TOE AI ===================== -->
+        <div class="view" id="view-ttt">
+          <div class="view-head">
+            <div>
+              <h2>Unbeatable Tic-Tac-Toe AI — Search Overlays</h2>
+              <p>Play against exact Alpha–Beta, plain Minimax, depth-limited Weak AI, or Random. Compare evaluated node counts on every move with distance-optimal tie-breaking.</p>
+            </div>
+            <div class="view-actions">
+              <button id="tttNew" class="btn btn-accent btn-sm">New Game</button>
+              <button id="tttUndo" class="btn btn-ghost btn-sm">Undo</button>
+              <button id="tttResetScore" class="btn btn-ghost btn-sm">Reset Score</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="tttAiMode">AI Algorithm</label>
+                <select id="tttAiMode">
+                  <option value="alphabeta">Unbeatable (Alpha–Beta)</option>
+                  <option value="minimax">Unbeatable (Plain Minimax)</option>
+                  <option value="weak">Weak (Depth-2 + slips)</option>
+                  <option value="random">Random Mover</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="tttHumanSide">You Play As</label>
+                <select id="tttHumanSide">
+                  <option value="X">X (First Move)</option>
+                  <option value="O">O (Second Move)</option>
+                </select>
+              </div>
+              <label class="check-row"><input type="checkbox" id="tttShowOverlay" checked /> Show exact move score overlays</label>
+              <span id="tttStatusTag" class="tag ok">Your turn (X)</span>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Game Board</span><span class="tag indigo" id="tttEvalSub">Win = +1 · Draw = 0 · Loss = −1 (X perspective)</span></div>
+              <div class="card-body" style="padding:20px;">
+                <div id="tttBoard" class="ttt-board"></div>
+              </div>
+              <div class="card-foot">Overlays show exact value from your side (<code>+1</code> win, <code>0</code> draw, <code>−1</code> loss) and ply distance <code>d</code>. Optimal play prioritizes faster wins and slower losses.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Search Telemetry &amp; Scoreboard</span><span class="tag">Live</span></div>
+              <div class="card-body">
+                <div class="kpi-row" style="grid-template-columns:repeat(3,1fr);">
+                  <div class="kpi-card"><div class="kpi-label">You</div><div class="kpi-value ok" id="tttScoreH">0</div></div>
+                  <div class="kpi-card"><div class="kpi-label">Draws</div><div class="kpi-value warn" id="tttScoreD">0</div></div>
+                  <div class="kpi-card"><div class="kpi-label">AI</div><div class="kpi-value err" id="tttScoreA">0</div></div>
+                </div>
+                <div class="kv-list mt-12" id="tttTelemetry"></div>
+                <div class="mt-12">
+                  <div class="small muted" style="font-weight:600;text-transform:uppercase;font-size:10.5px;margin-bottom:6px;">Legal Move Evaluation Table</div>
+                  <div id="tttMoveTable" class="table-wrap"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: MCTS EXPLORER ===================== -->
+        <div class="view" id="view-mcts">
+          <div class="view-head">
+            <div>
+              <h2>Monte Carlo Tree Search (MCTS) Explorer</h2>
+              <p>Step through the 4 repeating phases — <strong>Selection (UCB1)</strong>, <strong>Expansion</strong>, <strong>Random Rollout</strong>, and <strong>Backpropagation</strong> — and watch asymmetric tree growth.</p>
+            </div>
+            <div class="view-actions">
+              <button id="mctsStep1" class="btn btn-accent btn-sm">+1 Iter</button>
+              <button id="mctsStep10" class="btn btn-run btn-sm">+10 Iter</button>
+              <button id="mctsStep50" class="btn btn-run btn-sm">+50 Iter</button>
+              <button id="mctsAuto" class="btn btn-warn btn-sm">&#9654; Auto</button>
+              <button id="mctsReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="mctsPreset">Tree Environment</label>
+                <select id="mctsPreset">
+                  <option value="asymmetric">Asymmetric Decision Tree</option>
+                  <option value="trap">Deceptive Left Branch</option>
+                  <option value="balanced">Close Competition</option>
+                </select>
+              </div>
+              <div class="slider-field">
+                <label for="mctsC"><span>Exploration c (√2 ≈ 1.41)</span><strong id="mctsCVal">1.41</strong></label>
+                <input id="mctsC" type="range" min="0.20" max="3.00" step="0.05" value="1.41" />
+              </div>
+              <label class="check-row"><input type="checkbox" id="mctsShowTrue" /> Reveal hidden true win probs</label>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><div class="kpi-label">Iterations (N root)</div><div class="kpi-value accent" id="mctsIterKpi">0</div><div class="kpi-sub">Total rollouts simulated</div></div>
+            <div class="kpi-card"><div class="kpi-label">Nodes Expanded</div><div class="kpi-value" id="mctsNodesKpi">1 / 15</div><div class="kpi-sub">Asymmetric growth</div></div>
+            <div class="kpi-card"><div class="kpi-label">Root Win Rate</div><div class="kpi-value ok" id="mctsWinRateKpi">—</div><div class="kpi-sub">W / N at root</div></div>
+            <div class="kpi-card"><div class="kpi-label">Last Rollout</div><div class="kpi-value warn" id="mctsLastRollKpi">—</div><div class="kpi-sub" id="mctsLastRollSub">Click +1 Iter</div></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>MCTS Search Tree (W / N &amp; Win Rate)</span>
+                <div class="legend-row">
+                  <span><span class="leg-dot" style="background:#38bdf8"></span>Selected Path</span>
+                  <span><span class="leg-dot" style="background:#34d399"></span>Expanded</span>
+                  <span><span class="leg-dot" style="background:#fbbf24"></span>Rollout Node</span>
+                </div>
+              </div>
+              <div class="card-body tight svg-scroll">
+                <svg id="mctsTreeSvg" class="svg-box" viewBox="0 0 780 350" aria-label="MCTS search tree"></svg>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Last Iteration Trace &amp; Exact UCB1</span><span class="tag">4 Phases</span></div>
+              <div class="card-body" id="mctsTracePanel">
+                <p class="muted small">Click <strong>+1 Iter</strong> to watch UCB1 = <code>W/N + c·√(ln Nₚ / N)</code> choose children, expand a new node, simulate a rollout, and backpropagate the reward.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: POLICY GRADIENT, PPO & RLHF ===================== -->
+        <div class="view" id="view-pg">
+          <div class="view-head">
+            <div>
+              <h2>Policy Gradient, PPO Clipped Objective &amp; RLHF Alignment</h2>
+              <p>Interact with exact softmax policy gradients <code>∇J(θ) = E[∇log π(a|s)·A] + β∇H(π)</code>, explore the PPO clip curve, and compare 3-stage RLHF vs DPO.</p>
+            </div>
+            <div class="view-actions">
+              <button id="pgStep" class="btn btn-run btn-sm">&#9654; Gradient Ascent Step</button>
+              <button id="pgStep10" class="btn btn-accent btn-sm">×10 Steps</button>
+              <button id="pgReset" class="btn btn-ghost btn-sm">Reset Logits</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Softmax Policy &amp; Exact Gradient Controls</span><span id="pgEntTag" class="tag ok">H(π) = —</span></div>
+              <div class="card-body">
+                <div class="ctrl-row mb-12">
+                  <div class="slider-field">
+                    <label for="pgTemp"><span>Temperature τ</span><strong id="pgTempVal">1.00</strong></label>
+                    <input id="pgTemp" type="range" min="0.20" max="3.00" step="0.05" value="1.00" />
+                  </div>
+                  <div class="slider-field">
+                    <label for="pgBeta"><span>Entropy Bonus β</span><strong id="pgBetaVal">0.05</strong></label>
+                    <input id="pgBeta" type="range" min="0.00" max="0.80" step="0.02" value="0.05" />
+                  </div>
+                  <div class="slider-field">
+                    <label for="pgLr"><span>Step Size η</span><strong id="pgLrVal">0.50</strong></label>
+                    <input id="pgLr" type="range" min="0.05" max="1.50" step="0.05" value="0.50" />
+                  </div>
+                </div>
+                <div id="pgActions" style="display:flex;flex-direction:column;gap:7px;"></div>
+                <div class="kv-list mt-12" id="pgSummary"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Action Probabilities π(a|s)</span><span class="tag indigo" id="pgExpAdvTag">E[A] = —</span></div>
+              <div class="card-body tight">
+                <svg id="pgProbSvg" class="svg-box" viewBox="0 0 420 260" aria-label="Softmax policy distribution"></svg>
+              </div>
+              <div class="card-foot">Positive advantage <code>A &gt; 0</code> pushes logit <code>z</code> up; negative pushes it down. Higher entropy bonus <code>β</code> keeps exploration alive.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>PPO Clipped Surrogate Objective — L<sup>CLIP</sup>(r, A) = min(r·A, clip(r, 1−ε, 1+ε)·A)</span>
+              <span id="ppoClipStatus" class="tag warn">Unclipped</span>
+            </div>
+            <div class="card-body">
+              <div class="ctrl-row mb-12">
+                <div class="slider-field">
+                  <label for="ppoEps"><span>Clip Epsilon ε</span><strong id="ppoEpsVal">0.20</strong></label>
+                  <input id="ppoEps" type="range" min="0.05" max="0.50" step="0.01" value="0.20" />
+                </div>
+                <div class="slider-field">
+                  <label for="ppoAdv"><span>Advantage Aₜ</span><strong id="ppoAdvVal">1.00</strong></label>
+                  <input id="ppoAdv" type="range" min="-2.00" max="2.00" step="0.10" value="1.00" />
+                </div>
+                <div class="slider-field">
+                  <label for="ppoRatio"><span>Policy Ratio rₜ = πθ/πold</span><strong id="ppoRatioVal">1.10</strong></label>
+                  <input id="ppoRatio" type="range" min="0.30" max="1.90" step="0.02" value="1.10" />
+                </div>
+              </div>
+              <div class="grid-main-side">
+                <svg id="ppoClipSvg" class="svg-box" viewBox="0 0 640 240" aria-label="PPO clipped surrogate curve"></svg>
+                <div class="kv-list" id="ppoStats"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Modern LLM Alignment: RLHF (PPO) vs Direct Preference Optimization (DPO)</span><span class="tag ok">Pipeline</span></div>
+            <div class="card-body">
+              <svg id="rlhfDiagramSvg" class="svg-box" viewBox="0 0 920 175" aria-label="RLHF versus DPO alignment pipeline diagram"></svg>
+              <div class="pipe-grid mt-12">
+                <div class="pipe-stage">
+                  <h4>1. Supervised Fine-Tuning (SFT)</h4>
+                  <p>Start from a pretrained LLM and imitate curated prompt→response demonstrations to get reference policy <code>πref</code>.</p>
+                </div>
+                <div class="pipe-stage">
+                  <h4>2. Reward Modeling (RM)</h4>
+                  <p>Train scalar scorer <code>rφ(x,y)</code> on human preference pairs <code>y⁺ ≻ y⁻</code> using Bradley–Terry ranking loss.</p>
+                </div>
+                <div class="pipe-stage">
+                  <h4>3. KL-Constrained PPO</h4>
+                  <p>Maximize <code>E[rφ(x,y)] − β·KL(πθ ‖ πref)</code> with PPO clipping so outputs improve without reward hacking.</p>
+                </div>
+                <div class="pipe-stage">
+                  <h4>Alternative: DPO (No RM/PPO)</h4>
+                  <p>Directly optimizes log-ratio margin <code>β[log(πθ/πref)(y⁺) − log(πθ/πref)(y⁻)]</code> in closed form via binary cross-entropy.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; RL &amp; Game AI Academy</h2><span class="tag ok">18 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 18</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? RL &amp; Game AI Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter Bellman, SARSA, Q-Learning, UCB1, Alpha-Beta, MCTS, PPO, DPO..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

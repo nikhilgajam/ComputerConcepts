@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OS Studio — Complete Operating System Emulator &amp; Academy</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP COMMAND BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to Computer Concepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip" aria-hidden="true">OS</div>
+          <div class="brand-text">
+            <span class="brand-title">OS Studio</span>
+            <span class="brand-sub">Kernel, Memory &amp; Process Lab</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm" title="Show / Hide Subsystem Sidebar">&#9776; Labs</button>
+      </div>
+
+      <div class="topbar-center">
+        <button id="btnBoot" class="btn btn-accent" title="Run animated OS boot sequence">
+          <span class="icon">&#9889;</span> Boot Kernel
+        </button>
+        <div class="btn-group">
+          <button id="btnRunAll" class="btn btn-run" title="Run / Pause active simulation">
+            <span id="runIcon">&#9654;</span> <span id="runLabel">Run</span>
+          </button>
+          <button id="btnResetAll" class="btn btn-control" title="Reset active simulator">
+            &#8634; Reset
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="telemetry">
+          <span id="statusBadge" class="status-badge status-ready">READY</span>
+          <span class="metric" title="Active Processes"><strong id="metricProcs">4</strong> proc</span>
+          <span class="metric" title="Kernel Uptime Ticks"><strong id="metricTicks">0</strong> tick</span>
+        </div>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Command Palette (Ctrl+K)">
+          &#8984;K
+        </button>
+        <button id="btnExportReport" class="btn btn-ghost btn-sm" title="Export lab simulation results as JSON">
+          &#8681; Report
+        </button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm" title="Complete OS Tutorial (Old to New)">
+          &#128214; Tutorial (<span id="tutCountTop">19</span>)
+        </button>
+        <button id="btnReference" class="btn btn-ghost btn-sm" title="OS Glossary, Syscalls &amp; Formulas">
+          ? Ref
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT SUBSYSTEM NAV -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Interactive Labs</div>
+        <button class="nav-item active" data-view="shell">
+          <span class="nav-icon">&#x25B8;_</span>
+          <div>
+            <div class="nav-label">Shell &amp; VFS</div>
+            <div class="nav-sub">Unix/POSIX terminal &amp; inodes</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="scheduler">
+          <span class="nav-icon">&#9201;</span>
+          <div>
+            <div class="nav-label">CPU Scheduling</div>
+            <div class="nav-sub">FCFS, SJF, SRTF, RR, Priority</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="memory">
+          <span class="nav-icon">&#9638;</span>
+          <div>
+            <div class="nav-label">Memory &amp; Paging</div>
+            <div class="nav-sub">MMU, TLB, LRU/FIFO/OPT, Fit</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="deadlock">
+          <span class="nav-icon">&#9888;</span>
+          <div>
+            <div class="nav-label">Deadlocks</div>
+            <div class="nav-sub">Banker's Algorithm &amp; Graph</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="sync">
+          <span class="nav-icon">&#8644;</span>
+          <div>
+            <div class="nav-label">Synchronization</div>
+            <div class="nav-sub">Semaphores, Dining Phil, Mutex</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="disk">
+          <span class="nav-icon">&#9673;</span>
+          <div>
+            <div class="nav-label">Disk Scheduling</div>
+            <div class="nav-sub">FCFS, SSTF, SCAN, C-SCAN</div>
+          </div>
+        </button>
+        <button class="nav-item" data-view="kernel">
+          <span class="nav-icon">&#9881;</span>
+          <div>
+            <div class="nav-label">Kernel &amp; History</div>
+            <div class="nav-sub">Boot, Syscalls, 1950s–2020s</div>
+          </div>
+        </button>
+
+        <div class="sidebar-group-title" style="margin-top: 12px;">Quick Scenarios</div>
+        <div class="sidebar-tips">
+          <p>Click <strong>&#128214; Tutorial (<span id="tutCountSide">19</span>)</strong> for a full course from 1950s Batch OS to modern Containers, eBPF, RTOS &amp; Virtualization.</p>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT STAGE -->
+      <section class="stage" id="stage">
+        <!-- 1. SHELL & VFS -->
+        <div class="view active" id="view-shell">
+          <div class="view-head">
+            <div>
+              <h2>Interactive OS Shell &amp; Virtual File System (VFS)</h2>
+              <p>Real in-memory inode tree with directories, permissions, process commands, and POSIX-style shell.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs" data-cmd="help">help</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="ls -la">ls -la</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="dmesg | tail -n 5">dmesg</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="uptime">uptime</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="lscpu">lscpu</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="env">env</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="man grep">man</button>
+              <button class="btn btn-ghost btn-xs" id="btnClearTerm">clear</button>
+            </div>
+          </div>
+
+          <div class="shell-layout">
+            <div class="terminal-card real-terminal" id="realTerminal" tabindex="0" title="Click anywhere and type commands (Tab to autocomplete)">
+              <div class="term-output" id="termOutput"></div>
+              <input id="termInput" class="term-hidden-input" type="text" autocomplete="off" spellcheck="false" aria-label="Terminal input" />
+            </div>
+
+            <div class="card vfs-card">
+              <div class="card-head">
+                <span>VFS Inode Tree (Click to Open)</span>
+                <code class="tag" id="vfsPathTag">/</code>
+              </div>
+              <div class="card-body scroll-y" id="vfsTreeView"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Unix Inode Block Size Calculator (Direct + Indirect Pointers)</span>
+              <span id="inodeMaxTag" class="tag ok">Max File Size</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap" style="margin-bottom: 10px;">
+                <label class="inline-lbl">Block Size:
+                  <select id="inodeBlockSize">
+                    <option value="512">512 B</option>
+                    <option value="1024">1 KB</option>
+                    <option value="4096" selected>4 KB (ext4)</option>
+                    <option value="8192">8 KB</option>
+                  </select>
+                </label>
+                <label class="inline-lbl">Ptr Size:
+                  <select id="inodePtrSize">
+                    <option value="4" selected>4 B (32-bit)</option>
+                    <option value="8">8 B (64-bit)</option>
+                  </select>
+                </label>
+                <label class="inline-lbl">Direct: <input id="inodeDirect" type="number" min="0" max="20" value="12" class="num-input" /></label>
+                <label class="inline-lbl">Single: <input id="inodeSingle" type="number" min="0" max="4" value="1" class="num-input" /></label>
+                <label class="inline-lbl">Double: <input id="inodeDouble" type="number" min="0" max="4" value="1" class="num-input" /></label>
+                <label class="inline-lbl">Triple: <input id="inodeTriple" type="number" min="0" max="2" value="1" class="num-input" /></label>
+              </div>
+              <div id="inodeCalcOut" class="mmu-box" style="margin-top:0;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. CPU SCHEDULING -->
+        <div class="view" id="view-scheduler">
+          <div class="view-head">
+            <div>
+              <h2>CPU Process Scheduling Simulator</h2>
+              <p>Compare classic and modern scheduling algorithms with live Gantt chart, waiting time, turnaround, and response metrics.</p>
+            </div>
+            <div class="view-actions">
+              <select id="schedAlgo">
+                <option value="FCFS">FCFS (First-Come First-Served)</option>
+                <option value="SJF">SJF (Shortest Job First)</option>
+                <option value="SRTF">SRTF (Preemptive SJF)</option>
+                <option value="RR" selected>Round Robin (RR)</option>
+                <option value="PRIORITY">Priority (Non-Preemptive)</option>
+                <option value="PRIORITY_P">Priority (Preemptive)</option>
+                <option value="MLFQ">MLFQ (3-Level Feedback Queue)</option>
+              </select>
+              <label class="inline-lbl">Q: <input id="schedQuantum" type="number" min="1" max="10" value="2" class="num-input" /></label>
+              <label class="inline-lbl" title="Context switch overhead in ticks when changing processes">CS: <input id="schedCS" type="number" min="0" max="5" value="0" class="num-input" /></label>
+              <button id="btnRunSched" class="btn btn-accent btn-sm">Run Schedule</button>
+              <button id="btnCompareSched" class="btn btn-run btn-sm">Compare All</button>
+              <button id="btnAddProc" class="btn btn-ghost btn-sm">+ Add Process</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Process Control Blocks (PCB)</span>
+              <div class="row-gap">
+                <button class="btn btn-ghost btn-xs" id="btnPresetConvoy">Convoy Preset</button>
+                <button class="btn btn-ghost btn-xs" id="btnPresetStarve">Starvation Preset</button>
+                <button class="btn btn-ghost btn-xs" id="btnPresetInter">Interactive Preset</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="mono-table">
+                <thead>
+                  <tr>
+                    <th>PID</th>
+                    <th>ARRIVAL</th>
+                    <th>BURST</th>
+                    <th>PRIORITY</th>
+                    <th>COMPLETION</th>
+                    <th>TURNAROUND</th>
+                    <th>WAITING</th>
+                    <th>ACTION</th>
+                  </tr>
+                </thead>
+                <tbody id="schedProcBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>CPU Execution Gantt Chart</span>
+              <div class="kpi-strip" id="schedKpis"></div>
+            </div>
+            <div class="card-body">
+              <div id="ganttChart" class="gantt-chart"></div>
+            </div>
+          </div>
+
+          <div class="card hidden" id="schedCompareCard">
+            <div class="card-head">
+              <span>Algorithm Comparison (Avg Waiting Time — Lower is Better)</span>
+              <button id="btnCloseSchedCompare" class="btn btn-ghost btn-xs">&times;</button>
+            </div>
+            <div class="card-body" id="schedCompareBody"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Linux CFS (Completely Fair Scheduler) — <code>vruntime</code> &amp; Nice Weight Table</span>
+              <span class="tag">Modern Linux Concept</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap" style="margin-bottom: 8px;">
+                <label class="inline-lbl">Target Latency: <input id="cfsLatency" type="number" min="4" max="60" value="20" class="num-input" /> ms</label>
+                <span class="tab-meta">Formula: <code>Δvruntime = Δt × (1024 / weight)</code> &middot; Weight = <code>1024 / 1.25<sup>nice</sup></code> (lowest <code>vruntime</code> in red-black tree runs next)</span>
+              </div>
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead>
+                    <tr>
+                      <th>PID</th>
+                      <th>NICE (-20..19)</th>
+                      <th>CFS WEIGHT</th>
+                      <th>CPU SHARE</th>
+                      <th>TIME SLICE</th>
+                      <th>Δvruntime / 10ms</th>
+                      <th>NEXT PICK</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cfsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. MEMORY & PAGING -->
+        <div class="view" id="view-memory">
+          <div class="view-head">
+            <div>
+              <h2>Memory Management, Paging &amp; TLB Translator</h2>
+              <p>Simulate virtual-to-physical address translation, page replacement algorithms, and contiguous heap allocation.</p>
+            </div>
+            <div class="view-actions">
+              <select id="pageAlgo">
+                <option value="LRU" selected>LRU (Least Recently Used)</option>
+                <option value="FIFO">FIFO (First-In First-Out)</option>
+                <option value="OPT">Optimal (Belady's)</option>
+                <option value="CLOCK">Clock (Second-Chance)</option>
+              </select>
+              <label class="inline-lbl">Frames: <input id="pageFrames" type="number" min="2" max="7" value="3" class="num-input" /></label>
+              <button id="btnRunPaging" class="btn btn-accent btn-sm">Simulate</button>
+              <button id="btnComparePaging" class="btn btn-run btn-sm">Compare All</button>
+              <button id="btnBeladyDemo" class="btn btn-ghost btn-sm" title="Load classic Belady's Anomaly sequence for FIFO">Belady's Demo</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Page Reference String</span>
+                <span id="pageStats" class="tag">Faults: 0 | Hits: 0</span>
+              </div>
+              <div class="card-body">
+                <div class="row-gap">
+                  <input id="pageRefInput" type="text" class="full-input" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2" />
+                </div>
+                <div id="pageMatrixWrap" class="table-wrap" style="margin-top: 10px;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>MMU Virtual &rarr; Physical Address Translator</span>
+                <span class="tag">Page Size = 4 KB (4096 B)</span>
+              </div>
+              <div class="card-body">
+                <div class="row-gap">
+                  <label class="inline-lbl">Virtual Addr (hex):
+                    <input id="virtAddrInput" type="text" class="num-input" style="width:110px" value="0x23A4" />
+                  </label>
+                  <button id="btnTranslateAddr" class="btn btn-accent btn-xs">Translate</button>
+                </div>
+                <div id="mmuOutput" class="mmu-box"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card hidden" id="pageCompareCard">
+            <div class="card-head">
+              <span>Page Replacement Comparison (Page Faults — Lower is Better)</span>
+              <button id="btnClosePageCompare" class="btn btn-ghost btn-xs">&times;</button>
+            </div>
+            <div class="card-body" id="pageCompareBody"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Contiguous Memory Allocation (First Fit / Best Fit / Worst Fit)</span>
+              <div class="row-gap">
+                <select id="fitAlgo">
+                  <option value="FIRST">First Fit</option>
+                  <option value="BEST" selected>Best Fit</option>
+                  <option value="WORST">Worst Fit</option>
+                </select>
+                <label class="inline-lbl">Size (KB): <input id="allocSize" type="number" min="10" max="500" value="120" class="num-input" /></label>
+                <button id="btnAllocBlock" class="btn btn-run btn-xs">Allocate</button>
+                <button id="btnResetMem" class="btn btn-ghost btn-xs">Reset RAM</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="memBarView" class="mem-bar"></div>
+              <div id="memFragInfo" class="helper-line"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Multi-Level Page Table Size Calculator</span>
+                <span id="ptWalkTag" class="tag">4-Level Walk</span>
+              </div>
+              <div class="card-body">
+                <div class="row-gap" style="margin-bottom: 10px;">
+                  <label class="inline-lbl">Paging:
+                    <select id="ptArch">
+                      <option value="x86_2">32-bit x86 (2-Level)</option>
+                      <option value="x64_4" selected>64-bit x86-64 (4-Level)</option>
+                      <option value="x64_5">64-bit LA57 (5-Level)</option>
+                    </select>
+                  </label>
+                  <label class="inline-lbl">Page:
+                    <select id="ptPageSize">
+                      <option value="4096" selected>4 KB</option>
+                      <option value="2097152">2 MB (Huge)</option>
+                      <option value="1073741824">1 GB (Giant)</option>
+                    </select>
+                  </label>
+                  <label class="inline-lbl">Active RAM (MB):
+                    <input id="ptResidentMB" type="number" min="1" max="16384" value="256" class="num-input" style="width:76px" />
+                  </label>
+                </div>
+                <div id="ptBitBar" class="bit-bar"></div>
+                <div id="ptCalcOut" class="mmu-box"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Working Set &amp; Thrashing Simulator</span>
+                <span id="thrashTag" class="tag ok">Healthy</span>
+              </div>
+              <div class="card-body">
+                <div class="row-gap" style="margin-bottom: 8px;">
+                  <label class="inline-lbl">Processes: <input id="wsProcs" type="range" min="1" max="10" value="4" /> <strong id="wsProcsVal">4</strong></label>
+                  <label class="inline-lbl">Window &Delta;: <input id="wsDelta" type="range" min="2" max="16" value="6" /> <strong id="wsDeltaVal">6</strong></label>
+                  <label class="inline-lbl">RAM Frames: <input id="wsRam" type="range" min="8" max="64" value="28" /> <strong id="wsRamVal">28</strong></label>
+                </div>
+                <svg id="thrashSvg" viewBox="0 0 460 190" class="disk-svg" style="margin-top:4px;" aria-label="Working set CPU utilization curve"></svg>
+                <div id="wsStats" class="helper-line"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. DEADLOCKS -->
+        <div class="view" id="view-deadlock">
+          <div class="view-head">
+            <div>
+              <h2>Deadlock Detection &amp; Banker's Algorithm</h2>
+              <p>Inspect Allocation, Max, Need &amp; Available matrices, find a Safe Sequence, and detect circular wait deadlocks.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnCheckSafe" class="btn btn-accent btn-sm">Run Banker's Safety Check</button>
+              <button id="btnLoadSafe" class="btn btn-ghost btn-sm">Safe Preset</button>
+              <button id="btnLoadDeadlock" class="btn btn-ghost btn-sm">Deadlock Preset</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Resource Matrices (A, B, C) — Click to Edit</span>
+                <span id="bankerStatus" class="tag">Ready</span>
+              </div>
+              <div class="card-body table-wrap">
+                <div id="bankerMatrixWrap"></div>
+                <div class="banker-req-bar">
+                  <span class="tab-meta">Test Request:</span>
+                  <select id="reqPid">
+                    <option value="0">P0</option>
+                    <option value="1" selected>P1</option>
+                    <option value="2">P2</option>
+                    <option value="3">P3</option>
+                  </select>
+                  <input id="reqA" type="number" min="0" value="1" class="num-input" style="width:48px" title="Resource A" />
+                  <input id="reqB" type="number" min="0" value="0" class="num-input" style="width:48px" title="Resource B" />
+                  <input id="reqC" type="number" min="0" value="2" class="num-input" style="width:48px" title="Resource C" />
+                  <button id="btnTestReq" class="btn btn-run btn-xs">Request</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Safety Trace &amp; Resource Allocation Graph</span>
+              </div>
+              <div class="card-body">
+                <div id="bankerTrace" class="trace-box"></div>
+                <svg id="ragSvg" viewBox="0 0 420 200" class="rag-svg" aria-label="Resource allocation graph"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Coffman's 4 Necessary Conditions (Break Any 1 to Prevent Deadlock!)</span>
+              <span id="coffmanTag" class="tag err">ALL 4 ACTIVE — Deadlock Possible</span>
+            </div>
+            <div class="card-body">
+              <div id="coffmanGrid" class="coffman-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. SYNCHRONIZATION -->
+        <div class="view" id="view-sync">
+          <div class="view-head">
+            <div>
+              <h2>Process Synchronization &amp; Concurrency Lab</h2>
+              <p>Step through classic mutual-exclusion problems: Producer–Consumer bounded buffer &amp; Dining Philosophers.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnProduce" class="btn btn-run btn-sm">+ Produce Item</button>
+              <button id="btnConsume" class="btn btn-accent btn-sm">- Consume Item</button>
+              <button id="btnPhilStep" class="btn btn-ghost btn-sm">Step Philosophers</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Producer–Consumer (Bounded Buffer = 6)</span>
+                <span id="semState" class="tag">mutex=1 empty=6 full=0</span>
+              </div>
+              <div class="card-body">
+                <div id="bufferSlots" class="buffer-slots"></div>
+                <div id="syncLog" class="trace-box" style="margin-top: 10px; max-height: 150px;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Dining Philosophers (Waiter Deadlock Prevention)</span>
+                <button id="btnTogglePhilMode" class="btn btn-ghost btn-xs">Mode: Safe (Ordered)</button>
+              </div>
+              <div class="card-body center-content">
+                <svg id="philSvg" viewBox="0 0 320 260" class="phil-svg" aria-label="Dining philosophers visualization"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Readers–Writers Problem (Shared Read / Exclusive Write)</span>
+              <span id="rwStateTag" class="tag">Readers: 0 | Writer: Idle</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap">
+                <button id="btnRwAddReader" class="btn btn-accent btn-xs">+ Start Reader</button>
+                <button id="btnRwRelReader" class="btn btn-ghost btn-xs">- End Reader</button>
+                <button id="btnRwStartWriter" class="btn btn-run btn-xs">+ Start Writer</button>
+                <button id="btnRwRelWriter" class="btn btn-ghost btn-xs">- End Writer</button>
+              </div>
+              <div id="rwLog" class="trace-box" style="margin-top: 10px; max-height: 110px;">Multiple readers can read simultaneously; a writer needs exclusive access.</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Spinlock vs Blocking Mutex Cost Comparator</span>
+                <span id="lockRecTag" class="tag ok">Recommendation</span>
+              </div>
+              <div class="card-body">
+                <div class="row-gap" style="margin-bottom: 10px;">
+                  <label class="inline-lbl">CPU:
+                    <select id="lockCores">
+                      <option value="multi" selected>Multi-Core (SMP)</option>
+                      <option value="single">Single-Core (UP)</option>
+                    </select>
+                  </label>
+                  <label class="inline-lbl">Critical Section (&mu;s): <input id="lockCsUs" type="number" min="1" max="500" value="4" class="num-input" /></label>
+                  <label class="inline-lbl">Context Switch (&mu;s): <input id="lockCtxUs" type="number" min="1" max="100" value="10" class="num-input" /></label>
+                </div>
+                <div id="lockCompareOut" class="mmu-box" style="margin-top:0;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>IPC Mechanisms Comparison</span>
+                <span class="tag">Process Communication</span>
+              </div>
+              <div class="card-body table-wrap">
+                <table class="mono-table">
+                  <thead>
+                    <tr><th>MECHANISM</th><th>SPEED</th><th>SCOPE</th><th>DIRECTION</th><th>COPIES</th><th>SYNC</th></tr>
+                  </thead>
+                  <tbody id="ipcTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. DISK SCHEDULING -->
+        <div class="view" id="view-disk">
+          <div class="view-head">
+            <div>
+              <h2>Disk I/O Head Scheduling</h2>
+              <p>Visualize read/write head seek trajectories and compare total cylinder movement across classic disk algorithms.</p>
+            </div>
+            <div class="view-actions">
+              <select id="diskAlgo">
+                <option value="FCFS">FCFS</option>
+                <option value="SSTF" selected>SSTF (Shortest Seek Time)</option>
+                <option value="SCAN">SCAN (Elevator)</option>
+                <option value="CSCAN">C-SCAN (Circular)</option>
+                <option value="LOOK">LOOK</option>
+                <option value="CLOOK">C-LOOK</option>
+              </select>
+              <label class="inline-lbl">Head: <input id="diskHead" type="number" min="0" max="199" value="53" class="num-input" /></label>
+              <button id="btnRunDisk" class="btn btn-accent btn-sm">Plot Seek</button>
+              <button id="btnCompareDisk" class="btn btn-run btn-sm">Compare All</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Request Queue (0–199)</span>
+              <span id="diskStats" class="tag">Total Seek: 0 cyl</span>
+            </div>
+            <div class="card-body">
+              <input id="diskQueueInput" type="text" class="full-input" value="98, 183, 37, 122, 14, 124, 65, 67" />
+              <svg id="diskSvg" viewBox="0 0 760 270" class="disk-svg" aria-label="Disk head seek chart"></svg>
+              <div id="diskOrder" class="helper-line"></div>
+            </div>
+          </div>
+
+          <div class="card hidden" id="diskCompareCard">
+            <div class="card-head">
+              <span>Disk Algorithm Comparison (Total Cylinder Seek — Lower is Better)</span>
+              <button id="btnCloseDiskCompare" class="btn btn-ghost btn-xs">&times;</button>
+            </div>
+            <div class="card-body" id="diskCompareBody"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>RAID Levels Calculator (0 / 1 / 5 / 6 / 10)</span>
+              <span class="tag">Storage Reliability</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap" style="margin-bottom: 10px;">
+                <select id="raidLevel">
+                  <option value="0">RAID 0 (Striping)</option>
+                  <option value="1">RAID 1 (Mirroring)</option>
+                  <option value="5" selected>RAID 5 (Single Parity)</option>
+                  <option value="6">RAID 6 (Dual Parity)</option>
+                  <option value="10">RAID 10 (Stripe + Mirror)</option>
+                </select>
+                <label class="inline-lbl">Disks: <input id="raidDisks" type="number" min="2" max="16" value="4" class="num-input" /></label>
+                <label class="inline-lbl">TB/Disk: <input id="raidSize" type="number" min="1" max="20" value="4" class="num-input" /></label>
+                <button id="btnCalcRaid" class="btn btn-accent btn-xs">Calculate</button>
+              </div>
+              <div id="raidOut" class="mmu-box"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Storage Tech: NVMe vs SATA SSD vs HDD</span>
+                <span class="tag">Latency &amp; IOPS</span>
+              </div>
+              <div class="card-body" id="storageTechBody"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Modern Async I/O: <code>io_uring</code> vs <code>epoll</code> / <code>read()</code></span>
+                <div class="row-gap">
+                  <button class="btn btn-accent btn-xs io-mode-btn active" data-io="uring">io_uring</button>
+                  <button class="btn btn-ghost btn-xs io-mode-btn" data-io="epoll">epoll + read</button>
+                  <button class="btn btn-ghost btn-xs io-mode-btn" data-io="sync">Blocking read</button>
+                </div>
+              </div>
+              <div class="card-body" id="ioOverviewBody"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7. KERNEL & HISTORY -->
+        <div class="view" id="view-kernel">
+          <div class="view-head">
+            <div>
+              <h2>Kernel Boot Pipeline, System Calls &amp; OS Evolution</h2>
+              <p>Follow the exact path from power-on to user space, trace Ring 3 &rarr; Ring 0 syscalls, and explore OS history (1950s–2020s).</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnAnimateBoot" class="btn btn-accent btn-sm">&#9889; Replay Boot Sequence</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Live Boot Pipeline (Power-On &rarr; User Space)</span>
+              <span id="bootStatusTag" class="tag">Idle</span>
+            </div>
+            <div class="card-body">
+              <div id="bootSteps" class="boot-grid"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Interactive Process State Machine</span>
+                <span id="procStateTag" class="tag">State: NEW</span>
+              </div>
+              <div class="card-body">
+                <div class="state-flow" id="procStateFlow">
+                  <span class="st-pill active" data-st="NEW">NEW</span>
+                  <span class="st-arrow">&rarr;</span>
+                  <span class="st-pill" data-st="READY">READY</span>
+                  <span class="st-arrow">&harr;</span>
+                  <span class="st-pill" data-st="RUNNING">RUNNING</span>
+                  <span class="st-arrow">&rarr;</span>
+                  <span class="st-pill" data-st="WAITING">WAITING</span>
+                  <span class="st-arrow">&rarr;</span>
+                  <span class="st-pill" data-st="TERMINATED">TERMINATED</span>
+                </div>
+                <div class="row-gap" style="margin-top: 10px;">
+                  <button class="btn btn-ghost btn-xs" data-ptrans="READY">Admit / Wake</button>
+                  <button class="btn btn-run btn-xs" data-ptrans="RUNNING">Dispatch</button>
+                  <button class="btn btn-ghost btn-xs" data-ptrans="WAITING">I/O Wait</button>
+                  <button class="btn btn-accent btn-xs" data-ptrans="TERMINATED">Exit</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Ring 3 &rarr; Ring 0 Syscall Tracer</span>
+                <button id="btnTraceSyscall" class="btn btn-accent btn-xs">Trace Syscall</button>
+              </div>
+              <div class="card-body">
+                <select id="syscallSelect" style="width: 100%; margin-bottom: 8px;">
+                  <option value="open">open("/etc/hostname", O_RDONLY)</option>
+                  <option value="fork">fork() — Clone Process (CoW)</option>
+                  <option value="read">read(fd=3, buf, 64)</option>
+                  <option value="mmap">mmap(NULL, 4096, PROT_READ|WRITE)</option>
+                </select>
+                <div id="syscallTraceBox" class="trace-box">Select a syscall and click Trace Syscall.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Kernel Architecture Explorer (Ring 3 vs Ring 0)</span>
+              <div class="row-gap" id="archTabs">
+                <button class="btn btn-accent btn-xs arch-btn active" data-arch="monolithic">Monolithic</button>
+                <button class="btn btn-ghost btn-xs arch-btn" data-arch="microkernel">Microkernel</button>
+                <button class="btn btn-ghost btn-xs arch-btn" data-arch="hybrid">Hybrid</button>
+                <button class="btn btn-ghost btn-xs arch-btn" data-arch="unikernel">Unikernel</button>
+                <button class="btn btn-ghost btn-xs arch-btn" data-arch="exokernel">Exokernel</button>
+              </div>
+            </div>
+            <div class="card-body" id="archExplorerBody"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>IDT / Hardware IRQ &amp; Bottom-Half Processing Pipeline</span>
+              <span class="tag">Hard IRQ &rarr; SoftIRQ/Tasklet &rarr; Workqueue</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap" style="margin-bottom: 10px;">
+                <button class="btn btn-ghost btn-xs irq-btn" data-irq="timer">IRQ0: Timer Tick</button>
+                <button class="btn btn-ghost btn-xs irq-btn" data-irq="kbd">IRQ1: Keyboard</button>
+                <button class="btn btn-ghost btn-xs irq-btn" data-irq="disk">IRQ14: Disk DMA</button>
+                <button class="btn btn-accent btn-xs irq-btn" data-irq="pf">#PF: Page Fault</button>
+                <button class="btn btn-run btn-xs irq-btn" data-irq="div0">#DE: Divide by Zero</button>
+              </div>
+              <div id="bhPipeline" class="bh-grid"></div>
+              <div id="irqTraceBox" class="trace-box" style="margin-top: 10px;">Click any hardware IRQ or CPU exception to watch the IDT dispatch it through Ring 0 and bottom-half queues.</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>POSIX Signals Explorer</span>
+                <div class="row-gap">
+                  <select id="sigFilter">
+                    <option value="all">All Signals</option>
+                    <option value="uncatchable">Uncatchable Only</option>
+                    <option value="catchable">Catchable Only</option>
+                  </select>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="signalsGrid" class="sig-grid"></div>
+                <div id="signalDetailBox" class="mmu-box" style="margin-top: 10px;">Click any signal pill above to inspect its number, catchability, default action, and real-world use case.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Linux Capabilities &amp; Security Sandbox</span>
+                <span class="tag">Defense in Depth</span>
+              </div>
+              <div class="card-body">
+                <div id="sandboxGrid" class="sandbox-grid"></div>
+                <div id="sandboxDetailBox" class="mmu-box" style="margin-top: 10px;">Select a security layer above to inspect what it isolates and how production Linux uses it.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Containers vs Virtual Machines (Namespaces &amp; cgroups)</span>
+              <span class="tag">Modern Cloud OS</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap" style="margin-bottom: 10px;">
+                <label class="inline-lbl"><input type="checkbox" class="ns-chk" value="PID" checked /> PID Namespace</label>
+                <label class="inline-lbl"><input type="checkbox" class="ns-chk" value="NET" checked /> NET Namespace</label>
+                <label class="inline-lbl"><input type="checkbox" class="ns-chk" value="MNT" checked /> MNT Namespace</label>
+                <label class="inline-lbl"><input type="checkbox" class="ns-chk" value="USER" /> USER Namespace</label>
+                <label class="inline-lbl">CPU Limit: <input id="cgroupCpu" type="number" min="10" max="100" value="50" class="num-input" />%</label>
+              </div>
+              <div id="containerSummary" class="mmu-box"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Operating Systems Evolution (Old to New)</span>
+              <span class="tag">1950s &rarr; Modern Cloud &amp; AI</span>
+            </div>
+            <div class="card-body">
+              <div id="timelineGrid" class="timeline-grid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- TUTORIAL MODAL (DYNAMIC LESSON COUNT) -->
+  <div id="tutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <span class="tag">OS ACADEMY</span>
+          <h2 id="tutTitle">Complete Operating Systems Tutorial (Old to New)</h2>
+        </div>
+        <div class="tut-head-right">
+          <span id="tutProgress" class="tab-meta">Lesson 1 / 19</span>
+          <button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button>
+        </div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar" aria-label="OS tutorial lessons">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta">
+              <span id="tutProgPct">0% done</span>
+              <button id="btnResetTutProg" class="btn-link">Reset</button>
+            </div>
+          </div>
+          <div id="tutSidebar" class="tut-nav-list"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Previous</button>
+            <button id="btnTutTry" class="btn btn-run btn-sm">&#9654; Open Live Lab</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REFERENCE MODAL -->
+  <div id="refModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="refTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="refTitle">OS Reference — Syscalls, Formulas, Commands &amp; Concepts</h2>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="modal-toolbar">
+        <input id="refSearch" type="text" placeholder="Search syscalls, formulas, algorithms, commands (e.g. fork, LRU, Banker, chmod)..." />
+        <div class="ref-filter-tabs" id="refFilterTabs">
+          <button class="ref-tab active" data-cat="all">All</button>
+          <button class="ref-tab" data-cat="syscalls">Syscalls</button>
+          <button class="ref-tab" data-cat="signals">Signals</button>
+          <button class="ref-tab" data-cat="procfs">/proc &amp; /sys</button>
+          <button class="ref-tab" data-cat="formulas">Formulas</button>
+          <button class="ref-tab" data-cat="commands">Shell Cmds</button>
+          <button class="ref-tab" data-cat="modern">Modern Linux</button>
+        </div>
+      </div>
+      <div class="modal-body" id="refContent"></div>
+    </div>
+  </div>
+
+  <!-- CTRL+K QUICK COMMAND PALETTE -->
+  <div id="paletteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick command palette">
+    <div class="modal-card palette-card">
+      <div class="modal-toolbar">
+        <input id="paletteInput" type="text" placeholder="Jump to any lab, lesson, or action (e.g. paging, banker, shell, lesson 10)..." autocomplete="off" />
+      </div>
+      <div class="palette-list" id="paletteList"></div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+
+  <script src="js/simulators.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

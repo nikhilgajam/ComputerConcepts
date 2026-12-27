@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud &amp; Observability Studio — IAM, VPC, OpenTelemetry, PromQL, SLOs &amp; FinOps</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Minimal cloud-specific enhancements (shared theme stays untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .decision-banner { padding: 12px 15px; border-radius: 7px; border: 1px solid var(--border-strong); font-family: var(--font-mono); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .decision-banner.allow { background: rgba(52,211,153,0.12); border-color: #34d399; color: #6ee7b7; }
+    .decision-banner.explicit-deny { background: rgba(251,113,133,0.14); border-color: #fb7185; color: #fda4af; }
+    .decision-banner.implicit-deny { background: rgba(251,191,36,0.12); border-color: #fbbf24; color: #fde68a; }
+    .decision-verdict { font-size: 17px; font-weight: 800; letter-spacing: 0.04em; }
+    .iam-trace-row.hit-deny { background: rgba(251,113,133,0.12); }
+    .iam-trace-row.hit-allow { background: rgba(52,211,153,0.09); }
+    .span-row { cursor: pointer; transition: opacity 0.12s; }
+    .span-row:hover { opacity: 0.88; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); background: #0b0f17; border: 1px solid var(--border); padding: 3px 8px; border-radius: 4px; }
+    .mapper-row { cursor: pointer; }
+    .mapper-row.selected { background: var(--accent-dim) !important; }
+    .dr-card { background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 7px; padding: 12px; cursor: pointer; transition: border-color 0.14s, background 0.14s; }
+    .dr-card:hover { border-color: #3f5273; background: #101725; }
+    .dr-card.active { border-color: var(--accent); background: var(--accent-dim); }
+    .dr-card h4 { margin: 0 0 4px; font-size: 13.5px; color: #f8fafc; }
+    .hop-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 5px; font-family: var(--font-mono); font-size: 11.3px; background: #0b0f17; border: 1px solid var(--border-strong); color: #e2e8f0; }
+    .hop-pill.drop { border-color: #fb7185; background: rgba(251,113,133,0.12); color: #fecdd3; }
+    .hop-arrow { color: var(--accent); font-weight: 700; }
+    .rec-card { background: #0b0f17; border: 1px solid var(--border); border-left: 3px solid var(--amber); border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; }
+    .rec-card.high { border-left-color: var(--rose); }
+    .rec-card.low { border-left-color: var(--green); }
+    .check-row { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">CLD</div>
+          <div class="brand-text">
+            <span class="brand-title">Cloud &amp; Observability Studio</span>
+            <span class="brand-sub">IAM, VPC, OTel, PromQL, SLOs, Multi-Region &amp; FinOps</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Security &amp; Networking</div>
+        <button class="nav-item active" data-view="iam"><span class="nav-icon">IAM</span><div><div class="nav-label">IAM Policy Evaluator</div><div class="nav-sub">JSON, Deny &gt; Allow, CIDR</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="vpc"><span class="nav-icon">VPC</span><div><div class="nav-label">VPC &amp; Route Designer</div><div class="nav-sub">LPM, SG vs NACL, SVG</div></div><span class="nav-lvl">2</span></button>
+
+        <div class="sidebar-group-title">Observability &amp; SRE</div>
+        <button class="nav-item" data-view="traces"><span class="nav-icon">OT</span><div><div class="nav-label">OTel Trace Waterfall</div><div class="nav-sub">traceparent, Critical Path</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="promql"><span class="nav-icon">PQL</span><div><div class="nav-label">PromQL Playground</div><div class="nav-sub">rate(), histograms, SVG</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="alerts"><span class="nav-icon">SLO</span><div><div class="nav-label">Alerting &amp; Burn Rate</div><div class="nav-sub">Noise vs Multi-Window</div></div><span class="nav-lvl">5</span></button>
+
+        <div class="sidebar-group-title">Architecture &amp; FinOps</div>
+        <button class="nav-item" data-view="mapper"><span class="nav-icon">MAP</span><div><div class="nav-label">Cloud Service Mapper</div><div class="nav-sub">AWS ↔ GCP ↔ Azure ↔ OSS</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="ha"><span class="nav-icon">DR</span><div><div class="nav-label">Multi-Region HA &amp; DR</div><div class="nav-sub">RTO/RPO &amp; SLA Math</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="finops"><span class="nav-icon">$$$</span><div><div class="nav-label">FinOps Cost Estimator</div><div class="nav-sub">Egress traps &amp; Savings</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: IAM POLICY EVALUATOR ===================== -->
+        <div class="view active" id="view-iam">
+          <div class="view-head">
+            <div>
+              <h2>IAM Policy JSON Evaluator</h2>
+              <p>AWS-accurate evaluation engine enforcing <strong>Explicit Deny &gt; Explicit Allow &gt; Implicit Deny</strong> with <code>*</code>/<code>?</code> wildcards, ARNs, CIDR IP checks &amp; Permissions Boundaries.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs iam-preset" data-preset="least-priv-s3">Least-Priv S3</button>
+              <button class="btn btn-ghost btn-xs iam-preset" data-preset="explicit-deny">Explicit Deny</button>
+              <button class="btn btn-ghost btn-xs iam-preset" data-preset="admin-vs-boundary">Admin vs Boundary</button>
+              <button class="btn btn-ghost btn-xs iam-preset" data-preset="ip-restricted-prod">IP-Restricted Prod</button>
+              <button id="btnEvalIam" class="btn btn-run btn-sm">&#9654; Evaluate</button>
+            </div>
+          </div>
+
+          <div id="iamBanner" class="decision-banner implicit-deny">
+            <div>
+              <div class="decision-verdict" id="iamVerdict">EVALUATING...</div>
+              <div class="small" id="iamReason"></div>
+            </div>
+            <span class="tag" id="iamPresetTag">Preset</span>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Simulated Request Context</span><span class="tag indigo">API Call</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>IAM Action</label><input id="iamAction" type="text" class="full-input" value="s3:GetObject" /></div>
+                <div class="field" style="grid-column: span 2;"><label>Resource ARN</label><input id="iamResource" type="text" class="full-input" value="arn:aws:s3:::prod-analytics/reports/2026-q1.csv" /></div>
+                <div class="field"><label>Source IP (aws:SourceIp)</label><input id="iamSourceIp" type="text" class="full-input" value="10.0.11.42" /></div>
+                <div class="field" style="justify-content:flex-end;">
+                  <label class="check-row"><input id="iamMfa" type="checkbox" /> MFA Present (<code>aws:MultiFactorAuthPresent</code>)</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Identity-Based Policy JSON</span><span class="tag">Attached Role Policy</span></div>
+              <div class="card-body"><textarea id="iamPolicyJson" rows="13"></textarea></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Permissions Boundary JSON <span class="muted small">(Optional guardrail)</span></span><button id="btnClearBoundary" class="btn btn-ghost btn-xs">Clear</button></div>
+              <div class="card-body"><textarea id="iamBoundaryJson" rows="13" placeholder="Leave empty for no Permissions Boundary..."></textarea></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Statement-by-Statement Evaluation Trace</span><span id="iamMatchTag" class="tag">0 matched</span></div>
+              <div class="card-body table-wrap" id="iamTraceTable"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Decision Flow</span><span class="tag purple">AWS Logic</span></div>
+              <div class="card-body"><div id="iamSteps" class="timeline"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: VPC & ROUTE DESIGNER ===================== -->
+        <div class="view" id="view-vpc">
+          <div class="view-head">
+            <div>
+              <h2>VPC, Subnets, Route Tables &amp; SG vs NACL Designer</h2>
+              <p>Inspect a 2-AZ production VPC architecture, validate CIDR overlap, trace <strong>Longest-Prefix Match (LPM)</strong> routing, and compare stateful <code>Security Groups</code> vs stateless <code>NACLs</code>.</p>
+            </div>
+            <div class="view-actions">
+              <select id="vpcTraceSel"></select>
+              <button id="btnRunVpcTrace" class="btn btn-run btn-sm">&#9654; Trace Packet</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Cloud Network Architecture (10.0.0.0/16 &middot; 2 Availability Zones)</span><span id="vpcOverlapTag" class="tag ok">CIDRs Valid</span></div>
+            <div class="card-body"><svg id="vpcSvg" class="svg-box" viewBox="0 0 920 340"></svg></div>
+            <div class="card-foot" id="vpcTraceFooter">Select a packet trace scenario above to animate the active path through IGW, NAT, VPC Endpoint, and subnets.</div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Route Table Longest-Prefix Match (LPM)</span><span class="tag">Router Lookup</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-8">
+                  <div class="field"><label>Route Table</label><select id="lpmTableSel"><option value="rt-public">rt-public (Public Subnets)</option><option value="rt-private-app" selected>rt-private-app (App Subnets)</option><option value="rt-private-db">rt-private-db (Data Subnets)</option></select></div>
+                  <div class="field"><label>Destination IP</label><input id="lpmDestIp" type="text" class="full-input" value="52.216.44.10" /></div>
+                  <div class="field" style="justify-content:flex-end;"><button id="btnLpmLookup" class="btn btn-accent btn-sm">Match Route</button></div>
+                </div>
+                <div class="row-gap mb-8">
+                  <button class="btn btn-ghost btn-xs lpm-quick" data-ip="10.0.21.15">10.0.21.15 (RDS)</button>
+                  <button class="btn btn-ghost btn-xs lpm-quick" data-ip="52.216.44.10">52.216.44.10 (S3)</button>
+                  <button class="btn btn-ghost btn-xs lpm-quick" data-ip="93.184.216.34">93.184.216.34 (Internet)</button>
+                </div>
+                <div id="lpmOut" class="table-wrap"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Security Group (Stateful) vs NACL (Stateless)</span><span class="tag warn">Firewall Sim</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-8">
+                  <div class="field"><label>Source IP</label><input id="fwSrcIp" type="text" class="full-input" value="203.0.113.25" /></div>
+                  <div class="field"><label>Dest Port (TCP)</label><input id="fwPort" type="number" class="num-input" value="443" style="width:100%;" /></div>
+                </div>
+                <div class="row-gap mb-12" style="flex-direction:column;align-items:flex-start;">
+                  <label class="check-row"><input id="fwSgAllow" type="checkbox" checked /> Security Group allows inbound TCP on target port</label>
+                  <label class="check-row"><input id="fwNaclIn" type="checkbox" checked /> NACL Rule #100 allows inbound target port</label>
+                  <label class="check-row"><input id="fwNaclOut" type="checkbox" checked /> NACL Rule #100 allows outbound ephemeral ports (<code>1024–65535</code>)</label>
+                </div>
+                <div id="fwResult"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>CIDR Subnet Planner &amp; Overlap Checker</span><span class="tag indigo">AWS Reserved = 5 IPs/subnet</span></div>
+            <div class="card-body">
+              <div class="row-gap mb-8">
+                <label class="inline-lbl">VPC CIDR <input id="vpcCustomCidr" type="text" class="mono" value="10.0.0.0/16" style="width:130px;" /></label>
+                <label class="inline-lbl">Test Subnet <input id="vpcTestSubnet" type="text" class="mono" value="10.0.11.128/25" style="width:140px;" /></label>
+                <button id="btnCheckSubnet" class="btn btn-accent btn-xs">Check Overlap</button>
+              </div>
+              <div id="vpcSubnetCheckOut" class="mb-8"></div>
+              <div id="vpcSubnetTable" class="table-wrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: OPENTELEMETRY TRACE WATERFALL ===================== -->
+        <div class="view" id="view-traces">
+          <div class="view-head">
+            <div>
+              <h2>OpenTelemetry Distributed Tracing Waterfall</h2>
+              <p>Inspect parent/child spans, <strong>critical-path latency</strong>, and decode W3C <code>traceparent</code> headers across realistic failure scenarios.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-seg active trace-sc" data-sc="healthy">Healthy Checkout</button>
+              <button class="btn btn-seg trace-sc" data-sc="n-plus-1">N+1 DB Query</button>
+              <button class="btn btn-seg trace-sc" data-sc="retry-storm">Retry Storm</button>
+              <button class="btn btn-seg trace-sc" data-sc="timeout">Slow Timeout</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="traceKpis"></div>
+
+          <div class="card">
+            <div class="card-head"><span>W3C <code>traceparent</code> Header Decoder</span><span id="tpValidTag" class="tag ok">Valid W3C v00</span></div>
+            <div class="card-body">
+              <div class="row-gap mb-8">
+                <input id="tpInput" type="text" class="full-input" style="flex:1;min-width:260px;" />
+                <button id="btnParseTp" class="btn btn-accent btn-sm">Decode Header</button>
+                <button id="btnRandTp" class="btn btn-ghost btn-sm">Random Sampled</button>
+              </div>
+              <div id="tpDecoded" class="grid-4"></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Span Waterfall <span class="muted small">(Click any bar to inspect; orange outline = Critical Path)</span></span><span id="traceSummaryTag" class="tag"></span></div>
+              <div class="card-body">
+                <div id="traceSummaryText" class="callout mb-8"></div>
+                <svg id="traceSvg" class="svg-box" viewBox="0 0 820 320"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Selected Span Inspector</span><span id="spanStatusTag" class="tag ok">OK</span></div>
+              <div class="card-body" id="spanInspector"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: PROMETHEUS / PROMQL PLAYGROUND ===================== -->
+        <div class="view" id="view-promql">
+          <div class="view-head">
+            <div>
+              <h2>Prometheus / PromQL Query Playground</h2>
+              <p>Query a live 60-minute in-memory time-series store using real <strong>PromQL subset evaluation</strong>: label matchers, <code>rate()</code>, <code>increase()</code>, <code>sum by()</code>, <code>histogram_quantile()</code>, and ratio math.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnRunProm" class="btn btn-run btn-sm">&#9654; Execute Query</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>PromQL Expression <span class="muted small">(Ctrl+Enter to run)</span></span>
+              <div class="row-gap">
+                <button class="btn btn-ghost btn-xs prom-pre" data-q="sum by (route) (rate(http_requests_total[5m]))">RPS by Route</button>
+                <button class="btn btn-ghost btn-xs prom-pre" data-q='100 * sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))'>Error Rate %</button>
+                <button class="btn btn-ghost btn-xs prom-pre" data-q="histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))">p95 Latency (s)</button>
+                <button class="btn btn-ghost btn-xs prom-pre" data-q="histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))">p50 Latency (s)</button>
+                <button class="btn btn-ghost btn-xs prom-pre" data-q="rate(process_cpu_seconds_total[5m]) * 100">CPU % by Instance</button>
+                <button class="btn btn-ghost btn-xs prom-pre" data-q='node_memory_bytes{mode="used"} / (1024 * 1024 * 1024)'>Used RAM (GiB)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <input id="promInput" type="text" class="full-input" value="histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))" />
+              <div id="promError" class="callout err mt-8 hidden"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Time-Series Chart (Last 60 min &middot; incident window t=32–40m)</span><span id="promMetaTag" class="tag ok">Ready</span></div>
+            <div class="card-body">
+              <svg id="promSvg" class="svg-box" viewBox="0 0 920 300"></svg>
+              <div id="promLegend" class="row-gap mt-8"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Instant Result Summary (Latest / Peak / Min / Avg)</span><span class="tag indigo">4 Metrics Available</span></div>
+            <div class="card-body table-wrap" id="promTable"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: ALERTING & SLO BURN RATE ===================== -->
+        <div class="view" id="view-alerts">
+          <div class="view-head">
+            <div>
+              <h2>Alerting, SLO Burn Rate &amp; Alert Fatigue Lab</h2>
+              <p>Compare noisy static threshold alerts (<code>error &gt; 1% for 5m</code>) against Google SRE <strong>Multi-Window Multi-Burn-Rate SLO Alerts</strong> (<code>14.4&times;</code> fast burn page, <code>6&times;</code> slow burn page, <code>3&times;</code> ticket).</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-seg active alert-sc" data-sc="flappy-blips">Deploy Blips</button>
+              <button class="btn btn-seg alert-sc" data-sc="fast-outage">Major Outage</button>
+              <button class="btn btn-seg alert-sc" data-sc="slow-burn">Subtle Slow Burn</button>
+              <button class="btn btn-seg alert-sc" data-sc="mixed-day">Mixed Day</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>SLO Target &amp; PagerDuty Routing Decision</span><span id="alertRouteTag" class="tag ok">SILENT</span></div>
+            <div class="card-body row-gap" style="justify-content:space-between;">
+              <label class="inline-lbl">30-Day Availability SLO:
+                <select id="sloSelect">
+                  <option value="99">99.0% (7.2 hrs/mo budget)</option>
+                  <option value="99.5">99.5% (3.6 hrs/mo budget)</option>
+                  <option value="99.9" selected>99.9% (43.2 min/mo budget)</option>
+                  <option value="99.95">99.95% (21.6 min/mo budget)</option>
+                </select>
+              </label>
+              <span class="small muted">Fast Burn Page: <strong>14.4&times;</strong> (1h &amp; 5m) &middot; Medium Page: <strong>6&times;</strong> (6h &amp; 30m) &middot; Ticket: <strong>3&times;</strong> (6h &amp; 30m&ge;1&times;)</span>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="alertKpis"></div>
+
+          <div class="card">
+            <div class="card-head"><span>24-Hour Error Rate &amp; Alert Firing Timeline (288 &times; 5-min windows)</span><span class="tag purple">Static vs Burn-Rate</span></div>
+            <div class="card-body"><svg id="alertSvg" class="svg-box" viewBox="0 0 920 270"></svg></div>
+            <div class="card-foot" id="alertExplain"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: CLOUD SERVICE MAPPER ===================== -->
+        <div class="view" id="view-mapper">
+          <div class="view-head">
+            <div>
+              <h2>Cloud Service Mapper (AWS &harr; GCP &harr; Azure &harr; OSS)</h2>
+              <p>Cross-cloud equivalence matrix covering Compute, Serverless, Storage, Databases, Networking, Messaging, IAM/Security, Observability &amp; AI/ML. Click any row for architecture pros, cons &amp; lock-in risk.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="row-gap">
+                <input id="mapperSearch" type="search" placeholder="Search S3, BigQuery, Lambda, Kafka, KMS, OpenTelemetry..." style="flex:1;min-width:220px;" />
+                <div id="mapperCats" class="row-gap"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Service Equivalence Matrix</span><span id="mapperCountTag" class="tag">0 services</span></div>
+              <div class="card-body table-wrap" style="max-height:500px;overflow-y:auto;" id="mapperTableWrap"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Architecture Tradeoffs &amp; Lock-In</span><span id="mapperLockTag" class="tag">Select Row</span></div>
+              <div class="card-body" id="mapperDetail"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: MULTI-REGION HA & DR ===================== -->
+        <div class="view" id="view-ha">
+          <div class="view-head">
+            <div>
+              <h2>Multi-Region HA, Disaster Recovery &amp; Failover Simulator</h2>
+              <p>Compare RTO/RPO/cost across the 4 DR strategies, trigger a live <code>us-east-1</code> regional outage, and compute exact <strong>Composite SLAs</strong> (Series vs Parallel).</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnTriggerOutage" class="btn btn-danger btn-sm">&#9888; Trigger us-east-1 Outage</button>
+              <button id="btnRestoreRegion" class="btn btn-run btn-sm">&#10003; Restore Healthy</button>
+            </div>
+          </div>
+
+          <div class="grid-4" id="drCards"></div>
+
+          <div class="card">
+            <div class="card-head"><span>Global DNS Health-Check &amp; Failover Topology</span><span id="haStateTag" class="tag ok">ALL HEALTHY</span></div>
+            <div class="card-body"><svg id="haSvg" class="svg-box" viewBox="0 0 920 260"></svg></div>
+            <div class="card-foot" id="haExplain"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Composite SLA Calculator (Series vs Parallel)</span><span class="tag indigo">Availability Math</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field">
+                  <label>Topology Mode</label>
+                  <select id="slaMode">
+                    <option value="series">Series (A &times; B — Both required)</option>
+                    <option value="parallel">Parallel (1 - (1-A)(1-B) — Redundant)</option>
+                  </select>
+                </div>
+                <div class="field"><label>Component A Availability</label><input id="slaA" type="number" step="0.0001" min="0.5" max="0.999999" value="0.999" /></div>
+                <div class="field"><label>Component B Availability</label><input id="slaB" type="number" step="0.0001" min="0.5" max="0.999999" value="0.999" /></div>
+                <div class="field" style="justify-content:flex-end;">
+                  <div class="row-gap">
+                    <button class="btn btn-ghost btn-xs sla-pre" data-mode="series" data-a="0.999" data-b="0.999">2&times; 99.9% Series</button>
+                    <button class="btn btn-ghost btn-xs sla-pre" data-mode="parallel" data-a="0.999" data-b="0.999">2&times; 99.9% Parallel</button>
+                  </div>
+                </div>
+              </div>
+              <div class="kpi-row" id="slaKpis"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: FINOPS COST ESTIMATOR ===================== -->
+        <div class="view" id="view-finops">
+          <div class="view-head">
+            <div>
+              <h2>Cloud FinOps &amp; Monthly Cost Estimator</h2>
+              <p>Estimate monthly spend across compute, managed DB, storage tiers, <strong>NAT / Cross-AZ / Internet egress traps</strong>, load balancers &amp; log ingestion—with live savings recommendations.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs fin-pre" data-p="startup">Startup Stack</button>
+              <button class="btn btn-ghost btn-xs fin-pre" data-p="growth">Growth SaaS</button>
+              <button class="btn btn-ghost btn-xs fin-pre" data-p="egress-trap">NAT &amp; Log Trap</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="finKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Workload Parameters</span><span class="tag indigo">USD / Month</span></div>
+              <div class="card-body">
+                <div class="grid-form">
+                  <div class="field"><label>VM Count (m6i.xl $0.192/h)</label><input id="finVmCount" type="number" min="0" value="6" /></div>
+                  <div class="field"><label>Hours / VM / Mo</label><input id="finVmHours" type="number" min="0" max="744" value="730" /></div>
+                  <div class="field">
+                    <label>Compute Pricing Model</label>
+                    <select id="finPricing">
+                      <option value="on-demand" selected>On-Demand (0%)</option>
+                      <option value="ri-1yr">1yr Reserved / SP (-32%)</option>
+                      <option value="ri-3yr">3yr Reserved / SP (-52%)</option>
+                      <option value="spot">Spot / Preemptible (-70%)</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>Managed DB Base ($/mo)</label><input id="finDbBase" type="number" min="0" value="320" /></div>
+                  <div class="field"><label>DB Storage (GB)</label><input id="finDbStorage" type="number" min="0" value="500" /></div>
+                  <div class="field" style="justify-content:flex-end;"><label class="check-row"><input id="finDbMultiAz" type="checkbox" checked /> Multi-AZ Standby (2&times; DB base)</label></div>
+                  <div class="field"><label>S3 Standard (GB)</label><input id="finS3Std" type="number" min="0" value="4000" /></div>
+                  <div class="field"><label>S3 IA (GB)</label><input id="finS3Ia" type="number" min="0" value="1500" /></div>
+                  <div class="field"><label>S3 Glacier (GB)</label><input id="finS3Glacier" type="number" min="0" value="8000" /></div>
+                  <div class="field"><label>Internet Egress (GB)</label><input id="finEgress" type="number" min="0" value="2500" /></div>
+                  <div class="field"><label>Cross-AZ Transfer (GB)</label><input id="finCrossAz" type="number" min="0" value="3000" /></div>
+                  <div class="field"><label>NAT GW Processed (GB)</label><input id="finNat" type="number" min="0" value="1200" /></div>
+                  <div class="field"><label>Load Balancers</label><input id="finLb" type="number" min="0" value="3" /></div>
+                  <div class="field"><label>Log Ingestion (GB/day)</label><input id="finLogs" type="number" min="0" value="35" /></div>
+                  <div class="field"><label>Custom Metrics</label><input id="finMetrics" type="number" min="0" value="400" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Optimization Recommendations</span><span id="finSaveTag" class="tag warn">$0/mo saveable</span></div>
+              <div class="card-body" id="finRecs" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Cost Breakdown Stacked Bar Chart</span><span class="tag ok">Exact Sum Verified</span></div>
+            <div class="card-body">
+              <svg id="finSvg" class="svg-box" viewBox="0 0 920 155"></svg>
+              <div id="finTable" class="table-wrap mt-12"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">CLOUD ACADEMY</span><h2>Cloud &amp; Observability Curriculum (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Cloud &amp; Observability Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search IAM, LPM, traceparent, PromQL, Golden Signals, SLA math, egress..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

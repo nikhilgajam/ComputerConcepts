@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spatial Databases &amp; Geospatial Studio — Haversine, Geohash, QuadTree, R-Tree, PIP, Projections &amp; PostGIS</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Minimal Geospatial-specific styling (shared theme stays untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 130px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+    .svg-interactive { cursor: crosshair; user-select: none; touch-action: none; }
+    .svg-node { cursor: pointer; }
+    .svg-node:hover { filter: brightness(1.22); }
+    .scroll-tbl { max-height: 310px; overflow-y: auto; }
+    .scroll-tbl-sm { max-height: 220px; overflow-y: auto; }
+    .gh-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .gh-cell-btn {
+      background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 6px;
+      padding: 8px 6px; text-align: center; cursor: pointer; color: var(--text-secondary);
+      font-family: var(--font-mono); transition: border-color 0.12s, background 0.12s;
+    }
+    .gh-cell-btn:hover { border-color: var(--accent); background: rgba(56,189,248,0.1); }
+    .gh-cell-btn.center { border-color: var(--green); background: rgba(52,211,153,0.14); color: #ecfdf5; }
+    .gh-cell-btn.seam { border-color: var(--amber); background: rgba(251,191,36,0.1); }
+    .gh-dir { font-size: 9.5px; color: var(--text-muted); display: block; text-transform: uppercase; }
+    .gh-code { font-size: 13px; font-weight: 700; display: block; margin: 2px 0; }
+    .gh-pfx { font-size: 9.5px; color: var(--text-muted); }
+    .sql-item { background: #090d14; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+    .sql-item-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: #f8fafc; }
+    .sql-item pre { margin: 0; font-family: var(--font-mono); font-size: 11.4px; color: #bae6fd; white-space: pre-wrap; word-break: break-word; }
+    .coord-pair { display: flex; gap: 6px; align-items: center; }
+    .coord-pair input { width: 92px; font-family: var(--font-mono); padding: 4px 7px; font-size: 12px; }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--text-muted); align-items: center; }
+    .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+    .legend-swatch { display: inline-block; width: 11px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+    .bit-cell.lon { background: rgba(56,189,248,0.18); border-color: #38bdf8; color: #bae6fd; }
+    .bit-cell.lat { background: rgba(52,211,153,0.18); border-color: #34d399; color: #a7f3d0; }
+    .status-pill-big { font-family: var(--font-mono); font-size: 13px; font-weight: 800; padding: 4px 10px; border-radius: 5px; }
+    .status-pill-big.in { background: var(--green-dim); border: 1px solid var(--green); color: var(--green); }
+    .status-pill-big.out { background: var(--rose-dim); border: 1px solid var(--rose); color: var(--rose); }
+    .status-pill-big.bnd { background: var(--amber-dim); border: 1px solid var(--amber); color: var(--amber); }
+    .log-list { display: flex; flex-direction: column; gap: 4px; max-height: 165px; overflow-y: auto; font-family: var(--font-mono); font-size: 11px; }
+    .log-line { background: #090d14; border-left: 2px solid var(--accent); padding: 4px 8px; border-radius: 3px; color: var(--text-secondary); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">GEO</div>
+          <div class="brand-text">
+            <span class="brand-title">Spatial Databases &amp; Geospatial Studio</span>
+            <span class="brand-sub">Haversine, Geohash, QuadTree, R-Tree, PIP, Projections &amp; PostGIS</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">EXACT GEODESY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Geodesy &amp; Encoding</div>
+        <button class="nav-item active" data-view="haversine"><span class="nav-icon">GC</span><div><div class="nav-label">Haversine &amp; Great Circle</div><div class="nav-sub">Distance, Bearing &amp; Rhumb</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="geohash"><span class="nav-icon">GH</span><div><div class="nav-label">Geohash Base32</div><div class="nav-sub">Bit Table &amp; 8 Neighbors</div></div><span class="nav-lvl">2</span></button>
+
+        <div class="sidebar-group-title">Spatial Indexing</div>
+        <button class="nav-item" data-view="quadtree"><span class="nav-icon">QT</span><div><div class="nav-label">QuadTree Index</div><div class="nav-sub">Pruned Nodes vs Scan</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="rtree"><span class="nav-icon">RT</span><div><div class="nav-label">R-Tree MBR Hierarchy</div><div class="nav-sub">Quadratic Split &amp; Overlap</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Geometry &amp; Maps</div>
+        <button class="nav-item" data-view="pip"><span class="nav-icon">PIP</span><div><div class="nav-label">Point-in-Polygon</div><div class="nav-sub">Ray Cast &amp; Winding Num</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="projections"><span class="nav-icon">PRJ</span><div><div class="nav-label">Projections &amp; Tissot</div><div class="nav-sub">Mercator 14× Distortion</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Real-World Systems</div>
+        <button class="nav-item" data-view="dispatch"><span class="nav-icon">ETA</span><div><div class="nav-label">Driver Dispatch Sim</div><div class="nav-sub">Geohash, QT &amp; Hex Ring</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="postgis"><span class="nav-icon">SQL</span><div><div class="nav-label">PostGIS, GeoJSON &amp; WKT</div><div class="nav-sub">Validator, Area &amp; GiST</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: HAVERSINE & GREAT CIRCLE ===================== -->
+        <div class="view active" id="view-haversine">
+          <div class="view-head">
+            <div>
+              <h2>Haversine Distance, Bearing &amp; Great Circle Lab</h2>
+              <p>Click cities or anywhere on the world map to set points <strong>A</strong> &amp; <strong>B</strong>, then compare the true curved <strong>Great-Circle arc</strong> against a straight <strong>Rhumb / Mercator</strong> line.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" id="hvModeA">Pick A</button>
+                <button class="btn btn-sm btn-seg" id="hvModeB">Pick B</button>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="hvSwap">Swap A &#8644; B</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="hvKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>World Great-Circle vs Rhumb Map (Equirectangular Projection)</span>
+              <div class="legend-row">
+                <span><i class="legend-dot" style="background:#34d399;"></i>Great-Circle Path</span>
+                <span><i class="legend-dot" style="background:#fb7185;"></i>Rhumb / Flat Line</span>
+                <span><i class="legend-dot" style="background:#fbbf24;"></i>Midpoint</span>
+              </div>
+            </div>
+            <div class="card-body tight">
+              <svg id="hvMapSvg" class="svg-box svg-interactive" viewBox="0 0 960 440"></svg>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Coordinates &amp; City Presets</span><span class="tag indigo">WGS-84 Sphere</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="ctrl-row">
+                  <span class="tag ok">Point A</span>
+                  <select id="hvCityA"></select>
+                  <div class="coord-pair">
+                    <input id="hvLatA" type="number" step="0.01" min="-90" max="90" title="Lat A" />
+                    <input id="hvLonA" type="number" step="0.01" min="-180" max="180" title="Lon A" />
+                  </div>
+                </div>
+                <div class="ctrl-row">
+                  <span class="tag warn">Point B</span>
+                  <select id="hvCityB"></select>
+                  <div class="coord-pair">
+                    <input id="hvLatB" type="number" step="0.01" min="-90" max="90" title="Lat B" />
+                    <input id="hvLonB" type="number" step="0.01" min="-180" max="180" title="Lon B" />
+                  </div>
+                </div>
+                <div class="chip-row" style="padding-top:4px;">
+                  <span class="muted small">Routes:</span>
+                  <button class="chip" data-route="nyc,lon">NYC &rarr; London</button>
+                  <button class="chip" data-route="sfo,tyo">SF &rarr; Tokyo (Date Line)</button>
+                  <button class="chip" data-route="lon,syd">London &rarr; Sydney</button>
+                  <button class="chip" data-route="blr,gru">Bengaluru &rarr; São Paulo</button>
+                  <button class="chip" data-route="rek,tyo">Reykjavik &rarr; Tokyo</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Exact Haversine Math Breakdown</span><span class="tag">R = 6371.0088 km</span></div>
+              <div class="card-body">
+                <div id="hvMathBox" class="box nowrap" style="font-size:11.8px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: GEOHASH BASE32 ===================== -->
+        <div class="view" id="view-geohash">
+          <div class="view-head">
+            <div>
+              <h2>Geohash Base32 Encoder, Decoder &amp; 8-Neighbor Finder</h2>
+              <p>Inspect interleaved longitude/latitude binary bisection, watch nested cells shrink across precisions <strong>1–9</strong>, and click any neighbor to explore boundary prefix drops.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm" data-gh-city="37.7749,-122.4194">SF (9q8yy)</button>
+              <button class="btn btn-ghost btn-sm" data-gh-city="51.5074,-0.005">Meridian Seam</button>
+              <button class="btn btn-ghost btn-sm" data-gh-city="0.01,0.01">(0, 0) Equator</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="ghKpis"></div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="coord-pair">
+                <span class="muted small">Lat</span>
+                <input id="ghLat" type="number" step="0.0001" min="-90" max="90" value="37.7749" />
+              </div>
+              <div class="coord-pair">
+                <span class="muted small">Lon</span>
+                <input id="ghLon" type="number" step="0.0001" min="-180" max="180" value="-122.4194" />
+              </div>
+              <div class="slider-field" style="max-width:210px;">
+                <label for="ghPrec"><span>Precision</span><strong id="ghPrecVal">5 chars (25 bits)</strong></label>
+                <input id="ghPrec" type="range" min="1" max="9" step="1" value="5" />
+              </div>
+              <div class="coord-pair" style="margin-left:auto;">
+                <span class="muted small">Decode:</span>
+                <input id="ghInput" type="text" maxlength="12" style="width:128px;font-family:var(--font-mono);" value="9q8yy" />
+                <button id="ghDecodeBtn" class="btn btn-accent btn-sm">Decode</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Live Subdivision Grid &amp; 9-Cell Query Neighborhood</span><span class="tag ok" id="ghCellTag">9q8yy</span></div>
+              <div class="card-body tight">
+                <svg id="ghSvg" class="svg-box" viewBox="0 0 640 400"></svg>
+              </div>
+              <div class="card-foot" id="ghSeamNote"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>All 8 Adjacent Neighbors</span><span class="tag warn">Click to Jump</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="gh-grid-3" id="ghNeighborGrid"></div>
+                <div class="callout small" id="ghPrefixExplain"></div>
+                <div class="card-head" style="padding:6px 0;background:none;border-top:1px solid var(--border);border-bottom:none;">
+                  <span>Interleaved Bits (<span style="color:#38bdf8;">Lon</span> / <span style="color:#34d399;">Lat</span>)</span>
+                </div>
+                <div id="ghBitStrip" class="bit-strip"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Step-by-Step Binary Bisection Table</span><span class="tag indigo">Base32: 0-9 b-z (no a,i,l,o)</span></div>
+            <div class="card-body tight scroll-tbl-sm">
+              <table class="mono-table">
+                <thead>
+                  <tr><th>Bit #</th><th>Axis</th><th>Split Mid</th><th>Coord</th><th>Bit</th><th>New Interval</th><th>Char #</th></tr>
+                </thead>
+                <tbody id="ghBitTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: QUADTREE SPATIAL INDEX ===================== -->
+        <div class="view" id="view-quadtree">
+          <div class="view-head">
+            <div>
+              <h2>QuadTree Spatial Index &amp; Radius Search</h2>
+              <p>Click to drop points or spawn realistic clusters, then drag a <strong>bounding box</strong> or <strong>radius circle</strong> to inspect pruned vs visited nodes and speedup over brute-force linear scan.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" id="qtModeQuery">Move Query</button>
+                <button class="btn btn-sm btn-seg" id="qtModeAdd">+ Drop Point</button>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="qtClear">Clear</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="qtKpis"></div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" id="qtShapeCircle">Circle Radius</button>
+                <button class="btn btn-sm btn-seg" id="qtShapeRect">Bounding Box</button>
+              </div>
+              <div class="slider-field" style="max-width:190px;">
+                <label for="qtCap"><span>Bucket Capacity</span><strong id="qtCapVal">4</strong></label>
+                <input id="qtCap" type="range" min="1" max="10" step="1" value="4" />
+              </div>
+              <div class="slider-field" style="max-width:210px;">
+                <label for="qtRadius"><span>Query Size</span><strong id="qtRadiusVal">95 px</strong></label>
+                <input id="qtRadius" type="range" min="25" max="220" step="5" value="95" />
+              </div>
+              <div class="chip-row" style="margin-left:auto;">
+                <button class="chip" data-qt-preset="clusters">City Clusters</button>
+                <button class="chip" data-qt-preset="uniform">Uniform (120)</button>
+                <button class="chip" data-qt-preset="grid">Grid</button>
+                <button class="chip" data-qt-preset="corner">Corner Skew</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>2D QuadTree Space Partitioning (1000 &times; 500)</span>
+              <div class="legend-row">
+                <span><i class="legend-swatch" style="background:rgba(56,189,248,0.22);border:1px solid #38bdf8;"></i>Visited Node</span>
+                <span><i class="legend-swatch" style="background:rgba(148,163,184,0.06);border:1px solid #334155;"></i>Pruned Node</span>
+                <span><i class="legend-dot" style="background:#34d399;"></i>Match</span>
+                <span><i class="legend-dot" style="background:#fbbf24;"></i>Tested Miss</span>
+                <span><i class="legend-dot" style="background:#475569;"></i>Skipped</span>
+              </div>
+            </div>
+            <div class="card-body tight">
+              <svg id="qtSvg" class="svg-box svg-interactive" viewBox="0 0 1000 500"></svg>
+            </div>
+            <div class="card-foot" id="qtVerifyFoot"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: R-TREE MBR HIERARCHY ===================== -->
+        <div class="view" id="view-rtree">
+          <div class="view-head">
+            <div>
+              <h2>R-Tree Bounding Box Hierarchy (Guttman Quadratic Split)</h2>
+              <p>Insert polygons/rectangles or move the query box to watch balanced <strong>Minimum Bounding Rectangles (MBRs)</strong> dynamically split, expand, and prune entire subtrees.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" id="rtModeQuery">Move Query Box</button>
+                <button class="btn btn-sm btn-seg" id="rtModeInsert">+ Insert Box</button>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="rtClear">Clear</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="rtKpis"></div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field" style="max-width:190px;">
+                <label for="rtMax"><span>Max Entries (M)</span><strong id="rtMaxVal">4</strong></label>
+                <input id="rtMax" type="range" min="3" max="6" step="1" value="4" />
+              </div>
+              <div class="slider-field" style="max-width:200px;">
+                <label for="rtQSize"><span>Query Box Size</span><strong id="rtQSizeVal">140 px</strong></label>
+                <input id="rtQSize" type="range" min="50" max="300" step="10" value="140" />
+              </div>
+              <div class="chip-row" style="margin-left:auto;">
+                <button class="chip" data-rt-preset="blocks">City Blocks</button>
+                <button class="chip" data-rt-preset="clusters">Two Districts</button>
+                <button class="chip" data-rt-preset="diagonal">Diagonal Overlap</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Nested MBR Spatial Map</span>
+                <div class="legend-row">
+                  <span><i class="legend-swatch" style="border:2px solid #c084fc;"></i>Root</span>
+                  <span><i class="legend-swatch" style="border:1.5px dashed #38bdf8;"></i>Internal</span>
+                  <span><i class="legend-swatch" style="border:1.5px solid #fbbf24;"></i>Leaf MBR</span>
+                  <span><i class="legend-swatch" style="background:rgba(52,211,153,0.45);"></i>Query Hit</span>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <svg id="rtMapSvg" class="svg-box svg-interactive" viewBox="0 0 680 420"></svg>
+              </div>
+              <div class="card-foot" id="rtVerifyFoot"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Tree Structure &amp; Split Log</span><span class="tag ok" id="rtHeightTag">H = 1</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <svg id="rtTreeSvg" class="svg-box" viewBox="0 0 420 220"></svg>
+                <div class="small muted" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Recent Split Events</div>
+                <div class="log-list" id="rtLog"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: POINT-IN-POLYGON ===================== -->
+        <div class="view" id="view-pip">
+          <div class="view-head">
+            <div>
+              <h2>Point-in-Polygon (Ray Casting &amp; Winding Number)</h2>
+              <p>Drag or click the test point <code>(x, y)</code> to watch a horizontal ray cast to <code>+&infin;</code>, count exact edge intersections (<strong>odd = inside, even = outside</strong>), and cross-check Dan Sunday's winding number.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" id="pipModeTest">Move Test Point</button>
+                <button class="btn btn-sm btn-seg" id="pipModeDraw">Add Vertex</button>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="pipUndo">Undo Vertex</button>
+              <button class="btn btn-ghost btn-sm" id="pipClearCustom">Clear Custom</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <span class="muted small">Polygon Presets:</span>
+              <button class="chip" data-pip-preset="ushape">Concave U-Shape</button>
+              <button class="chip" data-pip-preset="lshape">L-Shape</button>
+              <button class="chip" data-pip-preset="star">10-Vertex Star</button>
+              <button class="chip" data-pip-preset="hole">Hole / Courtyard</button>
+              <span id="pipStatusBadge" class="status-pill-big in" style="margin-left:auto;">INSIDE</span>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Interactive Polygon &amp; Ray Cast Canvas</span>
+                <div class="legend-row">
+                  <span><i class="legend-dot" style="background:#38bdf8;"></i>Horizontal Ray</span>
+                  <span><i class="legend-dot" style="background:#fb7185;"></i>Crossing Hit</span>
+                  <span><i class="legend-dot" style="background:#fbbf24;"></i>Test Point P</span>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <svg id="pipSvg" class="svg-box svg-interactive" viewBox="0 0 680 420"></svg>
+              </div>
+              <div class="card-foot" id="pipFoot"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Edge Intersection &amp; Winding Table</span><span class="tag indigo" id="pipAreaTag">Area</span></div>
+              <div class="card-body tight">
+                <div id="pipSummary" style="padding:8px 10px;"></div>
+                <div class="scroll-tbl">
+                  <table class="mono-table">
+                    <thead>
+                      <tr><th>Edge</th><th>Ray?</th><th class="num">x_int</th><th class="num">Wind &Delta;</th><th>Note</th></tr>
+                    </thead>
+                    <tbody id="pipEdgeTable"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: MAP PROJECTIONS & TISSOT ===================== -->
+        <div class="view" id="view-projections">
+          <div class="view-head">
+            <div>
+              <h2>Map Projections &amp; Mercator Distortion (Tissot Indicatrix)</h2>
+              <p>Switch between conformal, equal-area, and orthographic projections to visualize <strong>Tissot distortion circles</strong> and verify why Africa is <strong>14&times; larger</strong> than Greenland despite Web Mercator's illusion.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group" id="prjBtns">
+                <button class="btn btn-sm btn-seg active" data-proj="mercator">Web Mercator</button>
+                <button class="btn btn-sm btn-seg" data-proj="equirect">Equirectangular</button>
+                <button class="btn btn-sm btn-seg" data-proj="mollweide">Mollweide</button>
+                <button class="btn btn-sm btn-seg" data-proj="sinusoidal">Sinusoidal</button>
+                <button class="btn btn-sm btn-seg" data-proj="ortho">Orthographic</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="prjKpis"></div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <label class="check-row"><input type="checkbox" id="prjTissot" checked /> Tissot Indicatrix (6&deg; circles)</label>
+              <label class="check-row"><input type="checkbox" id="prjHighlight" checked /> Highlight Greenland vs Africa</label>
+              <div class="slider-field" style="max-width:190px;">
+                <label for="prjLon0"><span>Central Meridian (&lambda;&#8320;)</span><strong id="prjLon0Val">0&deg;</strong></label>
+                <input id="prjLon0" type="range" min="-180" max="180" step="5" value="0" />
+              </div>
+              <div class="slider-field" style="max-width:180px;">
+                <label for="prjLat0"><span>Globe Tilt (&phi;&#8320;)</span><strong id="prjLat0Val">25&deg;</strong></label>
+                <input id="prjLat0" type="range" min="-80" max="80" step="5" value="25" />
+              </div>
+              <div class="slider-field" style="max-width:190px;">
+                <label for="prjProbe"><span>Mercator Probe &phi;</span><strong id="prjProbeVal">72&deg;</strong></label>
+                <input id="prjProbe" type="range" min="0" max="82" step="1" value="72" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="prjMapTitle">Web Mercator (EPSG:3857) — Conformal, High-Latitude Area Inflation</span>
+              <span class="tag warn" id="prjPropTag">sec(&phi;) scale distortion</span>
+            </div>
+            <div class="card-body tight">
+              <svg id="prjSvg" class="svg-box" viewBox="0 0 960 470"></svg>
+            </div>
+            <div class="card-foot" id="prjFoot"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: NEARBY DRIVER DISPATCH ===================== -->
+        <div class="view" id="view-dispatch">
+          <div class="view-head">
+            <div>
+              <h2>Nearby Driver Matching (Geo-Proximity / Dispatch Sim)</h2>
+              <p>Click the city grid to move the <strong>Rider Pin</strong>, toggle <strong>Geohash 9-Cell</strong>, <strong>QuadTree k-NN</strong>, or <strong>Hex Ring (H3-style)</strong>, and rank nearby moving drivers by exact Haversine distance &amp; ETA.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-run btn-sm" id="dpToggleSim">&#9654; Pause Cars</button>
+              <button class="btn btn-ghost btn-sm" id="dpRespawn">Respawn Fleet</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="dpKpis"></div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group" id="dpAlgoBtns">
+                <button class="btn btn-sm btn-seg active" data-algo="geohash">Geohash 9-Cell</button>
+                <button class="btn btn-sm btn-seg" data-algo="quadtree">QuadTree k-NN</button>
+                <button class="btn btn-sm btn-seg" data-algo="hex">Hex Ring (H3)</button>
+              </div>
+              <div class="slider-field" style="max-width:200px;">
+                <label for="dpRadius"><span>Search Radius</span><strong id="dpRadiusVal">2.0 km</strong></label>
+                <input id="dpRadius" type="range" min="0.5" max="4.5" step="0.25" value="2.0" />
+              </div>
+              <div class="slider-field" style="max-width:165px;">
+                <label for="dpFleet"><span>Fleet Size</span><strong id="dpFleetVal">48 cars</strong></label>
+                <input id="dpFleet" type="range" min="16" max="120" step="8" value="48" />
+              </div>
+              <div class="slider-field" style="max-width:140px;">
+                <label for="dpK"><span>Top-K Matches</span><strong id="dpKVal">5</strong></label>
+                <input id="dpK" type="range" min="3" max="12" step="1" value="5" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Live Metro Grid (Downtown SF Center &bull; ~12 &times; 7.5 km)</span>
+                <div class="legend-row">
+                  <span><i class="legend-dot" style="background:#fbbf24;"></i>Rider</span>
+                  <span><i class="legend-dot" style="background:#34d399;"></i>Top-K Match</span>
+                  <span><i class="legend-dot" style="background:#38bdf8;"></i>Candidate</span>
+                  <span><i class="legend-dot" style="background:#475569;"></i>Pruned</span>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <svg id="dpSvg" class="svg-box svg-interactive" viewBox="0 0 680 420"></svg>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Ranked Drivers (Haversine + ETA)</span><span class="tag ok" id="dpAlgoTag">Geohash-6</span></div>
+              <div class="card-body tight scroll-tbl">
+                <table class="mono-table">
+                  <thead>
+                    <tr><th>#</th><th>Driver</th><th class="num">Dist</th><th class="num">ETA</th><th>Cell</th></tr>
+                  </thead>
+                  <tbody id="dpTable"></tbody>
+                </table>
+              </div>
+              <div class="card-foot" id="dpFoot"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: POSTGIS, GEOJSON & WKT ===================== -->
+        <div class="view" id="view-postgis">
+          <div class="view-head">
+            <div>
+              <h2>PostGIS / Spatial SQL, GeoJSON &amp; WKT Inspector</h2>
+              <p>Convert bidirectionally between <strong>GeoJSON</strong> and <strong>WKT</strong>, validate ring closure &amp; RFC 7946 winding order, extract bounding boxes &amp; exact spherical area, and copy index-friendly PostGIS queries.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-accent btn-sm" id="pgFixWinding">Fix Winding Order</button>
+              <button class="btn btn-ghost btn-sm" id="pgToWkt">GeoJSON &rarr; WKT</button>
+              <button class="btn btn-ghost btn-sm" id="pgToJson">WKT &rarr; GeoJSON</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="pgKpis"></div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <span class="muted small">Samples:</span>
+              <button class="chip" data-pg-sample="sfpoly">SF District Polygon</button>
+              <button class="chip" data-pg-sample="holepoly">Polygon w/ Hole</button>
+              <button class="chip" data-pg-sample="cwbad">Bad CW Winding</button>
+              <button class="chip" data-pg-sample="unclosed">Unclosed Ring</button>
+              <button class="chip" data-pg-sample="route">Flight LineString</button>
+              <button class="chip" data-pg-sample="point">Point (Golden Gate)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>GeoJSON Input (RFC 7946 [lon, lat])</span><span class="tag ok" id="pgValidTag">VALID</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                <textarea id="pgJsonIn" rows="8"></textarea>
+                <div class="small muted" style="font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">WKT Representation (OGC Simple Features)</div>
+                <textarea id="pgWktIn" rows="3"></textarea>
+                <div id="pgDiagBox" class="callout small"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Geometry &amp; BBOX Preview</span><span class="tag indigo" id="pgBboxTag">BBOX</span></div>
+              <div class="card-body tight">
+                <svg id="pgSvg" class="svg-box" viewBox="0 0 560 280"></svg>
+              </div>
+              <div class="card-foot" id="pgFoot"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>PostGIS Spatial SQL &amp; GiST Index Cheatsheet</span><span class="tag ok">Click Copy</span></div>
+            <div class="card-body">
+              <div class="grid-2" id="pgSqlGrid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; Geospatial &amp; Spatial DB Academy</h2><span class="tag ok">18 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 18</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? Spatial Databases &amp; Geodesy Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter Haversine, Geohash, QuadTree, R-Tree, Mercator, ST_DWithin, GiST..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or spatial formula..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

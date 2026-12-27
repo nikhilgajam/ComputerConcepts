@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Design Studio — Distributed Systems &amp; Cloud Architecture Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* SysDesign Studio-specific micro styles */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #090d14; color: var(--text-muted); }
+    .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .cap-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .cap-inputs .field input { width: 100%; font-family: var(--font-mono); }
+    .raft-zone-wrap { display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; }
+    .raft-zone { background: #0a0f18; border: 1px solid var(--border-strong); border-radius: 7px; padding: 10px; }
+    .raft-zone.partitioned-a { border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.04); }
+    .raft-zone.partitioned-b { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.04); }
+    .raft-node-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 112px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg-elevated); color: var(--text-primary); cursor: pointer; font-family: var(--font-mono); font-size: 11.5px; transition: transform .08s, border-color .15s; }
+    .raft-node-btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .raft-node-btn.is-leader { border-color: var(--amber); background: rgba(251, 191, 36, 0.12); }
+    .raft-node-btn.is-down { border-color: var(--rose); background: rgba(251, 113, 133, 0.09); opacity: 0.72; }
+    .raft-node-btn.is-cand { border-color: var(--purple); background: rgba(192, 132, 252, 0.12); }
+    .cache-slot { display: inline-flex; flex-direction: column; align-items: center; min-width: 72px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent-dim); font-family: var(--font-mono); }
+    .cache-slot.victim { border-color: var(--rose); background: var(--rose-dim); }
+    .cache-slot.empty { border-style: dashed; border-color: var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .cache-slot-key { font-size: 15px; font-weight: 700; color: #f8fafc; }
+    .cache-slot-meta { font-size: 9.8px; color: var(--text-muted); }
+    .part-card { background: #0a0f18; border: 1px solid var(--border-strong); border-radius: 6px; padding: 10px; }
+    .part-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .offset-strip { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .offset-cell { font-family: var(--font-mono); font-size: 10.5px; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--border-strong); background: #141b27; color: var(--text-secondary); }
+    .offset-cell.committed { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); color: #a7f3d0; }
+    .offset-cell.uncommitted { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.14); color: #fde68a; }
+    .offset-cell.poison { border-color: rgba(251, 113, 133, 0.65); background: rgba(251, 113, 133, 0.16); color: #fecdd3; }
+    .srv-card { background: #0a0f18; border: 1px solid var(--border-strong); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .srv-card.down { border-color: rgba(251, 113, 133, 0.55); opacity: 0.72; }
+    .srv-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .log-list { display: flex; flex-direction: column; gap: 4px; font-family: var(--font-mono); font-size: 11.4px; max-height: 210px; overflow-y: auto; }
+    .log-item { padding: 4px 8px; border-radius: 4px; background: #090d14; border-left: 2px solid var(--border-strong); color: var(--text-secondary); }
+    .log-item.ok, .log-item.hit { border-left-color: var(--green); }
+    .log-item.err, .log-item.miss { border-left-color: var(--rose); }
+    .log-item.warn { border-left-color: var(--amber); }
+    .log-item.info { border-left-color: var(--accent); }
+    .step-pill { padding: 6px 10px; border-radius: 5px; border: 1px solid var(--border); background: #0a0f18; color: var(--text-secondary); font-size: 11.5px; cursor: pointer; text-align: left; }
+    .step-pill.active { border-color: var(--accent); background: var(--accent-dim); color: #f8fafc; }
+    .bp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+    @media (max-width: 720px) { .raft-zone-wrap { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="brand">
+          <div class="brand-chip">SYS</div>
+          <div class="brand-text">
+            <span class="brand-title">System Design Studio</span>
+            <span class="brand-sub">Distributed Systems &amp; Cloud Architecture Lab</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <button id="btnPalette" class="btn btn-ghost btn-sm">Quick Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Foundations &amp; Scale</div>
+        <button class="nav-item active" data-view="capacity"><span class="nav-icon">01</span><div><div class="nav-label">Capacity Estimator</div><div class="nav-sub">QPS, BW, storage &amp; presets</div></div><span class="nav-lvl">BEG</span></button>
+        <button class="nav-item" data-view="hashring"><span class="nav-icon">02</span><div><div class="nav-label">Consistent Hashing</div><div class="nav-sub">Vnodes, skew &amp; % moved</div></div><span class="nav-lvl">INT</span></button>
+        <button class="nav-item" data-view="ratelimit"><span class="nav-icon">03</span><div><div class="nav-label">Rate Limiter (5 Algos)</div><div class="nav-sub">200 vs 429 &amp; trade-offs</div></div><span class="nav-lvl">INT</span></button>
+        <button class="nav-item" data-view="lb"><span class="nav-icon">04</span><div><div class="nav-label">Load Balancer</div><div class="nav-sub">RR, WRR, LC, IP Hash</div></div><span class="nav-lvl">BEG</span></button>
+
+        <div class="sidebar-group-title">Data &amp; Messaging</div>
+        <button class="nav-item" data-view="caching"><span class="nav-icon">05</span><div><div class="nav-label">Caching &amp; Eviction</div><div class="nav-sub">LRU/LFU &amp; 4 patterns</div></div><span class="nav-lvl">INT</span></button>
+        <button class="nav-item" data-view="kafka"><span class="nav-icon">06</span><div><div class="nav-label">Kafka Event Streaming</div><div class="nav-sub">Partitions, lag &amp; DLQ</div></div><span class="nav-lvl">INT</span></button>
+
+        <div class="sidebar-group-title">Consensus &amp; Reliability</div>
+        <button class="nav-item" data-view="quorum"><span class="nav-icon">07</span><div><div class="nav-label">CAP, PACELC &amp; Raft</div><div class="nav-sub">Split-brain &amp; N/W/R</div></div><span class="nav-lvl">ADV</span></button>
+        <button class="nav-item" data-view="resilience"><span class="nav-icon">08</span><div><div class="nav-label">Circuit Breaker &amp; Retry</div><div class="nav-sub">State machine &amp; jitter</div></div><span class="nav-lvl">ADV</span></button>
+
+        <div class="sidebar-group-title">Case Studies</div>
+        <button class="nav-item" data-view="blueprints"><span class="nav-icon">09</span><div><div class="nav-label">Architecture Blueprints</div><div class="nav-sub">6 real-world SVG designs</div></div><span class="nav-lvl">EXP</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">9</span> switch labs, <span class="kbd">Ctrl+K</span> quick jump, <span class="kbd">Esc</span> close modal.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- =================== 1. CAPACITY ESTIMATOR =================== -->
+        <div class="view active" id="view-capacity">
+          <div class="view-head">
+            <div>
+              <h2>Back-of-the-Envelope Capacity Estimator</h2>
+              <p>Convert DAU &amp; traffic assumptions into QPS, bandwidth, storage, cache RAM, and server fleet size.</p>
+            </div>
+            <div class="preset-bar" id="capPresets"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Workload Parameters</span><span id="capPresetNote" class="tag">Custom</span></div>
+            <div class="card-body">
+              <div class="cap-inputs">
+                <div class="field"><label for="capDau">DAU (Daily Active Users)</label><input id="capDau" type="number" min="100" step="1000000" value="50000000" /></div>
+                <div class="field"><label for="capReads">Avg Reads / User / Day</label><input id="capReads" type="number" min="0" step="1" value="10" /></div>
+                <div class="field"><label for="capWrites">Avg Writes / User / Day</label><input id="capWrites" type="number" min="0" step="0.1" value="0.1" /></div>
+                <div class="field"><label for="capReadKB">Read Payload (KB)</label><input id="capReadKB" type="number" min="0.05" step="0.5" value="1" /></div>
+                <div class="field"><label for="capWriteKB">Write Payload (KB)</label><input id="capWriteKB" type="number" min="0.05" step="0.5" value="0.5" /></div>
+                <div class="field"><label for="capPeak">Peak-to-Avg Multiplier</label><input id="capPeak" type="number" min="1" max="20" step="0.5" value="2.5" /></div>
+                <div class="field"><label for="capRep">Replication Factor</label><input id="capRep" type="number" min="1" max="7" step="1" value="3" /></div>
+                <div class="field"><label for="capYears">Retention (Years)</label><input id="capYears" type="number" min="0.5" max="20" step="0.5" value="5" /></div>
+                <div class="field"><label for="capCacheHit">Cache Hit Rate (%)</label><input id="capCacheHit" type="number" min="0" max="99" step="5" value="80" /></div>
+                <div class="field"><label for="capRps">Server Capacity (RPS)</label><input id="capRps" type="number" min="50" step="500" value="5000" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="capKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Storage &amp; Bandwidth Breakdown</span><span class="tag indigo">SI Decimal (1 KB = 1000 B)</span></div>
+              <div class="card-body table-wrap" id="capTable"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Visual Scale Profile &amp; Bottleneck Notes</span><span id="capRatioTag" class="tag ok">100:1 R:W</span></div>
+              <div class="card-body">
+                <div id="capBars"></div>
+                <div id="capHints" class="callout mt-12"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 2. CONSISTENT HASHING =================== -->
+        <div class="view" id="view-hashring">
+          <div class="view-head">
+            <div>
+              <h2>Consistent Hashing Ring &amp; Virtual Nodes</h2>
+              <p>Compare exact <strong>% keys moved</strong> on the ring vs naive <code>hash(key) % N</code> as nodes join, leave, or gain vnodes.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">Vnodes/node:
+                <input id="hrVnodes" type="range" min="1" max="16" value="4" style="width:92px" />
+                <span id="hrVnodesVal" class="mono text-accent">4</span>
+              </label>
+              <button id="btnHrAdd" class="btn btn-run btn-sm">+ Add Node</button>
+              <button id="btnHrRem" class="btn btn-danger btn-sm">&minus; Remove Node</button>
+              <button id="btnHrReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="hrKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Hash Ring (0&deg;&ndash;360&deg;, Clockwise Lookup)</span><span id="hrTag" class="tag">4 nodes &times; 4 vnodes</span></div>
+              <div class="card-body">
+                <svg id="hrSvg" viewBox="0 0 460 360" class="svg-box"></svg>
+                <div id="hrMoveCallout" class="callout mt-12"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Load Distribution &amp; Custom Keys</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <input id="hrKeyInput" type="text" placeholder="e.g. user:999" style="flex:1;font-family:var(--font-mono)" />
+                  <button id="btnHrAddKey" class="btn btn-accent btn-sm">+ Add Key</button>
+                </div>
+                <div id="hrBars" class="mb-12"></div>
+                <div class="card-head" style="margin:8px -14px 8px;padding:6px 14px"><span>Clockwise Key Ownership</span><span id="hrKeyCount" class="tag">0 keys</span></div>
+                <div id="hrOut" class="table-wrap" style="max-height:220px;overflow-y:auto"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 3. RATE LIMITER (5 ALGOS) =================== -->
+        <div class="view" id="view-ratelimit">
+          <div class="view-head">
+            <div>
+              <h2>Rate Limiter Lab (5 Algorithms)</h2>
+              <p>Test bursts, boundary spikes, and recovery across all 5 industry-standard rate limiting algorithms.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnRlSend1" class="btn btn-accent btn-sm">Send 1</button>
+              <button id="btnRlBurst5" class="btn btn-warn btn-sm">Burst 5</button>
+              <button id="btnRlAdv1" class="btn btn-run btn-sm">+1s</button>
+              <button id="btnRlAdv5" class="btn btn-run btn-sm">+5s</button>
+              <button id="btnRlReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="subtabs" id="rlAlgoTabs">
+            <button class="subtab-btn active" data-algo="token">Token Bucket</button>
+            <button class="subtab-btn" data-algo="leaky">Leaky Bucket</button>
+            <button class="subtab-btn" data-algo="fixed">Fixed Window</button>
+            <button class="subtab-btn" data-algo="slidingLog">Sliding Window Log</button>
+            <button class="subtab-btn" data-algo="slidingCounter">Sliding Window Counter</button>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="row-gap" style="justify-content:space-between">
+                <div class="row-gap">
+                  <label class="inline-lbl">Limit / Cap: <input id="rlLimit" type="number" min="1" max="20" value="5" class="num-input" /></label>
+                  <label class="inline-lbl">Window (s): <input id="rlWindow" type="number" min="2" max="60" value="10" class="num-input" /></label>
+                  <label class="inline-lbl">Refill/Leak (req/s): <input id="rlRate" type="number" min="0.5" max="10" step="0.5" value="1" class="num-input" /></label>
+                </div>
+                <span id="rlStateTag" class="tag ok">t=0s &middot; READY</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="rlKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Live Algorithm State &amp; 200 vs 429 Timeline</span><span id="rlChartTag" class="tag">Per-second bars</span></div>
+              <div class="card-body">
+                <div id="rlVisual" class="mb-12"></div>
+                <svg id="rlSvg" viewBox="0 0 520 175" class="svg-box"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Request Decision Log</span><span class="tag">HTTP 200 / 429</span></div>
+              <div class="card-body"><div id="rlLog" class="log-list" style="max-height:260px"></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Exact Trade-off Matrix (All 5 Algorithms)</span></div>
+            <div class="card-body table-wrap" id="rlTradeoffs"></div>
+          </div>
+        </div>
+
+        <!-- =================== 4. LOAD BALANCER =================== -->
+        <div class="view" id="view-lb">
+          <div class="view-head">
+            <div>
+              <h2>Load Balancer &amp; Health Check Lab</h2>
+              <p>Dispatch traffic across 4 servers using <strong>Round Robin</strong>, <strong>Weighted RR</strong>, <strong>Least Connections</strong>, or <strong>IP Hash</strong> with live failover.</p>
+            </div>
+            <div class="view-actions">
+              <select id="lbAlgo">
+                <option value="RR">Round Robin</option>
+                <option value="WRR">Weighted Round Robin (Smooth)</option>
+                <option value="LC">Least Connections</option>
+                <option value="IP">IP Hash (Sticky)</option>
+              </select>
+              <input id="lbClientIp" type="text" value="203.0.113.42" style="width:132px;font-family:var(--font-mono)" title="Client IP for IP Hash" />
+              <button id="btnLbSend1" class="btn btn-accent btn-sm">Send 1</button>
+              <button id="btnLbSend5" class="btn btn-warn btn-sm">Send 5</button>
+              <button id="btnLbDrain" class="btn btn-run btn-sm">Complete 2</button>
+              <button id="btnLbReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="lbKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Backend Server Pool (Click Toggle to Simulate Crash / Failover)</span><span id="lbHealthTag" class="tag ok">4 / 4 Healthy</span></div>
+              <div class="card-body"><div id="lbPool" class="grid-2"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Per-Server Load Chart</span></div>
+              <div class="card-body">
+                <svg id="lbSvg" viewBox="0 0 360 190" class="svg-box"></svg>
+                <div id="lbLog" class="log-list mt-12" style="max-height:155px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 5. CACHING & EVICTION =================== -->
+        <div class="view" id="view-caching">
+          <div class="view-head">
+            <div>
+              <h2>Caching Strategies &amp; Eviction Lab</h2>
+              <p>Experiment with <strong>LRU</strong> vs <strong>LFU</strong> eviction, then step through all 4 caching read/write patterns.</p>
+            </div>
+            <div class="view-actions">
+              <select id="cachePolicy">
+                <option value="LRU">LRU (Least Recently Used)</option>
+                <option value="LFU">LFU (Least Frequently Used)</option>
+              </select>
+              <label class="inline-lbl">Capacity:
+                <input id="cacheCap" type="number" min="3" max="6" value="4" class="num-input" />
+              </label>
+              <button id="btnCacheReset" class="btn btn-ghost btn-sm">Clear Cache</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Interactive Eviction Simulator</span><span id="cacheStatsTag" class="tag">Hits: 0 &middot; Miss: 0 (0%)</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <input id="cacheKeyInput" type="text" value="A" maxlength="4" style="width:76px;font-family:var(--font-mono);text-transform:uppercase" />
+                  <button id="btnCacheAccess" class="btn btn-accent btn-sm">Access Key</button>
+                  <span class="muted small">Quick:</span>
+                  <button class="btn btn-ghost btn-xs cache-quick" data-k="A">A</button>
+                  <button class="btn btn-ghost btn-xs cache-quick" data-k="B">B</button>
+                  <button class="btn btn-ghost btn-xs cache-quick" data-k="C">C</button>
+                  <button class="btn btn-ghost btn-xs cache-quick" data-k="D">D</button>
+                  <button class="btn btn-ghost btn-xs cache-quick" data-k="E">E</button>
+                  <button id="btnCacheSeq" class="btn btn-run btn-xs">Run Scan Demo</button>
+                </div>
+                <div id="cacheSlots" class="chip-row mb-12"></div>
+                <div class="muted small mb-8" id="cacheOrderHint"></div>
+                <div id="cacheLog" class="log-list" style="max-height:175px"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Caching Pattern Stepper</span><span id="patTag" class="tag indigo">Cache-Aside</span></div>
+              <div class="card-body">
+                <div class="subtabs mb-12" id="patTabs">
+                  <button class="subtab-btn active" data-pat="cache-aside">Cache-Aside</button>
+                  <button class="subtab-btn" data-pat="read-through">Read-Through</button>
+                  <button class="subtab-btn" data-pat="write-through">Write-Through</button>
+                  <button class="subtab-btn" data-pat="write-back">Write-Back</button>
+                </div>
+                <svg id="patSvg" viewBox="0 0 460 135" class="svg-box mb-12"></svg>
+                <div id="patSteps" class="grid-2 mb-12" style="gap:6px"></div>
+                <div id="patMeta" class="callout"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout warn">
+            <strong>Cache Stampede / Thundering Herd Mitigation:</strong> When a viral key expires under heavy load, thousands of concurrent requests miss and hammer the database simultaneously. Fix with: (1) <strong>Singleflight / Distributed Mutex</strong> so only 1 request recomputes the value, (2) <strong>TTL Jitter</strong> (e.g. <code>300s &plusmn; 30s</code>) so keys never expire together, and (3) <strong>Probabilistic Early Refresh / Background Warming</strong> for hot keys.
+          </div>
+        </div>
+
+        <!-- =================== 6. KAFKA EVENT STREAMING =================== -->
+        <div class="view" id="view-kafka">
+          <div class="view-head">
+            <div>
+              <h2>Event Streaming &amp; Kafka Topic Lab</h2>
+              <p>Inspect partition key hashing, consumer group rebalancing, committed offsets, lag, and poison messages &rarr; <strong>DLQ</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <select id="kfPartCount">
+                <option value="3">3 Partitions</option>
+                <option value="4">4 Partitions</option>
+              </select>
+              <button id="btnKfAddC" class="btn btn-run btn-sm">+ Consumer</button>
+              <button id="btnKfRemC" class="btn btn-danger btn-sm">&minus; Consumer</button>
+              <button id="btnKfConsume" class="btn btn-accent btn-sm">Consume Batch</button>
+              <button id="btnKfReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="row-gap" style="flex-wrap:wrap">
+                <input id="kfKey" type="text" placeholder="Message Key (empty = round-robin)" style="width:230px;font-family:var(--font-mono)" />
+                <input id="kfVal" type="text" value="OrderShipped" style="flex:1;min-width:160px;font-family:var(--font-mono)" />
+                <button id="btnKfPub" class="btn btn-run btn-sm">+ Publish Event</button>
+                <button id="btnKfPoison" class="btn btn-danger btn-sm">&#9762; Publish Poison (DLQ)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="kfKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Topic Partitions (Log End Offset vs Committed Offset)</span><span id="kfGroupTag" class="tag">Group: 2 consumers</span></div>
+              <div class="card-body" id="kfPartitions" style="display:flex;flex-direction:column;gap:10px"></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div class="card">
+                <div class="card-head"><span>Dead Letter Queue (DLQ)</span><span id="kfDlqTag" class="tag err">0 msgs</span></div>
+                <div class="card-body"><div id="kfDlq" class="log-list" style="max-height:130px"></div></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Broker &amp; Rebalance Log</span></div>
+                <div class="card-body"><div id="kfLog" class="log-list" style="max-height:165px"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 7. CAP, PACELC & RAFT QUORUM =================== -->
+        <div class="view" id="view-quorum">
+          <div class="view-head">
+            <div>
+              <h2>CAP, PACELC &amp; 5-Node Raft Quorum Lab</h2>
+              <p>Crash nodes, simulate a <strong>2 vs 3 network partition</strong>, trigger leader elections, and verify Dynamo-style <code>W + R &gt; N</code> quorums.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnRaftElect" class="btn btn-accent btn-sm">Trigger Election</button>
+              <button id="btnRaftPart" class="btn btn-warn btn-sm">Toggle Partition (2 vs 3)</button>
+              <button id="btnRaftReset" class="btn btn-ghost btn-sm">Reset Cluster</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="raftKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>5-Node Raft Cluster (Click Any Node to Toggle UP/DOWN)</span><span id="raftTag" class="tag ok">QUORUM OK (5/5)</span></div>
+              <div class="card-body">
+                <svg id="raftSvg" viewBox="0 0 540 165" class="svg-box mb-12"></svg>
+                <div id="raftZones" class="raft-zone-wrap mb-12"></div>
+                <div class="row-gap">
+                  <input id="raftCmd" type="text" value="SET balance=100" style="flex:1;min-width:140px;font-family:var(--font-mono)" />
+                  <button id="btnRaftWriteMaj" class="btn btn-run btn-sm">Append Write (Majority / Active)</button>
+                  <button id="btnRaftWriteMin" class="btn btn-danger btn-sm hidden">Try Write on Minority [A]</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div class="card">
+                <div class="card-head"><span>Dynamo Quorum Calculator (N, W, R)</span><span id="qBadge" class="tag ok">Strong</span></div>
+                <div class="card-body">
+                  <div class="row-gap mb-12">
+                    <label class="inline-lbl">N: <input id="qN" type="number" min="1" max="9" value="5" class="num-input" style="width:54px" /></label>
+                    <label class="inline-lbl">W: <input id="qW" type="number" min="1" max="9" value="3" class="num-input" style="width:54px" /></label>
+                    <label class="inline-lbl">R: <input id="qR" type="number" min="1" max="9" value="3" class="num-input" style="width:54px" /></label>
+                  </div>
+                  <div id="qOut" class="box"></div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Consensus RPC Trace</span></div>
+                <div class="card-body"><div id="raftTrace" class="log-list" style="max-height:175px"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 8. RESILIENCE: CIRCUIT BREAKER & BACKOFF =================== -->
+        <div class="view" id="view-resilience">
+          <div class="view-head">
+            <div>
+              <h2>Resilience: Circuit Breaker &amp; Exponential Backoff</h2>
+              <p>Prevent cascading failures with fast-fail state transitions (<code>CLOSED &rarr; OPEN &rarr; HALF-OPEN</code>) and jittered retries.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnCbOk" class="btn btn-run btn-sm">Send Success (200)</button>
+              <button id="btnCbFail" class="btn btn-danger btn-sm">Send Failure (500)</button>
+              <button id="btnCbTick" class="btn btn-warn btn-sm">+5s Cooldown</button>
+              <button id="btnCbReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Circuit Breaker State Machine</span><span id="cbStateTag" class="tag ok">CLOSED</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <label class="inline-lbl">Fail Threshold: <input id="cbFailThresh" type="number" min="1" max="8" value="3" class="num-input" style="width:58px" /></label>
+                  <label class="inline-lbl">Half-Open Probes: <input id="cbSuccThresh" type="number" min="1" max="5" value="2" class="num-input" style="width:58px" /></label>
+                  <label class="inline-lbl">Cooldown (s): <input id="cbCooldown" type="number" min="2" max="30" value="10" class="num-input" style="width:58px" /></label>
+                </div>
+                <svg id="cbSvg" viewBox="0 0 540 190" class="svg-box"></svg>
+                <div id="cbStats" class="kpi-row mt-12"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Transition &amp; Call Log</span></div>
+              <div class="card-body"><div id="cbLog" class="log-list" style="max-height:290px"></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Exponential Backoff + Full Jitter Comparison (5 Concurrent Retrying Clients)</span>
+              <div class="row-gap">
+                <label class="inline-lbl">Base (ms): <input id="boBase" type="number" min="50" max="1000" step="50" value="200" class="num-input" style="width:68px" /></label>
+                <label class="inline-lbl">Cap (ms): <input id="boCap" type="number" min="500" max="20000" step="500" value="6400" class="num-input" style="width:76px" /></label>
+                <button id="btnBoReroll" class="btn btn-accent btn-xs">Re-roll Jitter</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <svg id="boSvg" viewBox="0 0 760 215" class="svg-box"></svg>
+              <div class="muted small mt-8">Without jitter, synchronized clients retry in spikes (thundering herd). <strong>Full Jitter</strong> (<code>random(0, min(cap, base&middot;2^attempt))</code>) spreads retry dots across the entire window.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 9. ARCHITECTURE BLUEPRINTS =================== -->
+        <div class="view" id="view-blueprints">
+          <div class="view-head">
+            <div>
+              <h2>Real-World Architecture Blueprints</h2>
+              <p>Six interview-ready production architectures with custom SVG diagrams, APIs, data models, bottlenecks, and trade-offs.</p>
+            </div>
+          </div>
+
+          <div class="subtabs" id="bpTabs"></div>
+
+          <div class="card">
+            <div class="card-head"><span id="bpTitle">Blueprint</span><span id="bpScale" class="tag indigo"></span></div>
+            <div class="card-body">
+              <p id="bpSummary" class="mt-0 muted"></p>
+              <svg id="bpSvg" viewBox="0 0 820 235" class="svg-box mt-8"></svg>
+            </div>
+          </div>
+
+          <div class="bp-grid">
+            <div class="card"><div class="card-head"><span>Core APIs &amp; Data Model</span></div><div class="card-body" id="bpApi"></div></div>
+            <div class="card"><div class="card-head"><span>Bottlenecks &amp; Failure Risks</span></div><div class="card-body" id="bpBottlenecks"></div></div>
+            <div class="card"><div class="card-head"><span>Scaling Path &amp; Key Trade-offs</span></div><div class="card-body" id="bpScaling"></div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- TUTORIAL MODAL (18 Lessons) -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">SYSTEM DESIGN</span><h2>Beginner-to-Expert Curriculum (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+            <button id="btnTutOpenLab" class="btn btn-run btn-sm">Open Live Lab &rarr;</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REFERENCE MODAL -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag indigo">CHEAT SHEET</span><h2>System Design Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search latency, 99.99%, gRPC, Redis, saga, stampede..." />
+        <div class="subtabs" style="border:none;padding:0" id="refTabs">
+          <button class="subtab-btn active" data-tab="all">All</button>
+          <button class="subtab-btn" data-tab="latency">Latency</button>
+          <button class="subtab-btn" data-tab="sla">SLA</button>
+          <button class="subtab-btn" data-tab="storage">Storage</button>
+          <button class="subtab-btn" data-tab="protocols">Protocols</button>
+          <button class="subtab-btn" data-tab="glossary">Glossary</button>
+        </div>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- COMMAND PALETTE (Ctrl+K) -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to lab, blueprint, reference, or tutorial lesson..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

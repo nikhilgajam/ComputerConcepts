@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Search Engines &amp; Information Retrieval Studio — Inverted Index, BM25, Hybrid RRF, PageRank &amp; NDCG</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Minimal Search/IR-specific styling (shared theme stays untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 138px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+    .doc-list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+    .doc-card { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+    .doc-card:hover { border-color: var(--border-strong); background: #101724; }
+    .doc-card.active { border-color: var(--accent); background: rgba(56,189,248,0.08); }
+    .doc-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+    .doc-card-title { font-size: 12.2px; font-weight: 600; color: #f8fafc; }
+    .doc-card-body { font-size: 11.4px; color: var(--text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .postings-wrap { display: flex; flex-wrap: wrap; gap: 5px; }
+    .post-pill { font-family: var(--font-mono); font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #0b0f17; border: 1px solid var(--border-strong); color: #cbd5e1; white-space: nowrap; }
+    .post-pill b { color: var(--accent); }
+    .post-pill .gap { color: var(--green); }
+    .post-pill .pos { color: var(--amber); }
+    .tok-strip { display: flex; flex-wrap: wrap; gap: 4px; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; padding: 8px; max-height: 120px; overflow-y: auto; }
+    .tok-chip { font-family: var(--font-mono); font-size: 11px; padding: 2px 6px; border-radius: 3px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.35); color: #bae6fd; }
+    .tok-chip.stemmed { background: rgba(192,132,252,0.14); border-color: rgba(192,132,252,0.42); color: #e9d5ff; }
+    .tok-chip.stop { background: rgba(251,113,133,0.1); border-color: rgba(251,113,133,0.35); color: #fda4af; text-decoration: line-through; }
+    mark.hit { background: rgba(251,191,36,0.28); color: #fef3c7; border: 1px solid rgba(251,191,36,0.55); border-radius: 3px; padding: 0 3px; font-weight: 600; }
+    .rank-list { display: flex; flex-direction: column; gap: 6px; }
+    .rank-row { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: flex; align-items: center; gap: 9px; }
+    .rank-row.top { border-color: rgba(52,211,153,0.5); background: rgba(52,211,153,0.06); }
+    .rank-num { font-family: var(--font-mono); font-size: 12px; font-weight: 700; width: 26px; height: 26px; border-radius: 5px; display: flex; align-items: center; justify-content: center; background: #141b27; border: 1px solid var(--border-strong); color: var(--accent); flex-shrink: 0; }
+    .rank-info { flex: 1; min-width: 0; }
+    .rank-title { font-size: 12.2px; font-weight: 600; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rank-meta { font-family: var(--font-mono); font-size: 10.6px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px; }
+    .rank-score { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; color: #f8fafc; text-align: right; flex-shrink: 0; }
+    .shift-up { color: var(--green); font-weight: 700; }
+    .shift-dn { color: var(--rose); font-weight: 700; }
+    .shift-eq { color: var(--text-muted); }
+    .dp-tbl { border-collapse: collapse; font-family: var(--font-mono); font-size: 11.5px; margin: 0 auto; }
+    .dp-tbl th, .dp-tbl td { min-width: 30px; height: 28px; text-align: center; border: 1px solid #1e293b; padding: 2px 5px; }
+    .dp-tbl th { background: #101622; color: var(--accent); font-weight: 700; }
+    .dp-tbl td { background: #090d14; color: var(--text-secondary); }
+    .dp-tbl td.dp-path { background: rgba(52,211,153,0.22); border-color: #34d399; color: #ecfdf5; font-weight: 700; }
+    .dp-tbl td.dp-final { background: rgba(56,189,248,0.28); border-color: #38bdf8; color: #f0f9ff; font-weight: 800; }
+    .rel-grp { display: inline-flex; gap: 3px; }
+    .rel-btn { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted); cursor: pointer; }
+    .rel-btn.active-0 { background: rgba(251,113,133,0.18); border-color: #fb7185; color: #fecdd3; }
+    .rel-btn.active-1 { background: rgba(251,191,36,0.18); border-color: #fbbf24; color: #fef08a; }
+    .rel-btn.active-2 { background: rgba(56,189,248,0.2); border-color: #38bdf8; color: #bae6fd; }
+    .rel-btn.active-3 { background: rgba(52,211,153,0.22); border-color: #34d399; color: #a7f3d0; }
+    .ac-dropdown { background: #090d14; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; margin-top: 6px; }
+    .ac-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid rgba(30,41,59,0.55); font-size: 12.5px; cursor: pointer; }
+    .ac-row:last-child { border-bottom: none; }
+    .ac-row:hover { background: rgba(56,189,248,0.08); }
+    .ac-match { color: var(--accent); font-weight: 700; }
+    .pr-node { cursor: pointer; }
+    .pr-node circle { transition: r 0.22s ease, stroke 0.15s; }
+    .pr-node:hover circle { stroke: #f8fafc; stroke-width: 2.5; }
+    .grid-3-tight { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .scroll-tbl { max-height: 360px; overflow-y: auto; }
+    .trace-item { background: #0b0f17; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 5px; padding: 6px 10px; font-family: var(--font-mono); font-size: 11.4px; margin-bottom: 6px; }
+    .trace-item.op-AND { border-left-color: #34d399; }
+    .trace-item.op-OR { border-left-color: #818cf8; }
+    .trace-item.op-NOT { border-left-color: #fb7185; }
+    .trace-item.op-PHRASE { border-left-color: #fbbf24; }
+    .snippet-card { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 9px 11px; margin-bottom: 8px; }
+    .snippet-title { font-size: 12.8px; font-weight: 700; color: #f8fafc; margin-bottom: 3px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .snippet-text { font-size: 12.2px; color: var(--text-secondary); line-height: 1.55; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">IR</div>
+          <div class="brand-text">
+            <span class="brand-title">Search Engines &amp; IR Studio</span>
+            <span class="brand-sub">Inverted Index, BM25, Hybrid RRF, PageRank, Fuzzy &amp; NDCG</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">EXACT IR MATH</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Indexing &amp; Retrieval</div>
+        <button class="nav-item active" data-view="index"><span class="nav-icon">IDX</span><div><div class="nav-label">Analyzer &amp; Inverted Index</div><div class="nav-sub">Postings, Delta &amp; Varint</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="query"><span class="nav-icon">QRY</span><div><div class="nav-label">Boolean &amp; Phrase Engine</div><div class="nav-sub">AST, Merge &amp; Skip Ptrs</div></div><span class="nav-lvl">2</span></button>
+
+        <div class="sidebar-group-title">Ranking &amp; Hybrid</div>
+        <button class="nav-item" data-view="rank"><span class="nav-icon">BM25</span><div><div class="nav-label">TF-IDF vs Okapi BM25</div><div class="nav-sub">k1 Saturation &amp; b Norm</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="hybrid"><span class="nav-icon">RRF</span><div><div class="nav-label">Hybrid Vector + RRF</div><div class="nav-sub">BM25 + Cosine Fusion</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Graphs, Fuzzy &amp; Quality</div>
+        <button class="nav-item" data-view="pagerank"><span class="nav-icon">PR</span><div><div class="nav-label">PageRank Graph Solver</div><div class="nav-sub">Traps, Dangling &amp; L1</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="fuzzy"><span class="nav-icon">EDIT</span><div><div class="nav-label">Fuzzy &amp; Edit Distance</div><div class="nav-sub">DP Matrix &amp; Trigrams</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="eval"><span class="nav-icon">NDCG</span><div><div class="nav-label">Evaluation Metrics</div><div class="nav-sub">P@K, MRR, MAP, DCG</div></div><span class="nav-lvl">7</span></button>
+
+        <div class="sidebar-group-title">Production Scale</div>
+        <button class="nav-item" data-view="arch"><span class="nav-icon">ARCH</span><div><div class="nav-label">Architecture &amp; Trie</div><div class="nav-sub">Autocomplete &amp; Shards</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: ANALYZER & INVERTED INDEX ===================== -->
+        <div class="view active" id="view-index">
+          <div class="view-head">
+            <div>
+              <h2>Text Analysis Pipeline &amp; Inverted Index Builder</h2>
+              <p>Edit the live CS corpus, toggle normalization stages, and inspect the exact <code>term → [df] → postings list</code> with <strong>Delta-gap / Varint / Elias-Gamma</strong> compression metrics.</p>
+            </div>
+            <div class="view-actions">
+              <button id="idxAddDoc" class="btn btn-accent btn-sm">+ Add Doc</button>
+              <button id="idxResetCorpus" class="btn btn-ghost btn-sm">Reset Corpus</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="idxKpis"></div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <label class="check-row"><input type="checkbox" id="optLower" checked /> Lowercase Fold</label>
+              <label class="check-row"><input type="checkbox" id="optPunct" checked /> Strip Punctuation</label>
+              <label class="check-row"><input type="checkbox" id="optStops" checked /> Stop-Word Removal</label>
+              <label class="check-row"><input type="checkbox" id="optStem" checked /> Porter-style Stemming</label>
+              <span class="muted small" style="margin-left:auto;">Changes live-update Labs 1, 2, 3, 4 &amp; 6 vocabulary.</span>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Inverted Index Postings Table</span>
+                <input id="idxFilter" type="search" placeholder="Filter terms..." style="width:170px;padding:4px 8px;font-size:12px;" />
+              </div>
+              <div class="card-body tight scroll-tbl">
+                <table class="mono-table">
+                  <thead>
+                    <tr>
+                      <th>Term</th>
+                      <th class="num">df</th>
+                      <th class="num">tf<sub>tot</sub></th>
+                      <th>Postings List (docId, tf, pos[], Δgap)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="idxTableBody"></tbody>
+                </table>
+              </div>
+              <div class="card-foot" id="idxCompNote"></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Corpus Documents</span><span class="tag" id="idxDocCountTag">8 Docs</span></div>
+                <div class="card-body tight">
+                  <div class="doc-list" id="idxDocList"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span id="idxEditTitle">Selected Document Editor</span><button id="idxDeleteDoc" class="btn btn-danger btn-xs">Delete</button></div>
+                <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="grid-2" style="gap:8px;">
+                    <div class="field"><label for="docTitleInput">Title</label><input id="docTitleInput" type="text" /></div>
+                    <div class="field"><label for="docCodeInput">Exact ID / Code</label><input id="docCodeInput" type="text" /></div>
+                  </div>
+                  <div class="field"><label for="docTextInput">Document Text</label><textarea id="docTextInput" rows="4"></textarea></div>
+                  <div class="field">
+                    <label>Analyzer Stage Output (Final Tokens vs Removed Stops)</label>
+                    <div class="tok-strip" id="idxStageStrip"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: BOOLEAN & PHRASE QUERY ENGINE ===================== -->
+        <div class="view" id="view-query">
+          <div class="view-head">
+            <div>
+              <h2>Boolean &amp; Phrase Query Execution Engine</h2>
+              <p>Real recursive-descent query parser executing <code>AND</code>, <code>OR</code>, <code>NOT</code>, parentheses, and <code>"exact phrase"</code> directly against your live inverted index with <strong>skip-pointer merge tracing</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <button id="qryRunBtn" class="btn btn-run btn-sm">&#9654; Execute</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="ctrl-row">
+                <input id="qryInput" type="text" class="full-input" style="flex:1;min-width:240px;" value='"inverted index" OR (bm25 AND NOT stuffing)' />
+                <span class="tag ok" id="qryMatchTag">0 matches</span>
+              </div>
+              <div class="chip-row">
+                <span class="muted small">Try:</span>
+                <button class="chip" data-qry='"inverted index"'>"inverted index"</button>
+                <button class="chip" data-qry='bm25 AND ranking NOT stuffing'>bm25 AND ranking NOT stuffing</button>
+                <button class="chip" data-qry='(quorum OR replication) AND distributed'>(quorum OR replication) AND distributed</button>
+                <button class="chip" data-qry='"acid transactions" OR "tail latency"'>"acid transactions" OR "tail latency"</button>
+                <button class="chip" data-qry='search AND index'>search AND index</button>
+              </div>
+              <div class="callout" id="qryAstBox"></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Matching Documents &amp; Highlighted Snippets</span><span id="qryCmpTag" class="tag indigo">0 cmp</span></div>
+              <div class="card-body" id="qrySnippets"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Postings-List Merge &amp; Skip-Pointer Trace</span><span id="qrySkipTag" class="tag purple">0 skips</span></div>
+              <div class="card-body" style="max-height:460px;overflow-y:auto;" id="qryTrace"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: TF-IDF VS OKAPI BM25 ===================== -->
+        <div class="view" id="view-rank">
+          <div class="view-head">
+            <div>
+              <h2>TF-IDF vs Okapi BM25 Ranking Comparator</h2>
+              <p>Tune <code>k1</code> (term-frequency saturation) and <code>b</code> (length normalization) live to see why BM25 stops keyword stuffing while raw TF-IDF rewards repetition linearly.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="ctrl-row">
+                <div class="field" style="flex:1.4;min-width:220px;">
+                  <label for="rankQuery">Query</label>
+                  <input id="rankQuery" type="text" class="full-input" value="search index ranking bm25" />
+                </div>
+                <div class="slider-field">
+                  <label for="rankK1"><span>Saturation k₁</span><strong id="rankK1Val">1.20</strong></label>
+                  <input id="rankK1" type="range" min="0.0" max="3.0" step="0.05" value="1.20" />
+                </div>
+                <div class="slider-field">
+                  <label for="rankB"><span>Length Norm b</span><strong id="rankBVal">0.75</strong></label>
+                  <input id="rankB" type="range" min="0.0" max="1.0" step="0.05" value="0.75" />
+                </div>
+                <label class="check-row"><input type="checkbox" id="rankSublinear" /> Log TF (TF-IDF)</label>
+              </div>
+              <div class="chip-row">
+                <span class="muted small">Presets:</span>
+                <button class="chip" data-rankq="search index ranking bm25">search index ranking bm25</button>
+                <button class="chip" data-rankq="distributed shard replication">distributed shard replication</button>
+                <button class="chip" data-rankq="acid mvcc transactions">acid mvcc transactions</button>
+                <button class="chip" data-rankq="quic latency http3">quic latency http3</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Raw TF-IDF Ranking</span><span class="tag warn">Linear TF</span></div>
+              <div class="card-body tight"><div class="rank-list" id="rankTfidfList"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Okapi BM25 Ranking</span><span class="tag ok">Saturated + Len Norm</span></div>
+              <div class="card-body tight"><div class="rank-list" id="rankBm25List"></div></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Per-Term Exact Score Breakdown Table</span><span id="rankAvgdlTag" class="tag">avgdl = 0</span></div>
+              <div class="card-body tight scroll-tbl">
+                <table class="mono-table">
+                  <thead>
+                    <tr>
+                      <th>Doc</th>
+                      <th>Term</th>
+                      <th class="num">tf</th>
+                      <th class="num">df</th>
+                      <th class="num">|d|/avgdl</th>
+                      <th class="num">BM25 IDF</th>
+                      <th class="num">tfNorm</th>
+                      <th class="num">BM25</th>
+                      <th class="num">TF-IDF</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rankBreakdownBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Term Saturation Curve</span><span class="tag indigo" id="rankAsymTag">cap = 2.20</span></div>
+              <div class="card-body tight">
+                <svg id="rankCurveSvg" class="svg-box" viewBox="0 0 420 260"></svg>
+              </div>
+              <div class="card-foot">BM25 approaches ceiling <code>k₁ + 1</code> while raw TF explodes linearly with repeated words.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: HYBRID SEARCH + RRF ===================== -->
+        <div class="view" id="view-hybrid">
+          <div class="view-head">
+            <div>
+              <h2>Hybrid Search: BM25 + Dense Vector + RRF Fusion</h2>
+              <p>Combine sparse lexical BM25 with dense semantic concept-vector cosine similarity using <strong>Reciprocal Rank Fusion</strong> <code>RRF(d) = Σ wᵢ / (k + rankᵢ(d))</code>.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="ctrl-row">
+                <div class="field" style="flex:1.5;min-width:220px;">
+                  <label for="hybQuery">Query (try exact ID vs natural language concept)</label>
+                  <input id="hybQuery" type="text" class="full-input" value="fast semantic lookup without exact words" />
+                </div>
+                <div class="slider-field">
+                  <label for="hybK"><span>RRF Constant k</span><strong id="hybKVal">60</strong></label>
+                  <input id="hybK" type="range" min="1" max="120" step="1" value="60" />
+                </div>
+                <div class="slider-field">
+                  <label for="hybWBm25"><span>w<sub>BM25</sub></span><strong id="hybWBm25Val">1.0</strong></label>
+                  <input id="hybWBm25" type="range" min="0" max="2" step="0.1" value="1.0" />
+                </div>
+                <div class="slider-field">
+                  <label for="hybWDense"><span>w<sub>Dense</sub></span><strong id="hybWDenseVal">1.0</strong></label>
+                  <input id="hybWDense" type="range" min="0" max="2" step="0.1" value="1.0" />
+                </div>
+              </div>
+              <div class="chip-row">
+                <span class="muted small">Compare:</span>
+                <button class="chip" data-hybq="fast semantic lookup without exact words">Conceptual: fast semantic lookup</button>
+                <button class="chip" data-hybq="fault tolerant cluster failover">Conceptual: fault tolerant cluster</button>
+                <button class="chip" data-hybq="low latency mobile web connection">Conceptual: low latency web</button>
+                <button class="chip" data-hybq="RFC-9114 handshake">Exact ID: RFC-9114 handshake</button>
+                <button class="chip" data-hybq="bm25 DOC-IR1 compression">Mixed: bm25 DOC-IR1 compression</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-3-tight">
+            <div class="card">
+              <div class="card-head"><span>1. Sparse BM25 (Lexical)</span><span class="tag warn">Exact Terms</span></div>
+              <div class="card-body tight"><div class="rank-list" id="hybBm25List"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>2. Dense Concept Vector</span><span class="tag purple">Cosine Sim</span></div>
+              <div class="card-body tight"><div class="rank-list" id="hybDenseList"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>3. Hybrid RRF Fusion</span><span class="tag ok">Best of Both</span></div>
+              <div class="card-body tight"><div class="rank-list" id="hybRrfList"></div></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>RRF Math Breakdown vs Linear Min-Max Blend</span></div>
+              <div class="card-body tight scroll-tbl">
+                <table class="mono-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Doc</th>
+                      <th class="num">r<sub>BM25</sub></th>
+                      <th class="num">r<sub>Dense</sub></th>
+                      <th class="num">w<sub>B</sub>/(k+r<sub>B</sub>)</th>
+                      <th class="num">w<sub>D</sub>/(k+r<sub>D</sub>)</th>
+                      <th class="num">RRF Score</th>
+                      <th class="num">Lin Blend</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hybBreakdownBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Query Dense Concept Profile (8D)</span></div>
+              <div class="card-body" id="hybConceptBars"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: PAGERANK SOLVER ===================== -->
+        <div class="view" id="view-pagerank">
+          <div class="view-head">
+            <div>
+              <h2>PageRank Iterative Graph Solver</h2>
+              <p>Click any two nodes to toggle a directed link. Step power iteration, tune damping factor <code>d</code>, and observe <strong>spider traps</strong>, <strong>dangling nodes</strong>, and exact <strong>L1 convergence</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <button id="prStepBtn" class="btn btn-accent btn-sm">Step +1</button>
+              <button id="prStep10Btn" class="btn btn-ghost btn-sm">Run +10</button>
+              <button id="prConvBtn" class="btn btn-run btn-sm">&#9654; Converge</button>
+              <button id="prResetBtn" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="prPreset">Graph Preset</label>
+                <select id="prPreset">
+                  <option value="balanced">Balanced Web (7 nodes)</option>
+                  <option value="hub_auth">Hub &amp; Authority (7 nodes)</option>
+                  <option value="spider_trap">Spider Trap (closed cycle)</option>
+                  <option value="dead_end">Dead End / Dangling Node</option>
+                </select>
+              </div>
+              <div class="slider-field" style="max-width:240px;">
+                <label for="prDamp"><span>Damping Factor d</span><strong id="prDampVal">0.85</strong></label>
+                <input id="prDamp" type="range" min="0.05" max="0.99" step="0.01" value="0.85" />
+              </div>
+              <label class="check-row"><input type="checkbox" id="prLeakToggle" /> Disable Dangling Redistribution (Leak Mass!)</label>
+              <span class="tag ok" id="prStatusTag">Iter 0</span>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="prKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span id="prGraphTitle">Directed Web Graph</span>
+                <span class="muted small" id="prEdgeHint">Click source node, then target node to toggle edge</span>
+              </div>
+              <div class="card-body tight">
+                <svg id="prSvg" class="svg-box" viewBox="0 0 600 355"></svg>
+              </div>
+              <div class="card-foot" id="prPresetDesc"></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>PageRank Probability Distribution</span><span class="tag" id="prSumTag">Σ = 1.000000</span></div>
+                <div class="card-body tight">
+                  <table class="mono-table">
+                    <thead><tr><th>Node</th><th class="num">In/Out</th><th class="num">PR(u)</th><th style="width:90px;">Share</th></tr></thead>
+                    <tbody id="prRankBody"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>L1 Residual Convergence History</span></div>
+                <div class="card-body tight">
+                  <svg id="prConvSvg" class="svg-box" viewBox="0 0 360 120"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: FUZZY & EDIT DISTANCE ===================== -->
+        <div class="view" id="view-fuzzy">
+          <div class="view-head">
+            <div>
+              <h2>Spelling Correction &amp; Fuzzy Search (Edit Distance)</h2>
+              <p>Inspect the exact <strong>Levenshtein</strong> and <strong>Damerau-Levenshtein (transposition)</strong> dynamic programming matrix alongside a <strong>trigram Jaccard</strong> candidate filter over your live corpus vocabulary.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+              <div class="ctrl-row">
+                <div class="field" style="flex:1;min-width:150px;">
+                  <label for="fzTypo">Typed Typo / Source Word</label>
+                  <input id="fzTypo" type="text" class="full-input" value="serach" />
+                </div>
+                <div class="field" style="flex:1;min-width:150px;">
+                  <label for="fzTarget">Compare Target Word</label>
+                  <input id="fzTarget" type="text" class="full-input" value="search" />
+                </div>
+                <div class="field">
+                  <label for="fzMode">Algorithm</label>
+                  <select id="fzMode">
+                    <option value="damerau">Damerau-Levenshtein (+ swap)</option>
+                    <option value="levenshtein">Levenshtein (Ins / Del / Sub)</option>
+                  </select>
+                </div>
+                <div class="slider-field" style="max-width:190px;">
+                  <label for="fzJac"><span>Min Trigram Jaccard</span><strong id="fzJacVal">0.12</strong></label>
+                  <input id="fzJac" type="range" min="0.00" max="0.60" step="0.02" value="0.12" />
+                </div>
+              </div>
+              <div class="chip-row">
+                <span class="muted small">Classic pairs:</span>
+                <button class="chip" data-fz="serach|search">serach → search</button>
+                <button class="chip" data-fz="kitten|sitting">kitten → sitting (Lev=3)</button>
+                <button class="chip" data-fz="ca|ac">ca → ac (Dam=1, Lev=2)</button>
+                <button class="chip" data-fz="distribtued|distributed">distribtued → distributed</button>
+                <button class="chip" data-fz="consensu|consensus">consensu → consensus</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="fzKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="fzMatrixTitle">Dynamic Programming Matrix</span><span class="tag ok" id="fzOpsTag">Ops</span></div>
+              <div class="card-body" style="overflow-x:auto;">
+                <div id="fzMatrixWrap"></div>
+                <div class="mt-12">
+                  <div class="muted small mb-8">Optimal backtrace operations:</div>
+                  <div class="chip-row" id="fzOpsChips"></div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>"Did You Mean?" Corpus Suggestions</span><span class="tag indigo" id="fzFilterTag">Filtered</span></div>
+              <div class="card-body tight">
+                <div class="mb-8" style="padding:4px 2px;">
+                  <div class="muted small mb-8">Query boundary trigrams (<code>$word$</code>):</div>
+                  <div class="chip-row" id="fzTriChips"></div>
+                </div>
+                <div class="scroll-tbl" style="max-height:290px;">
+                  <table class="mono-table">
+                    <thead><tr><th>Candidate</th><th class="num">Dist</th><th class="num">Jaccard</th><th class="num">tf</th></tr></thead>
+                    <tbody id="fzSuggestBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: EVALUATION METRICS ===================== -->
+        <div class="view" id="view-eval">
+          <div class="view-head">
+            <div>
+              <h2>Evaluation Metrics: P@K, R@K, MRR, MAP &amp; NDCG</h2>
+              <p>Grade each ranked document from <code>0 = Irrelevant</code> to <code>3 = Perfect</code>, reorder hits, and watch exact <strong>MRR</strong>, <strong>AP / MAP</strong>, <strong>DCG@K</strong>, <strong>IDCG@K</strong>, and <strong>NDCG@K</strong> recalculate live.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="evPreset">Benchmark Ranking Preset</label>
+                <select id="evPreset">
+                  <option value="near_ideal">Strong Ranker (Near Ideal)</option>
+                  <option value="swapped">Swapped Top-1 / Top-5 (Poor Order)</option>
+                  <option value="ideal">Ideal Ordering (NDCG = 1.000)</option>
+                  <option value="high_prec_low_rec">High Precision / Low Recall</option>
+                </select>
+              </div>
+              <div class="slider-field" style="max-width:190px;">
+                <label for="evK"><span>Cutoff K</span><strong id="evKVal">5</strong></label>
+                <input id="evK" type="range" min="1" max="8" step="1" value="5" />
+              </div>
+              <div class="field">
+                <label for="evThresh">Binary Rel Threshold</label>
+                <select id="evThresh">
+                  <option value="1">Grade ≥ 1 (Fair+)</option>
+                  <option value="2">Grade ≥ 2 (Good+)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="evTotalRel">Total Relevant in Corpus</label>
+                <input id="evTotalRel" type="number" min="1" max="20" value="4" class="num-input" />
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="evKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Interactive Ranked Results Grader</span><span class="tag" id="evQueryTag">query</span></div>
+              <div class="card-body tight scroll-tbl">
+                <table class="mono-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Document</th>
+                      <th>Relevance Grade</th>
+                      <th class="num">2<sup>rel</sup>−1</th>
+                      <th class="num">DCG<sub>i</sub></th>
+                      <th class="num">P@i</th>
+                      <th>Order</th>
+                    </tr>
+                  </thead>
+                  <tbody id="evTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Metrics Visual Comparison</span><span class="tag ok" id="evMapTag">MAP Suite</span></div>
+              <div class="card-body" id="evBars"></div>
+              <div class="card-foot">Ideal ordering yields <code>NDCG@K = 1.000</code>. Pushing a grade-3 hit down to #5 sharply reduces DCG because of <code>1 / log₂(rank + 1)</code> discounting.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: ARCHITECTURE & AUTOCOMPLETE TRIE ===================== -->
+        <div class="view" id="view-arch">
+          <div class="view-head">
+            <div>
+              <h2>Search Architecture &amp; Autocomplete (Trie + Shards)</h2>
+              <p>Test a live <strong>prefix Trie</strong> ranked by frequency &amp; recency decay alongside an interactive <strong>sharded scatter-gather hybrid pipeline</strong> latency budget estimator.</p>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Search-as-You-Type Prefix Trie</span><span class="tag ok" id="trStatsTag">0 nodes</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="ctrl-row">
+                  <input id="trInput" type="search" class="full-input" style="flex:1;min-width:190px;" placeholder="Type a prefix: bm, inv, hyb, pag, nd, lev..." value="bm" />
+                  <div class="slider-field" style="max-width:170px;">
+                    <label for="trWRec"><span>Recency Weight</span><strong id="trWRecVal">0.35</strong></label>
+                    <input id="trWRec" type="range" min="0" max="1" step="0.05" value="0.35" />
+                  </div>
+                </div>
+                <div class="chip-row">
+                  <span class="muted small">Try prefixes:</span>
+                  <button class="chip" data-pref="bm">bm</button>
+                  <button class="chip" data-pref="inv">inv</button>
+                  <button class="chip" data-pref="hyb">hyb</button>
+                  <button class="chip" data-pref="page">page</button>
+                  <button class="chip" data-pref="nd">nd</button>
+                  <button class="chip" data-pref="search">search</button>
+                </div>
+                <div id="trPathBox" class="callout"></div>
+                <div class="ac-dropdown" id="trResults"></div>
+                <div class="ctrl-row mt-8" style="border-top:1px solid var(--border);padding-top:10px;">
+                  <input id="trNewQ" type="text" placeholder="Add new query to trie..." style="flex:1;min-width:160px;" />
+                  <input id="trNewFreq" type="number" min="10" max="2000" value="750" class="num-input" title="Frequency" />
+                  <button id="trAddBtn" class="btn btn-accent btn-sm">+ Insert</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Cluster Scale &amp; Latency Estimator</span><span class="tag indigo" id="archP95Tag">p95</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="slider-field">
+                  <label for="archDocs"><span>Corpus Size (Millions of Docs)</span><strong id="archDocsVal">50M</strong></label>
+                  <input id="archDocs" type="range" min="1" max="500" step="1" value="50" />
+                </div>
+                <div class="slider-field">
+                  <label for="archShards"><span>Horizontal Shards</span><strong id="archShardsVal">8</strong></label>
+                  <input id="archShards" type="range" min="1" max="32" step="1" value="8" />
+                </div>
+                <div class="slider-field">
+                  <label for="archRep"><span>Replication Factor</span><strong id="archRepVal">2×</strong></label>
+                  <input id="archRep" type="range" min="1" max="5" step="1" value="2" />
+                </div>
+                <div class="slider-field">
+                  <label for="archRerank"><span>Cross-Encoder Rerank Top-K</span><strong id="archRerankVal">50</strong></label>
+                  <input id="archRerank" type="range" min="10" max="200" step="10" value="50" />
+                </div>
+                <div id="archBudgetBars" class="mt-8"></div>
+              </div>
+              <div class="card-foot" id="archRamNote"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Sharded Search Pipeline Architecture</span><span class="tag ok">Offline Ingest + Online Scatter-Gather</span></div>
+            <div class="card-body tight">
+              <svg id="archSvg" class="svg-box" viewBox="0 0 980 220"></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; Search &amp; IR Academy</h2><span class="tag ok">18 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 18</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? Search Engines &amp; IR Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter BM25, postings, skip pointers, RRF, PageRank, Levenshtein, NDCG..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or IR formula..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

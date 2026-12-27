@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PL &amp; Type Theory Studio — GC, Closures, HM Inference, Variance, ADTs &amp; Lambda Calculus</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Minimal PL Studio-specific rules (reuses shared dbms-emulator/css/styles.css untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .heap-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+    .heap-slot { background: #090d14; border: 1px dashed var(--border-strong); border-radius: 5px; padding: 6px; min-height: 76px; font-family: var(--font-mono); font-size: 10.5px; display: flex; flex-direction: column; justify-content: space-between; position: relative; transition: border-color 0.15s, background 0.15s; }
+    .heap-slot.used { border-style: solid; background: #101926; border-color: #38bdf8; }
+    .heap-slot.rooted { border-color: #34d399; box-shadow: inset 0 0 0 1px rgba(52,211,153,0.3); }
+    .heap-slot.leaked { border-color: #fb7185; background: rgba(251,113,133,0.12); }
+    .heap-slot.old-gen { border-color: #c084fc; }
+    .heap-slot.surv-gen { border-color: #fbbf24; }
+    .heap-slot.tospace { background: #070b11; border-color: #1e293b; opacity: 0.72; }
+    .heap-slot .slot-top { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 9.5px; }
+    .heap-slot .slot-id { font-weight: 700; color: #f8fafc; font-size: 11px; }
+    .heap-slot .slot-lbl { color: #7dd3fc; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .heap-slot .slot-meta { color: var(--text-muted); font-size: 9.5px; display: flex; justify-content: space-between; }
+    .code-lines { font-family: var(--font-mono); font-size: 12px; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; padding: 8px 0; overflow-x: auto; }
+    .code-line { display: flex; gap: 10px; padding: 2px 12px; white-space: pre; color: var(--text-secondary); }
+    .code-line.active { background: rgba(56,189,248,0.16); color: #f8fafc; border-left: 3px solid var(--accent); padding-left: 9px; }
+    .code-ln { color: #475569; width: 20px; text-align: right; user-select: none; }
+    .eval-card.diverged { border-color: rgba(251,113,133,0.65); background: rgba(251,113,133,0.05); }
+    .eval-card.winner { border-color: rgba(52,211,153,0.65); }
+    .type-banner { font-family: var(--font-mono); font-size: 17px; font-weight: 700; padding: 12px 14px; border-radius: 6px; border: 1px solid var(--border-strong); background: #070b12; color: #7dd3fc; }
+    .type-banner.ok { border-color: var(--green); color: #6ee7b7; background: rgba(52,211,153,0.06); }
+    .type-banner.err { border-color: var(--rose); color: #fda4af; background: rgba(251,113,133,0.08); }
+    .step-row { display: grid; grid-template-columns: 36px 38px 1fr; gap: 8px; padding: 6px 9px; border-bottom: 1px solid rgba(30,41,59,0.55); font-family: var(--font-mono); font-size: 12px; align-items: start; }
+    .step-row:hover { background: rgba(56,189,248,0.05); }
+    .step-alpha { grid-column: 3; color: var(--amber); font-size: 11px; margin-top: 2px; }
+    .var-node { cursor: pointer; transition: filter 0.12s; }
+    .var-node:hover { filter: brightness(1.18); }
+    .space-label { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); margin: 8px 0 4px; display: flex; justify-content: space-between; }
+    .adt-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: #0b0f17; border: 1px solid var(--border); border-radius: 5px; }
+    @media (max-width: 960px) {
+      .heap-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">PL</div>
+          <div class="brand-text">
+            <span class="brand-title">PL &amp; Type Studio</span>
+            <span class="brand-sub">GC, Closures, HM Types, Variance, ADTs &amp; λ-Calculus</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">ENGINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Runtime &amp; Memory</div>
+        <button class="nav-item active" data-view="gc"><span class="nav-icon">GC</span><div><div class="nav-label">Garbage Collection</div><div class="nav-sub">MS, RC, Cheney, Gen</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="scoping"><span class="nav-icon">{ }</span><div><div class="nav-label">Closures &amp; Scoping</div><div class="nav-sub">Lexical vs Dynamic</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="eval"><span class="nav-icon">EV</span><div><div class="nav-label">Eval Strategies</div><div class="nav-sub">CBV, CBN, CBNeed, CBR</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Types &amp; Logic</div>
+        <button class="nav-item" data-view="hm"><span class="nav-icon">HM</span><div><div class="nav-label">Hindley–Milner (W)</div><div class="nav-sub">Unify &amp; Let-Poly</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="variance"><span class="nav-icon">±T</span><div><div class="nav-label">Subtyping &amp; Variance</div><div class="nav-sub">Co, Contra, Invariant</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="adt"><span class="nav-icon">∑∏</span><div><div class="nav-label">ADTs &amp; Exhaustiveness</div><div class="nav-sub">Cardinality &amp; Match</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Foundations &amp; Matrix</div>
+        <button class="nav-item" data-view="lambda"><span class="nav-icon">λ</span><div><div class="nav-label">Lambda Calculus</div><div class="nav-sub">α, β, η &amp; Church</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="paradigms"><span class="nav-icon">≡</span><div><div class="nav-label">Paradigms &amp; Runtimes</div><div class="nav-sub">10-Language Matrix</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> close modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: GC HEAP VISUALIZER ===================== -->
+        <div class="view active" id="view-gc">
+          <div class="view-head">
+            <div>
+              <h2>Garbage Collection (GC) Live Heap Visualizer</h2>
+              <p>Inspect <code>Stack Roots → Heap Objects</code> across <strong>Mark-and-Sweep</strong>, <strong>Reference Counting</strong> (with live cycle leak!), <strong>Cheney Copying</strong>, and <strong>Generational GC</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <select id="gcAlgo">
+                <option value="mark-sweep">Mark-and-Sweep (Tri-color)</option>
+                <option value="refcount">Reference Counting (Leak Demo)</option>
+                <option value="cheney">Copying / Cheney Semi-Space</option>
+                <option value="generational">Generational (Eden→Surv→Old)</option>
+              </select>
+              <select id="gcPreset">
+                <option value="cycle">Preset: Reference Cycle</option>
+                <option value="tree">Preset: Rooted Tree + Orphans</option>
+                <option value="fragmented">Preset: Fragmented Heap</option>
+                <option value="gen-demo">Preset: Old→Young Remembered Set</option>
+              </select>
+              <button id="btnGcReset" class="btn btn-ghost btn-sm">Reset</button>
+              <button id="btnGcCollect" class="btn btn-run btn-sm">&#9654; GC Collect</button>
+              <button id="btnGcMajor" class="btn btn-warn btn-sm hidden">Major GC</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="gcKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Heap Slots &amp; Memory Layout</span>
+                <span id="gcAlgoTag" class="tag">Mark-and-Sweep</span>
+              </div>
+              <div class="card-body">
+                <div id="gcHeapGrid"></div>
+                <div class="mt-12">
+                  <div class="space-label"><span>Root Set → Object Reference Graph (SVG)</span><span class="muted">Green = Rooted · Cyan = Live · Rose = Leaked Cycle</span></div>
+                  <svg id="gcGraphSvg" class="svg-box" viewBox="0 0 760 230"></svg>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Mutate Heap</span><span class="tag indigo">Interactive</span></div>
+                <div class="card-body" style="display:flex;flex-direction:column;gap:9px;">
+                  <div class="row-gap">
+                    <input id="gcNewLabel" type="text" placeholder="Label (e.g. Req)" style="flex:1;min-width:100px;" />
+                    <label class="inline-lbl"><input id="gcNewRoot" type="checkbox" checked /> Rooted</label>
+                    <button id="btnGcAlloc" class="btn btn-accent btn-xs">+ Alloc</button>
+                  </div>
+                  <div class="row-gap">
+                    <select id="gcEdgeFrom" style="flex:1;"></select>
+                    <span class="muted">&rarr;</span>
+                    <select id="gcEdgeTo" style="flex:1;"></select>
+                    <button id="btnGcLink" class="btn btn-xs">Link</button>
+                    <button id="btnGcUnlink" class="btn btn-ghost btn-xs">Cut</button>
+                  </div>
+                  <div class="row-gap">
+                    <button id="btnGcMakeCycle" class="btn btn-warn btn-xs">+ Make Unreachable Cycle</button>
+                    <button id="btnGcDropAll" class="btn btn-danger btn-xs">Drop All Roots</button>
+                  </div>
+                  <div>
+                    <div class="small muted mb-8">Active Stack Roots (click &times; to drop):</div>
+                    <div id="gcRootsList" class="chip-row"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>GC Collector Trace</span><span id="gcTraceTag" class="tag ok">Ready</span></div>
+                <div class="card-body tight"><div id="gcTrace" class="box scroll-y" style="font-size:11.5px;"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: CLOSURES & SCOPING ===================== -->
+        <div class="view" id="view-scoping">
+          <div class="view-head">
+            <div>
+              <h2>Closures, Environment Frames &amp; Scoping Lab</h2>
+              <p>Step through classic snippets comparing <strong>Lexical (Static) Scope</strong> vs <strong>Dynamic Scope</strong> and watch captured closure frames live on the heap.</p>
+            </div>
+            <div class="view-actions">
+              <select id="scopeScenario"></select>
+              <button id="btnScopePrev" class="btn btn-ghost btn-sm">&larr; Prev Step</button>
+              <button id="btnScopeNext" class="btn btn-accent btn-sm">Next Step &rarr;</button>
+            </div>
+          </div>
+
+          <div id="scopeSummaryCallout" class="callout"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Source Code Execution</span><span id="scopeStepTag" class="tag">Step 1</span></div>
+              <div class="card-body">
+                <div id="scopeCode" class="code-lines"></div>
+                <div class="grid-2 mt-12">
+                  <div class="kpi-card">
+                    <span class="kpi-label">Lexical (Static) Result</span>
+                    <span id="scopeLexRes" class="kpi-value ok" style="font-size:15px;"></span>
+                  </div>
+                  <div class="kpi-card">
+                    <span class="kpi-label">Dynamic Scope Result</span>
+                    <span id="scopeDynRes" class="kpi-value warn" style="font-size:15px;"></span>
+                  </div>
+                </div>
+                <p id="scopeWhy" class="small muted mt-12" style="margin-bottom:0;"></p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Environment Chain SVG</span><span class="tag purple">Lexical = solid · Dynamic = dashed</span></div>
+              <div class="card-body">
+                <svg id="scopeSvg" class="svg-box" viewBox="0 0 640 280"></svg>
+                <div id="scopeStepNote" class="callout ok mt-12"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: EVALUATION STRATEGIES ===================== -->
+        <div class="view" id="view-eval">
+          <div class="view-head">
+            <div>
+              <h2>Evaluation Strategies &amp; Parameter Passing</h2>
+              <p>Run classic expressions side-by-side under <strong>Call-by-Value</strong>, <strong>Call-by-Name</strong>, <strong>Call-by-Need</strong>, and <strong>Call-by-Reference</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <select id="evalPreset"></select>
+              <button id="btnEvalRun" class="btn btn-run btn-sm">&#9654; Run All 4</button>
+            </div>
+          </div>
+
+          <div class="callout">
+            <strong class="mono" id="evalExpr"></strong>
+            <div id="evalNote" class="small muted mt-8"></div>
+          </div>
+
+          <div id="evalGrid" class="grid-2"></div>
+        </div>
+
+        <!-- ===================== LAB 4: HINDLEY-MILNER (ALGORITHM W) ===================== -->
+        <div class="view" id="view-hm">
+          <div class="view-head">
+            <div>
+              <h2>Hindley–Milner Type Inference Lab (Algorithm W)</h2>
+              <p>Real <strong>Robinson Unification</strong>, <strong>Occurs Check</strong>, and <strong>Let-Polymorphism</strong> engine inferring principal types for tiny ML expressions.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnHmInfer" class="btn btn-run btn-sm">&#9654; Infer Type</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Expression Editor <span class="muted small">(Ctrl+Enter to infer)</span></span>
+              <div id="hmPresets" class="row-gap"></div>
+            </div>
+            <div class="card-body">
+              <textarea id="hmInput" rows="2">fn f => fn x => f (f x)</textarea>
+              <div class="small muted mt-8">Syntax: <code>fn x => e</code> or <code>\x. e</code> · <code>let x = e1 in e2</code> · <code>if c then a else b</code> · <code>(a, b)</code> · <code>+ - * == &lt; &amp;&amp; ||</code> · built-ins: <code>fst</code>, <code>snd</code>, <code>not</code>, <code>nil</code>, <code>cons</code>, <code>head</code>, <code>fix</code>.</div>
+            </div>
+          </div>
+
+          <div id="hmBanner" class="type-banner ok"></div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-head"><span>Unification Equations (t₁ ~ t₂)</span><span id="hmEqCount" class="tag">0</span></div>
+              <div class="card-body tight"><div id="hmEqs" class="box scroll-y" style="font-size:11.6px;"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Substitutions Applied</span><span id="hmSubCount" class="tag indigo">0</span></div>
+              <div class="card-body tight"><div id="hmSubs" class="box scroll-y" style="font-size:11.6px;"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Algorithm W Derivation Trace</span><span id="hmLogCount" class="tag purple">0</span></div>
+              <div class="card-body tight"><div id="hmLogs" class="box scroll-y" style="font-size:11.6px;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: SUBTYPING & VARIANCE ===================== -->
+        <div class="view" id="view-variance">
+          <div class="view-head">
+            <div>
+              <h2>Subtyping, Variance &amp; Generics Explorer</h2>
+              <p>Test whether <code>C&lt;A&gt; &lt;: C&lt;B&gt;</code> holds across <strong>Covariance (+T)</strong>, <strong>Contravariance (−T)</strong>, <strong>Invariance (T)</strong>, and the classic <strong>Java/TS Array Pitfall</strong>.</p>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Type Hierarchy SVG (click nodes or use selectors)</span><span class="tag">Any &gt;: Animal &gt;: Dog &gt;: Puppy</span></div>
+              <div class="card-body">
+                <svg id="varSvg" class="svg-box" viewBox="0 0 640 240"></svg>
+                <div class="grid-3 mt-12">
+                  <div class="field">
+                    <label>Generic Context C&lt;T&gt;</label>
+                    <select id="varContext"></select>
+                  </div>
+                  <div class="field">
+                    <label>Source Type A</label>
+                    <select id="varSub"><option>Any</option><option>Animal</option><option selected>Dog</option><option>Puppy</option><option>Cat</option></select>
+                  </div>
+                  <div class="field">
+                    <label>Target Type B</label>
+                    <select id="varSup"><option>Any</option><option selected>Animal</option><option>Dog</option><option>Puppy</option><option>Cat</option></select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Subtyping Verdict &amp; Soundness Proof</span><span id="varVerdictTag" class="tag ok">Allowed</span></div>
+              <div class="card-body">
+                <div id="varQuery" class="type-banner ok" style="font-size:15px;"></div>
+                <p id="varReason" class="mt-12" style="margin-bottom:8px;"></p>
+                <div id="varProof" class="code-block"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: ADTs & EXHAUSTIVENESS ===================== -->
+        <div class="view" id="view-adt">
+          <div class="view-head">
+            <div>
+              <h2>Algebraic Data Types (ADTs), Cardinality &amp; Exhaustiveness</h2>
+              <p>Compute exact inhabitant counts (<code>|A × B| = |A|·|B|</code>, <code>|A + B| = |A| + |B|</code>, <code>|A → B| = |B|^|A|</code>) and run live <strong>pattern-match exhaustiveness checks</strong>.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>ADT Cardinality Designer</span><span id="adtCardTag" class="tag ok">|T| = ?</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="grid-3">
+                  <div class="field">
+                    <label>Constructor</label>
+                    <select id="adtKind">
+                      <option value="product">Product (A × B)</option>
+                      <option value="sum" selected>Sum (A + B)</option>
+                      <option value="option">Option&lt;A&gt; (|A| + 1)</option>
+                      <option value="result">Result&lt;A, B&gt; (|A| + |B|)</option>
+                      <option value="fn">Function (A → B)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Type A</label>
+                    <select id="adtTypeA"></select>
+                  </div>
+                  <div class="field" id="adtTypeBWrap">
+                    <label>Type B</label>
+                    <select id="adtTypeB"></select>
+                  </div>
+                </div>
+                <div id="adtCardOut" class="type-banner ok" style="font-size:15px;"></div>
+                <div id="adtFormula" class="callout"></div>
+                <div>
+                  <div class="small muted mb-8">Classic Real-World Type Cardinalities:</div>
+                  <table class="mono-table">
+                    <thead><tr><th>Type</th><th>Formula</th><th class="num">Inhabitants</th></tr></thead>
+                    <tbody id="adtTable"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Pattern-Match Exhaustiveness Checker</span><span id="exTag" class="tag warn">Checking</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="row-gap">
+                  <select id="exPreset" style="flex:1;"></select>
+                  <button id="btnExCheck" class="btn btn-run btn-sm">&#9654; Check</button>
+                </div>
+                <div id="exUniverse" class="small muted"></div>
+                <div class="field">
+                  <label>Match Arms (one pattern per line; supports _ wildcards)</label>
+                  <textarea id="exArms" rows="5"></textarea>
+                </div>
+                <div id="exResult"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: LAMBDA CALCULUS ===================== -->
+        <div class="view" id="view-lambda">
+          <div class="view-head">
+            <div>
+              <h2>Lambda Calculus Reducer (α, β, η Reduction)</h2>
+              <p>Real untyped λ-calculus parser and normal-order step-by-step reducer with <strong>capture-avoiding α-renaming</strong>, <strong>η-reduction</strong>, Church encodings &amp; <code>Y</code>-combinator.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl"><input id="lcEtaToggle" type="checkbox" checked /> η-reduce</label>
+              <label class="inline-lbl">Max steps <input id="lcMaxSteps" type="number" min="1" max="80" value="35" class="num-input" style="width:58px;" /></label>
+              <button id="btnLcReduce" class="btn btn-run btn-sm">&#9654; Reduce</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Lambda Term <span class="muted small">(Ctrl+Enter to reduce · macros: TRUE, FALSE, NOT, AND, OR, 0..3, SUCC, ADD, MUL, Y, OMEGA)</span></span>
+              <div id="lcPresets" class="row-gap"></div>
+            </div>
+            <div class="card-body">
+              <textarea id="lcInput" rows="2">ADD 2 3</textarea>
+            </div>
+          </div>
+
+          <div id="lcBanner" class="type-banner ok"></div>
+
+          <div class="card">
+            <div class="card-head"><span>Step-by-Step Normal-Order Reduction Trace</span><span id="lcStepTag" class="tag">0 steps</span></div>
+            <div class="card-body tight"><div id="lcSteps" style="max-height:380px;overflow-y:auto;"></div></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: PARADIGMS & RUNTIMES ===================== -->
+        <div class="view" id="view-paradigms">
+          <div class="view-head">
+            <div>
+              <h2>Language Paradigms &amp; Runtime Comparison Matrix</h2>
+              <p>Compare typing discipline, safety, execution engine, memory model, inference, TCO, and concurrency across 10 languages.</p>
+            </div>
+            <div class="view-actions">
+              <select id="langFilterTyping">
+                <option value="all">All Typing</option>
+                <option value="Static">Static</option>
+                <option value="Dynamic">Dynamic</option>
+              </select>
+              <select id="langFilterMem">
+                <option value="all">All Memory Models</option>
+                <option value="GC">Tracing / RefCount GC</option>
+                <option value="Manual">Manual / Explicit</option>
+                <option value="Ownership">Ownership / Borrow</option>
+              </select>
+              <input id="langSearch" type="search" placeholder="Filter language or feature..." style="width:190px;" />
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Comparison Matrix</span><span id="langCountTag" class="tag ok">10 languages</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead>
+                  <tr>
+                    <th>Language</th><th>Typing</th><th>Safety</th><th>Execution</th><th>Memory Model</th><th>Inference</th><th>TCO</th><th>Concurrency</th><th>Best For / Trade-off</th>
+                  </tr>
+                </thead>
+                <tbody id="langTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">PL ACADEMY</span><h2>Programming Languages &amp; Type Theory (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>PL &amp; Type Theory Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search GC, Algorithm W, occurs check, covariance, ADT, Church, β-reduction..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

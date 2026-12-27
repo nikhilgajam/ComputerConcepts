@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Linux &amp; DevOps Studio — Containers, Kubernetes, CI/CD &amp; SRE Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* DevOps Studio specific micro-styles (reusing shared dark theme tokens) */
+    .hub-link { text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+    .term-hidden-input { top: 0; left: 0; }
+    .terminal-card { min-height: 290px; max-height: 410px; }
+
+    .layer-row {
+      display: grid;
+      grid-template-columns: 44px 72px minmax(0, 1fr) 74px 72px;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 10px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.55);
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+    }
+    .layer-row:last-child { border-bottom: none; }
+    .layer-row.hit { background: rgba(52, 211, 153, 0.05); }
+    .layer-row.miss { background: rgba(251, 113, 133, 0.08); }
+    .layer-cmd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #e2e8f0; }
+
+    .perm-grid {
+      display: grid;
+      grid-template-columns: 110px repeat(3, 1fr);
+      gap: 6px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+    .perm-hdr {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      text-align: center;
+      font-weight: 700;
+      padding-bottom: 4px;
+    }
+    .perm-lbl { font-weight: 600; color: var(--text-secondary); }
+    .perm-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 8px 6px;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .perm-cell:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .perm-cell input { accent-color: var(--green); cursor: pointer; }
+    .perm-cell.active { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.12); color: #a7f3d0; }
+
+    .cron-field-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(76px, 1fr));
+      gap: 8px;
+    }
+    .cron-field-box {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 8px;
+      text-align: center;
+    }
+    .cron-field-box input {
+      width: 100%;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--accent);
+    }
+    .cron-field-box small { display: block; margin-top: 4px; font-size: 10px; color: var(--text-muted); }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0b0f17;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle-pill input { accent-color: var(--accent); cursor: pointer; }
+
+    .issue-item {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      padding: 7px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #0b0f17;
+      font-size: 12.2px;
+      margin-bottom: 6px;
+    }
+    .issue-item.err { border-left: 3px solid var(--rose); }
+    .issue-item.warn { border-left: 3px solid var(--amber); }
+    .issue-item.info { border-left: 3px solid var(--accent); }
+    .issue-item.ok { border-left: 3px solid var(--green); }
+
+    .nginx-rule {
+      display: grid;
+      grid-template-columns: 44px 150px minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: #0b0f17;
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+      margin-bottom: 5px;
+    }
+    .nginx-rule.matched {
+      border-color: var(--green);
+      background: rgba(52, 211, 153, 0.1);
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25);
+    }
+
+    .strat-bar {
+      display: flex;
+      height: 22px;
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      background: #090d14;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .strat-v1 { background: rgba(56, 189, 248, 0.35); color: #e0f2fe; display: flex; align-items: center; justify-content: center; transition: width 0.25s; }
+    .strat-v2 { background: rgba(52, 211, 153, 0.38); color: #d1fae5; display: flex; align-items: center; justify-content: center; transition: width 0.25s; }
+
+    .node-btn { cursor: pointer; }
+    .node-btn:hover rect { stroke: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm hub-link" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">OPS</div>
+          <div class="brand-text">
+            <span class="brand-title">Linux &amp; DevOps Studio</span>
+            <span class="brand-sub">Docker, Kubernetes, CI/CD, Nginx &amp; SRE</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span id="statusBadge" class="status-badge">CLUSTER HEALTHY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984;/Ctrl+K</button>
+        <button id="btnRef" class="btn btn-ghost btn-sm">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Workstation &amp; Containers</div>
+        <button class="nav-item active" data-view="cli">
+          <span class="nav-icon">&gt;_</span>
+          <div><div class="nav-label">Linux &amp; Docker CLI</div><div class="nav-sub">Live terminal + tables</div></div>
+          <span class="nav-lvl">1</span>
+        </button>
+        <button class="nav-item" data-view="docker">
+          <span class="nav-icon">&#9641;</span>
+          <div><div class="nav-label">Dockerfile Analyzer</div><div class="nav-sub">Cache, size &amp; lint</div></div>
+          <span class="nav-lvl">2</span>
+        </button>
+
+        <div class="sidebar-group-title">Orchestration &amp; Delivery</div>
+        <button class="nav-item" data-view="k8s">
+          <span class="nav-icon">&#9096;</span>
+          <div><div class="nav-label">Kubernetes Lab</div><div class="nav-sub">Cluster SVG &amp; YAML</div></div>
+          <span class="nav-lvl">3</span>
+        </button>
+        <button class="nav-item" data-view="cicd">
+          <span class="nav-icon">&#8644;</span>
+          <div><div class="nav-label">CI/CD &amp; Deployments</div><div class="nav-sub">DAG, Canary, Blue/Green</div></div>
+          <span class="nav-lvl">4</span>
+        </button>
+
+        <div class="sidebar-group-title">Systems &amp; Edge</div>
+        <button class="nav-item" data-view="perms">
+          <span class="nav-icon">rwx</span>
+          <div><div class="nav-label">Permissions &amp; umask</div><div class="nav-sub">chmod, SUID, bitwise</div></div>
+          <span class="nav-lvl">5</span>
+        </button>
+        <button class="nav-item" data-view="cron">
+          <span class="nav-icon">&#9201;</span>
+          <div><div class="nav-label">Cron Scheduler</div><div class="nav-sub">5-field parser &amp; next 8</div></div>
+          <span class="nav-lvl">6</span>
+        </button>
+        <button class="nav-item" data-view="nginx">
+          <span class="nav-icon">&#9673;</span>
+          <div><div class="nav-label">Nginx Proxy &amp; TLS</div><div class="nav-sub">Routing &amp; precedence</div></div>
+          <span class="nav-lvl">7</span>
+        </button>
+
+        <div class="sidebar-group-title">Reliability</div>
+        <button class="nav-item" data-view="sre">
+          <span class="nav-icon">SLO</span>
+          <div><div class="nav-label">SRE &amp; Error Budgets</div><div class="nav-sub">Burn rate, MTTR, Runbook</div></div>
+          <span class="nav-lvl">8</span>
+        </button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <code>1</code>–<code>8</code> switch labs. <code>Ctrl+K</code> Quick Jump. <code>Tab</code> autocompletes CLI. <code>&uarr;/&darr;</code> browses history. <code>Esc</code> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ================= LAB 1: LINUX & DOCKER SANDBOX CLI ================= -->
+        <div class="view active" id="view-cli">
+          <div class="view-head">
+            <div>
+              <h2>Linux, Docker, kubectl &amp; systemd Sandbox</h2>
+              <p>Type real workstation commands with <code>Tab</code> autocomplete &amp; <code>&uarr;/&darr;</code> history — synced live with containers, pods &amp; services.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-sm" id="btnCliReset">Reset Sandbox</button>
+              <button class="btn btn-sm btn-ghost" id="btnCliClear">Clear Terminal</button>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <span class="small muted">Quick run:</span>
+            <button class="chip" data-cmd="docker ps -a">docker ps -a</button>
+            <button class="chip" data-cmd="docker run -d -p 8080:80 --name web nginx:1.27-alpine">docker run web</button>
+            <button class="chip" data-cmd="kubectl get pods -o wide">kubectl get pods -o wide</button>
+            <button class="chip" data-cmd="kubectl scale deploy/web-api --replicas=5">scale web-api → 5</button>
+            <button class="chip" data-cmd="systemctl status nginx">systemctl status nginx</button>
+            <button class="chip" data-cmd="ss -tulpn">ss -tulpn</button>
+            <button class="chip" data-cmd="df -h">df -h</button>
+            <button class="chip" data-cmd="cat /etc/nginx/nginx.conf">cat nginx.conf</button>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="terminal-card" id="termCard" tabindex="0" aria-label="Interactive Linux and DevOps terminal">
+              <input id="termInput" class="term-hidden-input" type="text" autocomplete="off" spellcheck="false" aria-label="Terminal command input" />
+              <div id="termOutput"></div>
+              <div class="term-line"><span class="term-prompt">devops@prod-node-01:~$ </span><span id="termLive" class="term-cmd"></span><span class="term-cursor"></span></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Live Cluster &amp; Host State</span><span class="tag ok" id="cliStateSummary">2 ctrs · 5 pods</span></div>
+              <div class="card-body tight">
+                <div class="small muted mb-8">Containers (<code>docker ps -a</code>)</div>
+                <div class="table-wrap mb-12">
+                  <table class="mono-table" id="cliContainersTbl"><thead><tr><th>Name</th><th>Image</th><th>State</th></tr></thead><tbody></tbody></table>
+                </div>
+                <div class="small muted mb-8">Kubernetes Pods (<code>kubectl get pods</code>)</div>
+                <div class="table-wrap mb-12">
+                  <table class="mono-table" id="cliPodsTbl"><thead><tr><th>Pod</th><th>Node</th><th>Status</th></tr></thead><tbody></tbody></table>
+                </div>
+                <div class="small muted mb-8">systemd Units</div>
+                <div class="chip-row" id="cliUnitsRow"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 2: DOCKERFILE BUILDER & LAYER CACHE ================= -->
+        <div class="view" id="view-docker">
+          <div class="view-head">
+            <div>
+              <h2>Dockerfile Builder &amp; Layer Cache Analyzer</h2>
+              <p>Inspect multi-stage image size, simulate cache invalidation when files change, and catch production lint flaws.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group" id="dockerPresets"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Final Image Size</span><span class="kpi-value accent" id="dkSize">0 MB</span><span class="kpi-sub" id="dkStageInfo">1 stage</span></div>
+            <div class="kpi-card"><span class="kpi-label">Layer Cache Hits</span><span class="kpi-value ok" id="dkHits">0 / 0</span><span class="kpi-sub" id="dkRebuild">0s rebuild</span></div>
+            <div class="kpi-card"><span class="kpi-label">Best-Practice Score</span><span class="kpi-value" id="dkScore">100</span><span class="kpi-sub" id="dkUser">user: root</span></div>
+            <div class="kpi-card"><span class="kpi-label">Lint Findings</span><span class="kpi-value warn" id="dkFindings">0</span><span class="kpi-sub">err / warn / info</span></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Dockerfile Editor</span>
+                <label class="inline-lbl">Simulate edit:
+                  <select id="dkChange">
+                    <option value="none">Clean build (no edit)</option>
+                    <option value="src/app.js" selected>Edit src/app.js</option>
+                    <option value="package.json">Edit package.json / deps</option>
+                    <option value="dockerfile">Edit FROM / Dockerfile</option>
+                  </select>
+                </label>
+              </div>
+              <div class="card-body">
+                <textarea id="dkEditor" rows="15" spellcheck="false"></textarea>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Layer Cache Waterfall</span><span class="small muted">HIT = cached · MISS = rebuilt</span></div>
+              <div class="card-body tight" id="dkLayers"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Best-Practice Security &amp; Optimization Linter</span></div>
+            <div class="card-body" id="dkLint"></div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 3: KUBERNETES ARCHITECTURE & YAML ================= -->
+        <div class="view" id="view-k8s">
+          <div class="view-head">
+            <div>
+              <h2>Kubernetes Architecture &amp; YAML Validator</h2>
+              <p>Click worker nodes to simulate failure, scale replicas, run a rolling update, and validate real Deployment YAML.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">Replicas:
+                <input type="range" id="k8sReplicas" min="1" max="9" value="4" />
+                <span class="mono" id="k8sReplicasVal">4</span>
+              </label>
+              <button class="btn btn-accent btn-sm" id="btnK8sRollout">Step Rolling Update</button>
+              <button class="btn btn-sm" id="btnK8sAutoRoll">Auto Rollout</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Live Cluster Topology (click any Worker Node to toggle Failure / Recovery)</span>
+              <span class="tag" id="k8sVersionTag">web-api@v1.4.2</span>
+            </div>
+            <div class="card-body tight">
+              <svg id="k8sSvg" class="svg-box" viewBox="0 0 920 310" role="img" aria-label="Kubernetes cluster architecture diagram"></svg>
+            </div>
+            <div class="card-foot" id="k8sEvents"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Deployment YAML Manifest</span>
+                <div class="btn-group">
+                  <button class="btn btn-xs" id="btnYamlBroken">Load Flawed</button>
+                  <button class="btn btn-xs" id="btnYamlProd">Load Prod-Ready</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <textarea id="k8sYaml" rows="16" spellcheck="false"></textarea>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Static Validation Report</span><span id="k8sYamlStatus" class="tag ok">VALID</span></div>
+              <div class="card-body" id="k8sYamlReport"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 4: CI/CD PIPELINE & DEPLOY STRATEGIES ================= -->
+        <div class="view" id="view-cicd">
+          <div class="view-head">
+            <div>
+              <h2>CI/CD Pipeline DAG &amp; Deployment Strategies</h2>
+              <p>Toggle caching &amp; parallel jobs, inject stage failures, and step through Recreate, Rolling, Blue/Green &amp; Canary rollouts.</p>
+            </div>
+            <div class="view-actions">
+              <select id="ciPreset">
+                <option value="github">GitHub Actions (.github/workflows)</option>
+                <option value="gitlab">GitLab CI (.gitlab-ci.yml)</option>
+              </select>
+              <label class="toggle-pill"><input type="checkbox" id="ciCache" checked /> Build Cache</label>
+              <label class="toggle-pill"><input type="checkbox" id="ciParallel" checked /> Parallel Jobs</label>
+              <select id="ciFail">
+                <option value="none">No failure (all pass)</option>
+                <option value="lint">Fail at Lint</option>
+                <option value="test">Fail at Unit Tests</option>
+                <option value="build">Fail at Build Image</option>
+                <option value="scan">Fail at Security Scan</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Pipeline Status</span><span class="kpi-value ok" id="ciStatus">PASSED</span><span class="kpi-sub" id="ciFile">deploy.yml</span></div>
+            <div class="kpi-card"><span class="kpi-label">Lead Time (Wall)</span><span class="kpi-value accent" id="ciWall">0s</span><span class="kpi-sub" id="ciSeq">vs 0s sequential</span></div>
+            <div class="kpi-card"><span class="kpi-label">Time Saved</span><span class="kpi-value ok" id="ciSaved">0s</span><span class="kpi-sub">cache + parallelism</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Pipeline Execution DAG</span><span class="small muted">Checkout → Lint/Test → Build → Scan → Staging → Prod</span></div>
+            <div class="card-body tight">
+              <svg id="ciSvg" class="svg-box" viewBox="0 0 920 185" role="img" aria-label="CI/CD pipeline DAG diagram"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Zero-Downtime Deployment Strategy Comparison</span>
+              <div class="btn-group" id="stratBtns"></div>
+            </div>
+            <div class="card-body" id="stratBody"></div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 5: LINUX PERMISSIONS & umask ================= -->
+        <div class="view" id="view-perms">
+          <div class="view-head">
+            <div>
+              <h2>Linux Permissions (<code>chmod</code>), Special Bits &amp; <code>umask</code></h2>
+              <p>Bidirectional <code>rwx</code> grid synced with octal &amp; symbolic notation, SUID/SGID/Sticky warnings, and true bitwise <code>base &amp; ~umask</code> math.</p>
+            </div>
+            <div class="view-actions">
+              <button class="chip" data-oct="0644">0644</button>
+              <button class="chip" data-oct="0755">0755</button>
+              <button class="chip" data-oct="0600">0600 (SSH)</button>
+              <button class="chip" data-oct="4755">4755 (SUID)</button>
+              <button class="chip" data-oct="1777">1777 (/tmp)</button>
+              <button class="chip" data-oct="0777">0777 (Risk)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Interactive <code>chmod</code> Matrix</span>
+                <label class="toggle-pill"><input type="checkbox" id="permIsDir" /> Directory (<code>d</code>)</label>
+              </div>
+              <div class="card-body">
+                <div class="perm-grid" id="permGrid"></div>
+                <div class="row-gap mt-12">
+                  <label class="toggle-pill"><input type="checkbox" id="bitSuid" /> SUID (4000)</label>
+                  <label class="toggle-pill"><input type="checkbox" id="bitSgid" /> SGID (2000)</label>
+                  <label class="toggle-pill"><input type="checkbox" id="bitSticky" /> Sticky (1000)</label>
+                </div>
+                <div class="grid-form mt-12">
+                  <div class="field"><label>Octal Mode</label><input id="permOctal" type="text" maxlength="4" value="0755" class="mono" /></div>
+                  <div class="field"><label>Symbolic</label><input id="permSym" type="text" readonly class="mono" /></div>
+                  <div class="field"><label>Command</label><input id="permCmd" type="text" readonly class="mono" /></div>
+                </div>
+                <div class="mt-12" id="permNotes"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Bitwise <code>umask</code> Calculator</span><span class="tag indigo">base &amp; ~umask</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <div class="field"><label>umask (octal)</label><input id="umaskInput" type="text" maxlength="4" value="0022" class="mono num-input" /></div>
+                  <button class="chip" data-umask="0022">0022</button>
+                  <button class="chip" data-umask="0027">0027</button>
+                  <button class="chip" data-umask="0033">0033 (Bitwise!)</button>
+                  <button class="chip" data-umask="0077">0077</button>
+                </div>
+                <div class="kpi-row mb-12">
+                  <div class="kpi-card"><span class="kpi-label">New File (base 0666)</span><span class="kpi-value ok" id="umaskFileOct">0644</span><span class="kpi-sub mono" id="umaskFileSym">-rw-r--r--</span></div>
+                  <div class="kpi-card"><span class="kpi-label">New Dir (base 0777)</span><span class="kpi-value accent" id="umaskDirOct">0755</span><span class="kpi-sub mono" id="umaskDirSym">drwxr-xr-x</span></div>
+                </div>
+                <div class="box" id="umaskExplain"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 6: CRON EXPRESSION BUILDER ================= -->
+        <div class="view" id="view-cron">
+          <div class="view-head">
+            <div>
+              <h2>Cron Expression Builder &amp; Next-Run Simulator</h2>
+              <p>Standard 5-field Vixie Cron parser supporting <code>*</code>, <code>*/step</code>, ranges <code>1-5</code>, lists <code>1,3,5</code>, and exact next 8 timestamps.</p>
+            </div>
+            <div class="view-actions">
+              <div class="chip-row" id="cronPresets"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>5-Field Expression Editor</span><span class="tag ok" id="cronValidTag">VALID</span></div>
+            <div class="card-body">
+              <div class="field mb-12">
+                <label>Full Cron Expression</label>
+                <input id="cronFull" type="text" value="0 9 * * 1-5" class="full-input" style="font-size:16px;font-weight:700;" />
+              </div>
+              <div class="cron-field-grid mb-12">
+                <div class="cron-field-box"><input id="cronMin" value="0" /><small>Minute (0–59)</small></div>
+                <div class="cron-field-box"><input id="cronHour" value="9" /><small>Hour (0–23)</small></div>
+                <div class="cron-field-box"><input id="cronDom" value="*" /><small>Day/Mo (1–31)</small></div>
+                <div class="cron-field-box"><input id="cronMon" value="*" /><small>Month (1–12)</small></div>
+                <div class="cron-field-box"><input id="cronDow" value="1-5" /><small>Day/Wk (0–6)</small></div>
+              </div>
+              <div class="callout ok" id="cronDesc"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Exact Next 8 Scheduled Runs</span><span class="small muted" id="cronTzNote">Local timezone</span></div>
+            <div class="card-body tight">
+              <table class="mono-table" id="cronRunsTbl"><thead><tr><th>#</th><th>Timestamp</th><th>Day of Week</th><th>Relative</th></tr></thead><tbody></tbody></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 7: NGINX REVERSE PROXY LAB ================= -->
+        <div class="view" id="view-nginx">
+          <div class="view-head">
+            <div>
+              <h2>Nginx Reverse Proxy, Location Precedence &amp; TLS Lab</h2>
+              <p>Test exact routing rules (<code>=</code> &gt; <code>^~</code> &gt; <code>~</code>/<code>~*</code> &gt; longest prefix), headers, rate limits, and upstream failover.</p>
+            </div>
+            <div class="view-actions">
+              <button class="chip" data-path="/health">/health</button>
+              <button class="chip" data-path="/static/app.js">/static/app.js</button>
+              <button class="chip" data-path="/assets/logo.PNG">/assets/logo.PNG</button>
+              <button class="chip" data-path="/api/users">/api/users</button>
+              <button class="chip" data-path="/admin">/admin</button>
+              <button class="chip" data-path="/dashboard">/dashboard</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Request Simulator</span><span class="tag ok" id="nxStatusTag">200 OK</span></div>
+            <div class="card-body">
+              <div class="row-gap mb-12">
+                <select id="nxScheme"><option value="https">https://</option><option value="http">http://</option></select>
+                <input id="nxPath" type="text" value="/api/users" class="mono" style="flex:1;min-width:180px;" />
+                <button class="btn btn-run btn-sm" id="btnNxSend">Send Request</button>
+                <button class="btn btn-warn btn-sm" id="btnNxBurst">Send Burst (2×)</button>
+              </div>
+              <div class="row-gap">
+                <label class="toggle-pill"><input type="checkbox" id="nxRedirect" checked /> HTTPS Redirect</label>
+                <label class="toggle-pill"><input type="checkbox" id="nxRate" /> Rate Limit (10/s)</label>
+                <label class="toggle-pill"><input type="checkbox" id="nxGzip" checked /> gzip</label>
+                <label class="toggle-pill"><input type="checkbox" id="nxCors" checked /> CORS</label>
+                <label class="toggle-pill"><input type="checkbox" id="nxApi1" checked /> api-1 healthy</label>
+                <label class="toggle-pill"><input type="checkbox" id="nxApi2" checked /> api-2 healthy</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Configured <code>location</code> Blocks (Precedence Order)</span></div>
+              <div class="card-body" id="nxRules"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Request Trace &amp; Response Headers</span><span class="mono small" id="nxLatency">0 ms</span></div>
+              <div class="card-body">
+                <div class="timeline mb-12" id="nxTrace"></div>
+                <div class="box" id="nxHeaders"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 8: SRE, SLO & ERROR BUDGET ================= -->
+        <div class="view" id="view-sre">
+          <div class="view-head">
+            <div>
+              <h2>SRE: SLOs, Error Budgets, Burn Rate &amp; Incident Math</h2>
+              <p>Calculate downtime budgets, multi-window alert thresholds, MTBF/MTTR availability, and generate blameless postmortems.</p>
+            </div>
+            <div class="view-actions">
+              <button class="chip" data-slo="99">99%</button>
+              <button class="chip" data-slo="99.5">99.5%</button>
+              <button class="chip" data-slo="99.9">99.9%</button>
+              <button class="chip" data-slo="99.95">99.95%</button>
+              <button class="chip" data-slo="99.99">99.99%</button>
+              <button class="chip" data-slo="99.999">99.999%</button>
+            </div>
+          </div>
+
+          <div class="grid-form mb-8">
+            <div class="field"><label>SLO Target (%)</label><input id="sreSlo" type="number" step="0.001" min="90" max="99.999" value="99.9" class="mono" /></div>
+            <div class="field"><label>Window</label><select id="sreWin"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="365">365 days</option></select></div>
+            <div class="field"><label>Total Requests</label><input id="sreReqs" type="number" step="100000" value="10000000" class="mono" /></div>
+            <div class="field"><label>Observed Error Rate (%)</label><input id="sreErrRate" type="number" step="0.01" min="0" max="100" value="1.44" class="mono" /></div>
+            <div class="field"><label>MTBF (hours)</label><input id="sreMtbf" type="number" step="1" min="1" value="720" class="mono" /></div>
+            <div class="field"><label>MTTR (hours)</label><input id="sreMttr" type="number" step="0.1" min="0" value="0.5" class="mono" /></div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Allowed Downtime</span><span class="kpi-value ok" id="sreDown">43.2m</span><span class="kpi-sub" id="sreDownSub">0.1% budget</span></div>
+            <div class="kpi-card"><span class="kpi-label">Allowed Failed Reqs</span><span class="kpi-value accent" id="sreFailReqs">10,000</span><span class="kpi-sub">in selected window</span></div>
+            <div class="kpi-card"><span class="kpi-label">Current Burn Rate</span><span class="kpi-value err" id="sreBurn">14.4×</span><span class="kpi-sub" id="sreExhaust">exhausts in 50h</span></div>
+            <div class="kpi-card"><span class="kpi-label">MTBF/MTTR Avail.</span><span class="kpi-value" id="sreAvail">99.9306%</span><span class="kpi-sub" id="sreNines">3.16 nines</span></div>
+          </div>
+
+          <div class="callout" id="sreAlertBox"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Blameless Postmortem / Runbook Builder</span>
+              <button class="btn btn-xs btn-accent" id="btnCopyPm">Copy Markdown</button>
+            </div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label>Incident ID</label><input id="pmId" value="INC-2026-042" class="mono" /></div>
+                <div class="field"><label>Service</label><input id="pmSvc" value="payments-api" class="mono" /></div>
+                <div class="field"><label>Severity</label><select id="pmSev"><option>SEV-1</option><option selected>SEV-2</option><option>SEV-3</option></select></div>
+                <div class="field"><label>Duration</label><input id="pmDur" value="27 minutes" /></div>
+              </div>
+              <textarea id="pmOut" rows="13" spellcheck="false"></textarea>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= TUTORIAL MODAL ================= -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; Linux &amp; DevOps Academy</h2><span class="tab-meta" id="tutCounter">1 / 18</span></div>
+        <div class="tut-head-right"><button class="btn btn-ghost btn-sm" id="btnCloseTut">Close (Esc)</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><span id="tutProgPct">0%</span></div>
+          </div>
+          <div id="tutNav"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-sm" id="btnTutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="btnTutLab">Open Live Lab</button>
+            <button class="btn btn-sm" id="btnTutNext">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= REFERENCE MODAL ================= -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? DevOps &amp; Linux Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" id="btnCloseRef">Close (Esc)</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search commands, exit codes, nginx, kubectl, terraform, SRE..." />
+        <button class="btn btn-ghost btn-sm" id="btnRefClear">Clear</button>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ================= COMMAND PALETTE ================= -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, action, or tutorial lesson..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

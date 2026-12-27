@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Engines &amp; 2D Physics Studio — Integrators, Rigid Bodies, SAT, Broad-Phase, Cloth, ECS &amp; Rollback</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact studio-specific styles (shared theme stays untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .canvas-wrap { position: relative; background: #06090f; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .phys-canvas { width: 100%; height: auto; display: block; touch-action: none; }
+    .phys-canvas.interactive { cursor: crosshair; }
+    .phys-canvas.grab { cursor: grab; }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 120px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .check-row { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+    .sat-svg { width: 100%; height: auto; display: block; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; touch-action: none; user-select: none; }
+    .sat-poly { cursor: grab; transition: fill-opacity 0.12s; }
+    .sat-poly:active { cursor: grabbing; }
+    .axis-row-active { background: rgba(56, 189, 248, 0.12) !important; }
+    .axis-row-sep { background: rgba(52, 211, 153, 0.12) !important; }
+    .axis-row-mtv { background: rgba(251, 191, 36, 0.12) !important; }
+    .cache-lines { display: flex; flex-direction: column; gap: 7px; }
+    .cache-line-row { display: grid; grid-template-columns: 58px 1fr; gap: 8px; align-items: center; }
+    .cache-line-lbl { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); text-align: right; }
+    .cache-line-track { display: flex; height: 30px; border: 1px solid var(--border-strong); border-radius: 4px; overflow: hidden; background: #070a0f; }
+    .cache-seg { display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 9.8px; font-weight: 700; border-right: 1px solid #090c11; overflow: hidden; white-space: nowrap; }
+    .cache-seg.cold { opacity: 0.34; filter: saturate(0.45); }
+    .cache-seg.hot { color: #06101b; text-shadow: none; }
+    .bit-toggle { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 11px; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted); cursor: pointer; }
+    .bit-toggle.on { border-color: var(--accent); background: var(--accent-dim); color: #f8fafc; }
+    .bit-toggle.excl { border-color: var(--rose); background: var(--rose-dim); color: #fecdd3; }
+    .net-log { font-family: var(--font-mono); font-size: 11px; line-height: 1.55; max-height: 165px; overflow-y: auto; background: #070a0f; border: 1px solid var(--border); border-radius: 5px; padding: 7px 9px; color: var(--text-secondary); }
+    .net-log div { border-bottom: 1px dashed rgba(30,41,59,0.5); padding: 1px 0; }
+    .net-log div:last-child { border-bottom: none; }
+    .tut-check-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-primary); cursor: pointer; }
+    .tut-check-row input { accent-color: var(--green); cursor: pointer; width: 15px; height: 15px; }
+    @media (max-width: 960px) {
+      .cache-line-row { grid-template-columns: 44px 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">PHY</div>
+          <div class="brand-text">
+            <span class="brand-title">Game Engines &amp; 2D Physics Studio</span>
+            <span class="brand-sub">Integrators, Rigid Bodies, SAT, Broad-Phase, Cloth, ECS &amp; Rollback</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">EXACT MATH</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Dynamics &amp; Solvers</div>
+        <button class="nav-item active" data-view="integrators"><span class="nav-icon">ODE</span><div><div class="nav-label">Integration Stability</div><div class="nav-sub">Euler, Symplectic, Verlet, RK4</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="collisions"><span class="nav-icon">IMP</span><div><div class="nav-label">2D Rigid Bodies</div><div class="nav-sub">Impulse, Momentum &amp; KE</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="cloth"><span class="nav-icon">PBD</span><div><div class="nav-label">Verlet Cloth</div><div class="nav-sub">Constraints &amp; Tearing</div></div><span class="nav-lvl">5</span></button>
+
+        <div class="sidebar-group-title">Collision Detection</div>
+        <button class="nav-item" data-view="sat"><span class="nav-icon">SAT</span><div><div class="nav-label">SAT Narrow-Phase</div><div class="nav-sub">Convex Polygons &amp; MTV</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="broadphase"><span class="nav-icon">QTR</span><div><div class="nav-label">Broad-Phase Spatial</div><div class="nav-sub">Brute, QuadTree, Hash</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Engine Architecture</div>
+        <button class="nav-item" data-view="ecs"><span class="nav-icon">ECS</span><div><div class="nav-label">ECS: AoS vs SoA</div><div class="nav-sub">Cache Lines &amp; Bitmasks</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="gameloop"><span class="nav-icon">DT</span><div><div class="nav-label">Fixed-Timestep Loop</div><div class="nav-sub">Accumulator &amp; Spike Clamp</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="netcode"><span class="nav-icon">NET</span><div><div class="nav-label">Rollback Netcode</div><div class="nav-sub">Prediction &amp; Rewind</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: INTEGRATION STABILITY ===================== -->
+        <div class="view active" id="view-integrators">
+          <div class="view-head">
+            <div>
+              <h2>Integration Stability: Euler vs Symplectic vs Verlet vs RK4</h2>
+              <p>Live harmonic oscillator (<code>a = -k·x / m</code>) and nonlinear pendulum with exact energy drift telemetry (<code>E = ½mv² + ½kx²</code>).</p>
+            </div>
+            <div class="view-actions">
+              <button id="intPlay" class="btn btn-run btn-sm">&#9208; Pause</button>
+              <button id="intStep" class="btn btn-ghost btn-sm">Step +1</button>
+              <button id="intReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="intMode">System</label>
+                <select id="intMode">
+                  <option value="harmonic">Harmonic Oscillator (Spring)</option>
+                  <option value="pendulum">Nonlinear Pendulum</option>
+                </select>
+              </div>
+              <div class="slider-field"><label for="intDt"><span>Timestep dt</span><strong id="intDtVal">0.12 s</strong></label><input id="intDt" type="range" min="0.02" max="0.24" step="0.01" value="0.12" /></div>
+              <div class="slider-field"><label for="intK"><span>Stiffness k</span><strong id="intKVal">4.0</strong></label><input id="intK" type="range" min="1" max="12" step="0.5" value="4" /></div>
+              <div class="slider-field"><label for="intM"><span>Mass m</span><strong id="intMVal">1.0</strong></label><input id="intM" type="range" min="0.5" max="4" step="0.25" value="1" /></div>
+              <div class="slider-field"><label for="intAmp"><span>Initial x₀ / θ₀</span><strong id="intAmpVal">1.20</strong></label><input id="intAmp" type="range" min="0.4" max="2.2" step="0.1" value="1.2" /></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Live Motion Comparison</span>
+                <div class="row-gap small">
+                  <label class="check-row"><input type="checkbox" id="intShowEuler" checked /><span class="legend-dot" style="background:#fb7185"></span>Euler</label>
+                  <label class="check-row"><input type="checkbox" id="intShowSymp" checked /><span class="legend-dot" style="background:#fbbf24"></span>Symplectic</label>
+                  <label class="check-row"><input type="checkbox" id="intShowVerlet" checked /><span class="legend-dot" style="background:#38bdf8"></span>Verlet</label>
+                  <label class="check-row"><input type="checkbox" id="intShowRK4" checked /><span class="legend-dot" style="background:#34d399"></span>RK4</label>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="intCanvas" class="phys-canvas" width="680" height="270"></canvas></div>
+              </div>
+              <div class="card-foot" id="intStatus">Comparing all 4 integrators against the exact analytic solution.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Energy Drift Telemetry</span><span id="intTimeTag" class="tag">t = 0.00 s</span></div>
+              <div class="card-body table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>Method</th><th class="num">x / θ</th><th class="num">E</th><th class="num">ΔE %</th><th class="num">|err|</th></tr></thead>
+                  <tbody id="intTableBody"></tbody>
+                </table>
+                <div class="callout mt-12 small">
+                  <strong>Why Explicit Euler explodes:</strong> Advancing position with the <em>old</em> velocity shoots off the phase-space circle, adding energy every tick. Swapping two lines (Symplectic Euler) bounds energy forever!
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Total Energy vs Time — E(t) = ½mv² + ½kx² (SVG)</span><span id="intE0Tag" class="tag ok">E₀ = 0.00</span></div>
+            <div class="card-body tight">
+              <svg id="intEnergySvg" class="svg-box" viewBox="0 0 820 210"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: 2D RIGID-BODY COLLISIONS ===================== -->
+        <div class="view" id="view-collisions">
+          <div class="view-head">
+            <div>
+              <h2>2D Rigid-Body Collisions &amp; Impulse Response</h2>
+              <p>Click &amp; drag on the canvas to launch circles with velocity. Exact impulse <code>j = -(1+e)(v_rel·n) / (1/m₁+1/m₂)</code> &amp; positional correction.</p>
+            </div>
+            <div class="view-actions">
+              <button id="colPlay" class="btn btn-run btn-sm">&#9208; Pause</button>
+              <button id="colClear" class="btn btn-ghost btn-sm">Clear</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Bodies</span><span class="kpi-value accent" id="colKpiCount">0</span><span class="kpi-sub">Click canvas to spawn</span></div>
+            <div class="kpi-card"><span class="kpi-label">Total Momentum |P|</span><span class="kpi-value" id="colKpiP">0.0</span><span class="kpi-sub" id="colKpiPVec">px=0, py=0</span></div>
+            <div class="kpi-card"><span class="kpi-label">Kinetic Energy KE</span><span class="kpi-value ok" id="colKpiKE">0.0</span><span class="kpi-sub" id="colKpiTotalE">Total E=0.0</span></div>
+            <div class="kpi-card"><span class="kpi-label">Last Impulse j</span><span class="kpi-value warn" id="colKpiJ">0.0</span><span class="kpi-sub">Normal impulse scalar</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group">
+                <button class="btn btn-xs col-pre" data-pre="elastic-headon">Elastic Head-On</button>
+                <button class="btn btn-xs col-pre" data-pre="newton">Newton's Chain</button>
+                <button class="btn btn-xs col-pre" data-pre="billiard">Billiard Break</button>
+                <button class="btn btn-xs col-pre" data-pre="zero-g">Zero-G Gas</button>
+                <button class="btn btn-xs col-pre" data-pre="pile">Bouncing Pile</button>
+              </div>
+              <div class="slider-field"><label for="colRest"><span>Restitution e</span><strong id="colRestVal">1.00</strong></label><input id="colRest" type="range" min="0" max="1" step="0.02" value="1" /></div>
+              <div class="slider-field"><label for="colGrav"><span>Gravity g</span><strong id="colGravVal">0</strong></label><input id="colGrav" type="range" min="0" max="700" step="20" value="0" /></div>
+              <div class="slider-field"><label for="colMass"><span>Spawn Mass</span><strong id="colMassVal">2.0</strong></label><input id="colMass" type="range" min="0.5" max="8" step="0.5" value="2" /></div>
+              <label class="check-row"><input type="checkbox" id="colVecs" checked /> Vectors &amp; Normals</label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Rigid-Body Sandbox Canvas</span><span class="tag indigo">Click &amp; Drag to Launch</span></div>
+            <div class="card-body tight">
+              <div class="canvas-wrap"><canvas id="colCanvas" class="phys-canvas interactive" width="760" height="390"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: SAT NARROW-PHASE ===================== -->
+        <div class="view" id="view-sat">
+          <div class="view-head">
+            <div>
+              <h2>SAT (Separating Axis Theorem) Narrow-Phase Lab</h2>
+              <p>Drag or rotate two convex polygons. Projects vertices onto <strong>every face normal</strong> live to highlight the Separating Axis or Minimum Translation Vector (MTV).</p>
+            </div>
+            <div class="view-actions">
+              <button id="satResolve" class="btn btn-warn btn-sm">Resolve MTV</button>
+              <button id="satReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field"><label for="satShapeA">Polygon A</label>
+                <select id="satShapeA"><option value="triangle">Triangle (3)</option><option value="square" selected>Square (4)</option><option value="pentagon">Pentagon (5)</option><option value="box">Rectangle</option></select>
+              </div>
+              <div class="slider-field"><label for="satRotA"><span>Rotate A</span><strong id="satRotAVal">18°</strong></label><input id="satRotA" type="range" min="-180" max="180" value="18" /></div>
+              <div class="field"><label for="satShapeB">Polygon B</label>
+                <select id="satShapeB"><option value="triangle">Triangle (3)</option><option value="square">Square (4)</option><option value="pentagon" selected>Pentagon (5)</option><option value="box">Rectangle</option></select>
+              </div>
+              <div class="slider-field"><label for="satRotB"><span>Rotate B</span><strong id="satRotBVal">-12°</strong></label><input id="satRotB" type="range" min="-180" max="180" value="-12" /></div>
+              <span id="satStatusTag" class="tag ok">SEPARATED</span>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Interactive Convex Polygons &amp; Projection Axis (SVG)</span><span class="small muted">Drag either shape</span></div>
+              <div class="card-body tight">
+                <svg id="satSvg" class="sat-svg" viewBox="0 0 640 400"></svg>
+              </div>
+              <div class="card-foot" id="satSummary">Click any axis row on the right to inspect its exact shadow projection.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Candidate Edge Normal Axes</span><span id="satAxisCount" class="tag">9 axes</span></div>
+              <div class="card-body tight table-wrap" style="max-height:420px;overflow-y:auto;">
+                <table class="mono-table">
+                  <thead><tr><th>Axis</th><th class="num">(nx, ny)</th><th class="num">Overlap</th><th>State</th></tr></thead>
+                  <tbody id="satAxisTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: BROAD-PHASE SPATIAL ===================== -->
+        <div class="view" id="view-broadphase">
+          <div class="view-head">
+            <div>
+              <h2>Broad-Phase: QuadTree vs Spatial Hash vs Brute Force</h2>
+              <p>Compare exact pair-check counts across <code>50–400</code> moving particles with live spatial subdivision overlays and parity verification.</p>
+            </div>
+            <div class="view-actions">
+              <button id="bpPlay" class="btn btn-run btn-sm">&#9208; Pause</button>
+              <button id="bpRespawn" class="btn btn-ghost btn-sm">Respawn</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group">
+                <button class="btn btn-xs btn-seg bp-mode" data-mode="brute">Brute Force O(n²)</button>
+                <button class="btn btn-xs btn-seg bp-mode active" data-mode="quadtree">QuadTree</button>
+                <button class="btn btn-xs btn-seg bp-mode" data-mode="hash">Spatial Hash Grid</button>
+              </div>
+              <div class="slider-field"><label for="bpCount"><span>Particles N</span><strong id="bpCountVal">220</strong></label><input id="bpCount" type="range" min="50" max="400" step="10" value="220" /></div>
+              <div class="slider-field"><label for="bpCell"><span>Hash Cell px</span><strong id="bpCellVal">36</strong></label><input id="bpCell" type="range" min="18" max="90" step="2" value="36" /></div>
+              <div class="slider-field"><label for="bpCap"><span>QT Capacity</span><strong id="bpCapVal">6</strong></label><input id="bpCap" type="range" min="2" max="16" step="1" value="6" /></div>
+              <label class="check-row"><input type="checkbox" id="bpDrawOverlay" checked /> Draw Grid / Boxes</label>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Active Mode Checks</span><span class="kpi-value accent" id="bpKpiActive">0</span><span class="kpi-sub" id="bpKpiSaving">0% saved vs brute</span></div>
+            <div class="kpi-card"><span class="kpi-label">Brute Force O(n²)</span><span class="kpi-value err" id="bpKpiBrute">0</span><span class="kpi-sub">N·(N−1)/2 pairs</span></div>
+            <div class="kpi-card"><span class="kpi-label">Colliding Pairs</span><span class="kpi-value ok" id="bpKpiHits">0</span><span class="kpi-sub" id="bpKpiVerify">Exact match verified</span></div>
+            <div class="kpi-card"><span class="kpi-label">Frame Rate</span><span class="kpi-value" id="bpKpiFps">60</span><span class="kpi-sub" id="bpKpiMs">0.00 ms query</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Spatial Partitioning Viewport</span><span id="bpModeTag" class="tag">QuadTree</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="bpCanvas" class="phys-canvas" width="680" height="370"></canvas></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Same-Frame Comparison (Pair Checks)</span></div>
+              <div class="card-body">
+                <div id="bpBars"></div>
+                <div class="callout mt-12 small">
+                  <strong>Rule of thumb:</strong> Use <strong>Spatial Hash</strong> for uniform-sized particles &amp; bullets (fast flat array lookups). Use <strong>QuadTree</strong> for clustered scenes with widely varying body sizes.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: VERLET CLOTH ===================== -->
+        <div class="view" id="view-cloth">
+          <div class="view-head">
+            <div>
+              <h2>Verlet Cloth &amp; Distance Constraints (PBD / Jakobsen)</h2>
+              <p>Drag particles, snip/tear fabric links, and adjust <strong>1–10 solver iterations</strong> to feel stretchy vs stiff constraint relaxation.</p>
+            </div>
+            <div class="view-actions">
+              <button id="clModeDrag" class="btn btn-accent btn-sm">Drag Mode</button>
+              <button id="clModeTear" class="btn btn-danger btn-sm">Snip / Tear</button>
+              <button id="clReset" class="btn btn-ghost btn-sm">Rebuild</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field"><label for="clPreset">Pin Preset</label>
+                <select id="clPreset">
+                  <option value="corners">Pinned Corners &amp; Center</option>
+                  <option value="top">Curtain (Top Edge)</option>
+                  <option value="left">Flag in Wind</option>
+                  <option value="bridge">Rope Bridge</option>
+                </select>
+              </div>
+              <div class="slider-field"><label for="clIters"><span>Solver Iterations</span><strong id="clItersVal">5</strong></label><input id="clIters" type="range" min="1" max="10" step="1" value="5" /></div>
+              <div class="slider-field"><label for="clGrav"><span>Gravity</span><strong id="clGravVal">680</strong></label><input id="clGrav" type="range" min="0" max="1200" step="20" value="680" /></div>
+              <div class="slider-field"><label for="clWind"><span>Wind Force</span><strong id="clWindVal">55</strong></label><input id="clWind" type="range" min="-250" max="350" step="10" value="55" /></div>
+              <label class="check-row"><input type="checkbox" id="clAutoTear" /> Auto-Tear on Overstretch</label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Verlet Mesh</span>
+              <div class="row-gap small">
+                <span id="clSticksTag" class="tag ok">0 sticks</span>
+                <span id="clStrainTag" class="tag warn">Max Strain 0%</span>
+              </div>
+            </div>
+            <div class="card-body tight">
+              <div class="canvas-wrap"><canvas id="clCanvas" class="phys-canvas grab" width="760" height="390"></canvas></div>
+            </div>
+            <div class="card-foot">Right-click any stick or switch to <strong>Snip / Tear</strong> to cut fabric. Shift-click a particle to toggle its pin!</div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: ECS AoS vs SoA ===================== -->
+        <div class="view" id="view-ecs">
+          <div class="view-head">
+            <div>
+              <h2>ECS (Entity Component System): AoS vs SoA Memory Layout</h2>
+              <p>Inspect <strong>64-byte CPU cache lines</strong> comparing OOP Array-of-Structs (<code>AoS</code>) against data-oriented Structure-of-Arrays (<code>SoA</code>) and archetype bitmask queries.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field"><label for="ecsCount"><span>Entities</span><strong id="ecsCountVal">10,000</strong></label><input id="ecsCount" type="range" min="1000" max="100000" step="1000" value="10000" /></div>
+              <div class="field"><label>Active Struct Components (AoS)</label>
+                <div class="chip-row" id="ecsCompToggles"></div>
+              </div>
+              <div class="field"><label>Hot System Query (Read/Write)</label>
+                <div class="chip-row" id="ecsHotToggles"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">AoS Cache Efficiency</span><span class="kpi-value err" id="ecsKpiAosEff">0%</span><span class="kpi-sub" id="ecsKpiAosLines">0 cache lines</span></div>
+            <div class="kpi-card"><span class="kpi-label">SoA Cache Efficiency</span><span class="kpi-value ok" id="ecsKpiSoaEff">100%</span><span class="kpi-sub" id="ecsKpiSoaLines">0 cache lines</span></div>
+            <div class="kpi-card"><span class="kpi-label">Wasted Bandwidth (AoS)</span><span class="kpi-value warn" id="ecsKpiWaste">0 KB</span><span class="kpi-sub">Cold fields dragged into L1</span></div>
+            <div class="kpi-card"><span class="kpi-label">Theoretical Speedup</span><span class="kpi-value accent" id="ecsKpiSpeedup">1.0×</span><span class="kpi-sub">Fewer RAM cache-line fetches</span></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>OOP / Array-of-Structs (AoS) — 64 B Cache Lines</span><span id="ecsAosStride" class="tag err">Stride 0 B</span></div>
+              <div class="card-body"><div id="ecsAosViz" class="cache-lines"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>ECS / Structure-of-Arrays (SoA) — 64 B Cache Lines</span><span id="ecsSoaStride" class="tag ok">100% Hot</span></div>
+              <div class="card-body"><div id="ecsSoaViz" class="cache-lines"></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Archetype Bitmask Query Filter</span><span id="ecsMaskTag" class="tag indigo">req = 0b000011</span></div>
+            <div class="card-body">
+              <div class="ctrl-row mb-8">
+                <span class="small muted">Click to cycle: <strong>Ignore</strong> → <span class="text-accent">Require</span> → <span class="text-err">Exclude</span></span>
+                <div class="chip-row" id="ecsQueryToggles"></div>
+              </div>
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>Archetype</th><th>Description</th><th>Bitmask</th><th class="num">Entities</th><th>Match</th></tr></thead>
+                  <tbody id="ecsArchTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: FIXED-TIMESTEP GAME LOOP ===================== -->
+        <div class="view" id="view-gameloop">
+          <div class="view-head">
+            <div>
+              <h2>Fixed-Timestep Game Loop &amp; Accumulator</h2>
+              <p>Compare <strong>Variable <code>dt</code></strong> (wall-tunneling on lag spikes!) vs Glenn Fiedler's <strong>Fixed-Timestep Accumulator</strong> (<code>dt = 1/60s</code> + render interpolation <code>α</code>).</p>
+            </div>
+            <div class="view-actions">
+              <button id="glPlay" class="btn btn-run btn-sm">&#9208; Pause</button>
+              <button id="glSpike150" class="btn btn-warn btn-sm">Inject +150ms Spike</button>
+              <button id="glSpike300" class="btn btn-danger btn-sm">Inject +300ms Spike</button>
+              <button id="glReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field"><label for="glHz">Physics Tick Rate</label>
+                <select id="glHz"><option value="30">30 Hz (33.3 ms)</option><option value="60" selected>60 Hz (16.7 ms)</option><option value="120">120 Hz (8.3 ms)</option></select>
+              </div>
+              <div class="slider-field"><label for="glFrameMs"><span>Avg Display Frame</span><strong id="glFrameMsVal">22 ms</strong></label><input id="glFrameMs" type="range" min="7" max="45" step="1" value="22" /></div>
+              <div class="slider-field"><label for="glClamp"><span>maxFrameDt Clamp</span><strong id="glClampVal">0.25 s</strong></label><input id="glClamp" type="range" min="0.05" max="0.50" step="0.05" value="0.25" /></div>
+              <label class="check-row"><input type="checkbox" id="glInterp" checked /> Render Interpolation (α)</label>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Fixed Physics Steps</span><span class="kpi-value ok" id="glKpiSteps">0</span><span class="kpi-sub" id="glKpiSimT">simTime = 0.00 s</span></div>
+            <div class="kpi-card"><span class="kpi-label">Accumulator</span><span class="kpi-value accent" id="glKpiAcc">0.0 ms</span><span class="kpi-sub" id="glKpiAlpha">α = 0.00</span></div>
+            <div class="kpi-card"><span class="kpi-label">Variable dt Wall Test</span><span class="kpi-value" id="glKpiVarWall">RUNNING</span><span class="kpi-sub">Single giant step on spike</span></div>
+            <div class="kpi-card"><span class="kpi-label">Fixed dt Wall Test</span><span class="kpi-value ok" id="glKpiFixWall">RUNNING</span><span class="kpi-sub">Sub-stepped safely</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Thin-Wall Tunneling Comparison Canvas</span><span class="small muted">Click "Inject +150ms Spike" as projectiles approach the wall!</span></div>
+            <div class="card-body tight">
+              <div class="canvas-wrap"><canvas id="glCanvas" class="phys-canvas" width="760" height="200"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Frame Timeline SVG (Render Frames vs Fixed Physics Sub-Steps)</span><span class="tag indigo">Last 26 frames</span></div>
+            <div class="card-body tight">
+              <svg id="glTimelineSvg" class="svg-box" viewBox="0 0 820 220"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: ROLLBACK NETCODE ===================== -->
+        <div class="view" id="view-netcode">
+          <div class="view-head">
+            <div>
+              <h2>Rollback Netcode &amp; Client-Side Prediction</h2>
+              <p>Simulate <strong>Input Delay</strong> vs <strong>Rollback Netcode</strong>: local prediction → late remote input arrives → rewind → re-simulate → snap cleanly!</p>
+            </div>
+            <div class="view-actions">
+              <button id="netPlay" class="btn btn-run btn-sm">&#9208; Pause</button>
+              <button id="netBurst" class="btn btn-warn btn-sm">Trigger P2 Dash Flip</button>
+              <button id="netReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group">
+                <button class="btn btn-xs btn-seg net-mode active" data-mode="rollback">Rollback Netcode</button>
+                <button class="btn btn-xs btn-seg net-mode" data-mode="delay">Input Delay</button>
+              </div>
+              <div class="slider-field"><label for="netRtt"><span>RTT Latency</span><strong id="netRttVal">120 ms</strong></label><input id="netRtt" type="range" min="0" max="250" step="10" value="120" /></div>
+              <div class="slider-field"><label for="netLoss"><span>Packet Loss</span><strong id="netLossVal">10%</strong></label><input id="netLoss" type="range" min="0" max="40" step="2" value="10" /></div>
+              <label class="check-row"><input type="checkbox" id="netAuto" checked /> Auto-Spar P1 &amp; P2</label>
+              <div class="btn-group">
+                <button id="netP1Left" class="btn btn-ghost btn-xs">P1 &larr;</button>
+                <button id="netP1Right" class="btn btn-ghost btn-xs">P1 &rarr;</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Tick / One-Way Delay</span><span class="kpi-value accent" id="netKpiTick">0</span><span class="kpi-sub" id="netKpiDelay">0 frames one-way</span></div>
+            <div class="kpi-card"><span class="kpi-label">Rollbacks Triggered</span><span class="kpi-value warn" id="netKpiRollbacks">0</span><span class="kpi-sub" id="netKpiResim">0 ticks re-simulated</span></div>
+            <div class="kpi-card"><span class="kpi-label">Prediction Error</span><span class="kpi-value" id="netKpiErr">0.0 px</span><span class="kpi-sub">|P2_predicted − P2_true|</span></div>
+            <div class="kpi-card"><span class="kpi-label">Local Input Feel</span><span class="kpi-value ok" id="netKpiFeel">0f Instant</span><span class="kpi-sub">P1 responsiveness</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>2-Player Arena (Predicted vs True Remote Ghost)</span><span class="small muted">Dashed = True P2 Position</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="netCanvas" class="phys-canvas" width="680" height="175"></canvas></div>
+              </div>
+              <div class="card-head" style="border-top:1px solid var(--border);"><span>Rollback Frame Timeline SVG (Last 36 Ticks)</span></div>
+              <div class="card-body tight">
+                <svg id="netTimelineSvg" class="svg-box" viewBox="0 0 760 175"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Rollback Event Log</span><span id="netModeTag" class="tag ok">ROLLBACK</span></div>
+              <div class="card-body">
+                <div id="netLog" class="net-log"></div>
+                <div class="callout mt-12 small">
+                  <strong>Why fighting games love Rollback:</strong> Local buttons always respond on frame 0. When a remote input arrives late and differs from the prediction, the engine silently rewinds, injects the real input, and fast-forwards back to the current tick.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; Game Engines &amp; Physics Academy</h2><span class="tag ok">18 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 18</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? Game Engines &amp; Physics Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter integrators, impulse, SAT, QuadTree, Verlet, ECS, accumulator, rollback..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

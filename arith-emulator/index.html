@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Computer Arithmetic, ECC &amp; OoO Studio — Booth, CSA, CRC, Hamming, Tomasulo &amp; Branch Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd {
+      font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px;
+      border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted);
+    }
+    .row-active { background: rgba(56, 189, 248, 0.14) !important; }
+    .row-active td { color: #f8fafc !important; }
+    .row-restore td { color: #fde68a; }
+    .row-err td { color: #fda4af; }
+    .bit-btn {
+      min-width: 24px; height: 28px; padding: 0 5px; border-radius: 4px;
+      font-family: var(--font-mono); font-size: 12px; font-weight: 700; cursor: pointer;
+      border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-secondary);
+      transition: background 0.1s, border-color 0.1s, transform 0.08s;
+    }
+    .bit-btn:hover { border-color: var(--accent); background: var(--bg-hover); }
+    .bit-btn.is-rem { border-color: rgba(192, 132, 252, 0.55); color: #e9d5ff; }
+    .bit-btn.is-flipped { background: rgba(251, 113, 133, 0.25); border-color: var(--rose); color: #fecdd3; }
+    .bit-strip-wrap { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+    .reg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+    .reg-pill {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 5px 8px; border-radius: 4px; background: #0b0f17; border: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .reg-pill.aliased { border-color: var(--amber); background: rgba(251, 191, 36, 0.1); }
+    .reg-pill.committed { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.08); }
+    .btb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
+    .btb-slot {
+      padding: 7px 9px; border-radius: 5px; background: #0b0f17; border: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 11.2px;
+    }
+    .btb-slot.valid { border-color: rgba(56, 189, 248, 0.48); background: rgba(56, 189, 248, 0.08); }
+    .ham-node { cursor: pointer; }
+    .ham-node:hover rect { stroke: #7dd3fc !important; stroke-width: 2.4; }
+    .state-tag {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700; padding: 2px 6px;
+      border-radius: 3px; display: inline-block; letter-spacing: 0.03em;
+    }
+    .st-wait { background: #101622; color: var(--text-muted); border: 1px solid var(--border); }
+    .st-issue { background: var(--indigo-dim); color: var(--indigo); border: 1px solid rgba(129, 140, 248, 0.45); }
+    .st-exec { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.45); }
+    .st-done { background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(192, 132, 252, 0.45); }
+    .st-cdb { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.5); }
+    .st-commit { background: var(--green-dim); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.5); }
+    .check-done { accent-color: var(--green); margin-right: 6px; }
+    .mono-table tr.clickable { cursor: pointer; }
+    .inline-ctrl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+    .crc-scroll { max-height: 290px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">ALU</div>
+          <div class="brand-text">
+            <span class="brand-title">Computer Arithmetic, ECC &amp; OoO Studio</span>
+            <span class="brand-sub">Booth, Division, Wallace CSA, CRC, SECDED, Tomasulo &amp; Branch Lab</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">BIT-EXACT</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8981; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Integer &amp; Tree Arithmetic</div>
+        <button class="nav-item active" data-view="booth">
+          <span class="nav-icon">×±</span>
+          <div><div class="nav-label">Booth's Multiplier</div><div class="nav-sub">Signed 4/6/8-bit tracer</div></div>
+          <span class="nav-lvl">1</span>
+        </button>
+        <button class="nav-item" data-view="div">
+          <span class="nav-icon">÷</span>
+          <div><div class="nav-label">Binary Division</div><div class="nav-sub">Restoring vs non-restoring</div></div>
+          <span class="nav-lvl">2</span>
+        </button>
+        <button class="nav-item" data-view="csa">
+          <span class="nav-icon">CSA</span>
+          <div><div class="nav-label">CSA &amp; Wallace Tree</div><div class="nav-sub">G/P, delays &amp; 3:2 reduction</div></div>
+          <span class="nav-lvl">3</span>
+        </button>
+
+        <div class="sidebar-group-title">Error Control (ECC)</div>
+        <button class="nav-item" data-view="crc">
+          <span class="nav-icon">CRC</span>
+          <div><div class="nav-label">CRC Division &amp; Flips</div><div class="nav-sub">CRC-4/8/16/32 GF(2)</div></div>
+          <span class="nav-lvl">4</span>
+        </button>
+        <button class="nav-item" data-view="hamming">
+          <span class="nav-icon">ECC</span>
+          <div><div class="nav-label">Hamming &amp; SECDED</div><div class="nav-sub">Clickable (8,4) syndrome</div></div>
+          <span class="nav-lvl">5</span>
+        </button>
+
+        <div class="sidebar-group-title">Microarchitecture &amp; Formats</div>
+        <button class="nav-item" data-view="tomasulo">
+          <span class="nav-icon">OoO</span>
+          <div><div class="nav-label">Tomasulo Simulator</div><div class="nav-sub">RAT, RS, CDB &amp; ROB</div></div>
+          <span class="nav-lvl">6</span>
+        </button>
+        <button class="nav-item" data-view="fixed">
+          <span class="nav-icon">Q/F</span>
+          <div><div class="nav-label">Fixed-Point &amp; Floats</div><div class="nav-sub">Q8.8, BF16 &amp; FP8 bits</div></div>
+          <span class="nav-lvl">7</span>
+        </button>
+        <button class="nav-item" data-view="branch">
+          <span class="nav-icon">BTB</span>
+          <div><div class="nav-label">Branch Predictors</div><div class="nav-sub">1/2-bit, gshare &amp; meta</div></div>
+          <span class="nav-lvl">8</span>
+        </button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">Esc</span> closes modals.</p>
+          <p class="mt-8">100% offline &middot; <strong>zero external URLs</strong>.</p>
+        </div>
+      </aside>
+
+      <!-- Main Stage -->
+      <section class="stage" id="stage">
+
+        <!-- ── LAB 1: Booth's Signed Multiplication ──────────────────────── -->
+        <div class="view active" id="view-booth">
+          <div class="view-head">
+            <div>
+              <h2>Booth's Signed Multiplication Step Tracer</h2>
+              <p>Uses an <code>(n+1)</code>-bit accumulator <code>A</code> and multiplicand <code>M</code> so extreme two's-complement products like <code>(-8) × (-8) = +64</code> never overflow before Arithmetic Right Shift.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs" id="boothExNeg">(-8) × (-8)</button>
+              <button class="btn btn-ghost btn-xs" id="boothExRun">5 × 14 (6b)</button>
+              <button class="btn btn-ghost btn-xs" id="boothExMix">(-7) × 6</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Operands &amp; Stepper Controls</span>
+              <span class="tag ok" id="boothVerifyTag">EXACT MATCH</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field">
+                  <label for="boothBits">Bit Width (n)</label>
+                  <select id="boothBits">
+                    <option value="4" selected>4-bit [-8 .. +7]</option>
+                    <option value="6">6-bit [-32 .. +31]</option>
+                    <option value="8">8-bit [-128 .. +127]</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="boothM">Multiplicand (M)</label>
+                  <input id="boothM" type="number" value="-3" />
+                </div>
+                <div class="field">
+                  <label for="boothQ">Multiplier (Q)</label>
+                  <input id="boothQ" type="number" value="6" />
+                </div>
+                <div class="field" style="justify-content:flex-end">
+                  <div class="row-gap">
+                    <button id="boothPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+                    <button id="boothNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+                    <button id="boothPlay" class="btn btn-run btn-sm">&#9654; Play</button>
+                    <button id="boothEnd" class="btn btn-ghost btn-sm">End</button>
+                  </div>
+                </div>
+              </div>
+              <div class="kpi-row mt-12">
+                <div class="kpi-card"><span class="kpi-label">Product (A|Q)</span><span class="kpi-value ok" id="boothKpiProd">-18</span><span class="kpi-sub mono" id="boothKpiProdBin">11101110</span></div>
+                <div class="kpi-card"><span class="kpi-label">M (ext n+1b)</span><span class="kpi-value accent" id="boothKpiM">11101</span><span class="kpi-sub" id="boothKpiNegM">-M = 00011</span></div>
+                <div class="kpi-card"><span class="kpi-label">Op Counts</span><span class="kpi-value" id="boothKpiOps">1A / 1S</span><span class="kpi-sub" id="boothKpiNop">2 NOP shifts</span></div>
+                <div class="kpi-card"><span class="kpi-label">Current Cycle</span><span class="kpi-value" id="boothKpiStep">0 / 4</span><span class="kpi-sub" id="boothKpiPhase">INIT</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Live Register State [A | Q | Q-1]</span>
+              <span class="muted small mono" id="boothActionBanner">INIT</span>
+            </div>
+            <div class="card-body">
+              <svg id="boothSvg" class="svg-box" viewBox="0 0 820 112" aria-label="Booth registers diagram"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Full Cycle Trace (click any row to inspect)</span></div>
+            <div class="card-body table-wrap tight">
+              <table class="mono-table">
+                <thead>
+                  <tr><th>Cycle</th><th>Pair (Q0,Q-1)</th><th>Operation</th><th>A (after op)</th><th>A (shifted)</th><th>Q (shifted)</th><th>Q-1</th></tr>
+                </thead>
+                <tbody id="boothTraceBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 2: Restoring vs Non-Restoring Division ───────────────── -->
+        <div class="view" id="view-div">
+          <div class="view-head">
+            <div>
+              <h2>Restoring vs Non-Restoring Unsigned Binary Division</h2>
+              <p>Compare classic rollback-on-negative <strong>Restoring</strong> division against rollback-free <strong>Non-Restoring</strong> division side by side with exact <code>Dividend = Divisor × Q + R</code> verification.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs" id="divEx1">13 ÷ 5 (4b)</button>
+              <button class="btn btn-ghost btn-xs" id="divEx2">11 ÷ 3 (4b)</button>
+              <button class="btn btn-ghost btn-xs" id="divEx3">200 ÷ 13 (8b)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Division Inputs &amp; Algorithm Mode</span>
+              <span class="tag ok" id="divVerifyTag">Q×M+R VERIFIED</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field">
+                  <label for="divBits">Bit Width (n)</label>
+                  <select id="divBits">
+                    <option value="4" selected>4-bit [0 .. 15]</option>
+                    <option value="6">6-bit [0 .. 63]</option>
+                    <option value="8">8-bit [0 .. 255]</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="divDividend">Dividend (Q)</label>
+                  <input id="divDividend" type="number" min="0" value="13" />
+                </div>
+                <div class="field">
+                  <label for="divDivisor">Divisor (M &ge; 1)</label>
+                  <input id="divDivisor" type="number" min="1" value="5" />
+                </div>
+                <div class="field">
+                  <label>Active Algorithm</label>
+                  <div class="btn-group">
+                    <button class="btn btn-seg active" id="divModeRest" data-mode="restoring">Restoring</button>
+                    <button class="btn btn-seg" id="divModeNonRest" data-mode="non-restoring">Non-Restoring</button>
+                  </div>
+                </div>
+              </div>
+              <div class="row-gap mt-12">
+                <button id="divPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+                <button id="divNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+                <button id="divPlay" class="btn btn-run btn-sm">&#9654; Play</button>
+                <button id="divEnd" class="btn btn-ghost btn-sm">End</button>
+                <span class="muted small mono" id="divStepInfo">Step 0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Quotient (Q)</span><span class="kpi-value ok" id="divKpiQ">2</span><span class="kpi-sub mono" id="divKpiQBin">0010</span></div>
+            <div class="kpi-card"><span class="kpi-label">Remainder (R)</span><span class="kpi-value accent" id="divKpiR">3</span><span class="kpi-sub mono" id="divKpiRBin">0011</span></div>
+            <div class="kpi-card"><span class="kpi-label">Restoring Total Ops</span><span class="kpi-value warn" id="divKpiRestOps">7</span><span class="kpi-sub" id="divKpiRestSub">4 sub + 3 restore</span></div>
+            <div class="kpi-card"><span class="kpi-label">Non-Restoring Ops</span><span class="kpi-value ok" id="divKpiNROps">5</span><span class="kpi-sub" id="divKpiNRSub">includes final fix</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="divTableTitle">Restoring Division Trace</span>
+              <span class="muted small" id="divActiveAction">INIT</span>
+            </div>
+            <div class="card-body table-wrap tight">
+              <table class="mono-table">
+                <thead>
+                  <tr><th>Step</th><th>A Shifted</th><th>Operation &amp; Decision</th><th>A (after op)</th><th>Q0</th><th>A (end)</th><th>Q (end)</th></tr>
+                </thead>
+                <tbody id="divTraceBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 3: CSA, CLA & Wallace Tree ───────────────────────────── -->
+        <div class="view" id="view-csa">
+          <div class="view-head">
+            <div>
+              <h2>Carry-Save Adder (CSA), CLA &amp; Wallace Tree</h2>
+              <p>Compare <code>O(n)</code> Ripple-Carry, <code>O(log₄ n)</code> hierarchical CLA, Kogge-Stone prefix, and carry-free <strong>3:2 CSA Wallace Trees</strong> — plus inspect live G/P signals and dot reduction.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Gate-Delay Scaling Bars (&Delta; units)</span>
+                <label class="inline-ctrl">Width: <strong id="csaBitsLbl" class="mono">16</strong>b
+                  <input id="csaBits" type="range" min="4" max="64" step="4" value="16" style="width:120px" />
+                </label>
+              </div>
+              <div class="card-body">
+                <div id="csaDelayBars"></div>
+                <div class="kpi-row mt-12">
+                  <div class="kpi-card"><span class="kpi-label">CLA Speedup</span><span class="kpi-value ok" id="csaKpiCla">4.1×</span><span class="kpi-sub">vs Ripple-Carry</span></div>
+                  <div class="kpi-card"><span class="kpi-label">Wallace Speedup</span><span class="kpi-value accent" id="csaKpiWall">24×</span><span class="kpi-sub">vs Array Multiplier</span></div>
+                  <div class="kpi-card"><span class="kpi-label">3:2 CSA Stages</span><span class="kpi-value" id="csaKpiStages">6</span><span class="kpi-sub">2 &Delta; per layer</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Carry-Lookahead Generate (G) / Propagate (P)</span>
+                <div class="row-gap">
+                  <input id="gpA" type="number" class="num-input" value="173" min="0" max="255" title="Operand A" />
+                  <span class="mono">+</span>
+                  <input id="gpB" type="number" class="num-input" value="94" min="0" max="255" title="Operand B" />
+                </div>
+              </div>
+              <div class="card-body table-wrap tight">
+                <table class="mono-table">
+                  <thead><tr><th>Bit</th><th>a</th><th>b</th><th>G (a·b)</th><th>P (a⊕b)</th><th>Cin</th><th>Sum</th><th>Cout</th></tr></thead>
+                  <tbody id="gpTableBody"></tbody>
+                </table>
+                <div class="muted small mt-8 mono" id="gpSummary"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive 3:2 CSA Wallace Reduction Tree SVG</span>
+              <div class="row-gap">
+                <input id="wallaceOps" type="text" value="13, 27, 45, 19, 31, 8, 52, 17" style="width:240px;font-family:var(--font-mono)" title="Comma-separated unsigned integers" />
+                <button id="btnWallaceRun" class="btn btn-accent btn-xs">Reduce</button>
+                <span class="tag ok" id="wallaceVerifyTag">SUM EXACT</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <svg id="wallaceSvg" class="svg-box" viewBox="0 0 880 260" aria-label="Wallace tree 3:2 CSA reduction diagram"></svg>
+              <div class="callout mt-12 mono small" id="wallaceFooter"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 4: CRC Polynomial Division & Bit-Flip Tester ─────────── -->
+        <div class="view" id="view-crc">
+          <div class="view-head">
+            <div>
+              <h2>CRC Polynomial Long Division &amp; Channel Flip Tester</h2>
+              <p>Direct GF(2) XOR long division for <code>CRC-4</code>, <code>CRC-8</code>, <code>CRC-16-CCITT</code>, and <code>CRC-32 (IEEE 802.3)</code>. Click any transmitted frame bit to simulate wire corruption and verify receiver detection.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Generator Polynomial &amp; Message</span>
+              <span class="tag" id="crcEqTag">x⁸ + x² + x + 1</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field">
+                  <label for="crcPreset">Standard</label>
+                  <select id="crcPreset">
+                    <option value="crc4">CRC-4 (ITU — 0x3)</option>
+                    <option value="crc8" selected>CRC-8 (SMBus — 0x07)</option>
+                    <option value="crc16">CRC-16-CCITT (0x1021)</option>
+                    <option value="crc32">CRC-32 (IEEE — 0x04C11DB7)</option>
+                  </select>
+                </div>
+                <div class="field" style="grid-column: span 2">
+                  <label for="crcData">Message Bits (0/1)</label>
+                  <input id="crcData" type="text" class="full-input" value="101100110101" />
+                </div>
+                <div class="field" style="justify-content:flex-end">
+                  <div class="row-gap">
+                    <button id="crcBtnClear" class="btn btn-ghost btn-sm">Intact</button>
+                    <button id="crcBtnFlip1" class="btn btn-warn btn-sm">Flip 1</button>
+                    <button id="crcBtnBurst" class="btn btn-danger btn-sm">Burst 4</button>
+                  </div>
+                </div>
+              </div>
+              <div class="muted small mt-8" id="crcNote"></div>
+              <div class="kpi-row mt-12">
+                <div class="kpi-card"><span class="kpi-label">Tx Remainder (CRC)</span><span class="kpi-value accent" id="crcKpiTxHex">0x00</span><span class="kpi-sub mono" id="crcKpiTxBits">00000000</span></div>
+                <div class="kpi-card"><span class="kpi-label">Rx Remainder</span><span class="kpi-value ok" id="crcKpiRxHex">0x00</span><span class="kpi-sub" id="crcKpiStatus">VALID FRAME</span></div>
+                <div class="kpi-card"><span class="kpi-label">Flipped Bits</span><span class="kpi-value" id="crcKpiFlips">0</span><span class="kpi-sub mono" id="crcKpiFlipPos">none</span></div>
+                <div class="kpi-card"><span class="kpi-label">Frame Length</span><span class="kpi-value" id="crcKpiLen">20 b</span><span class="kpi-sub">data + degree</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Wire Frame (click any bit to flip — purple = CRC check bits)</span>
+              <span class="tag ok" id="crcRxBadge">INTACT: REMAINDER = 0</span>
+            </div>
+            <div class="card-body">
+              <div class="bit-strip-wrap" id="crcFrameBits"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>GF(2) Long-Division XOR Trace</span>
+              <div class="btn-group">
+                <button class="btn btn-seg active" id="crcTabTx" data-tab="tx">Transmit (Encode)</button>
+                <button class="btn btn-seg" id="crcTabRx" data-tab="rx">Receive (Verify)</button>
+              </div>
+            </div>
+            <div class="card-body crc-scroll tight">
+              <table class="mono-table">
+                <thead><tr><th>Pos</th><th>Lead</th><th>Window Before</th><th>Generator / Zero</th><th>XOR Output</th></tr></thead>
+                <tbody id="crcTraceBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 5: Hamming (7,4) & SECDED (8,4) ──────────────────────── -->
+        <div class="view" id="view-hamming">
+          <div class="view-head">
+            <div>
+              <h2>Hamming (7,4) &amp; SECDED (8,4) Interactive Bit-Flip Lab</h2>
+              <p>Click any codeword bit in the SVG below to inject single or double errors. Toggle <strong>SECDED (p0)</strong> off vs on to witness double-bit aliasing vs clean uncorrectable detection (DED).</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs" id="hamBtnReset">Clear Flips</button>
+              <button class="btn btn-warn btn-xs" id="hamBtnFlip1">1-Bit Error</button>
+              <button class="btn btn-danger btn-xs" id="hamBtnFlip2">2-Bit Error</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Encoder Input &amp; Mode</span>
+              <span class="tag ok" id="hamStatusTag">NO ERROR</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap">
+                <label class="inline-ctrl">4-Bit Data (d1 d2 d3 d4):
+                  <input id="hamData" type="text" maxlength="4" value="1011" class="num-input" style="width:92px" />
+                </label>
+                <div class="btn-group">
+                  <button class="btn btn-seg active" id="hamModeSecded">SECDED (8,4)</button>
+                  <button class="btn btn-seg" id="hamModePlain">Hamming (7,4)</button>
+                </div>
+                <span class="muted small mono" id="hamCodeSummary">Codeword: 00000000</span>
+              </div>
+
+              <svg id="hamSvg" class="svg-box mt-12" viewBox="0 0 840 165" aria-label="Clickable Hamming SECDED codeword SVG"></svg>
+
+              <div class="kpi-row mt-12">
+                <div class="kpi-card"><span class="kpi-label">Syndrome (s4 s2 s1)</span><span class="kpi-value accent" id="hamKpiSyn">000</span><span class="kpi-sub" id="hamKpiSynDec">Position 0</span></div>
+                <div class="kpi-card"><span class="kpi-label">Overall Parity (p_all)</span><span class="kpi-value" id="hamKpiPar">0</span><span class="kpi-sub" id="hamKpiParSub">even parity OK</span></div>
+                <div class="kpi-card"><span class="kpi-label">Recovered Data</span><span class="kpi-value ok" id="hamKpiRec">1011</span><span class="kpi-sub" id="hamKpiOrig">Original: 1011</span></div>
+                <div class="kpi-card"><span class="kpi-label">Active Flips</span><span class="kpi-value" id="hamKpiFlips">0</span><span class="kpi-sub mono" id="hamKpiFlipPos">none</span></div>
+              </div>
+
+              <div class="callout mt-12" id="hamMessage"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 6: Tomasulo OoO Execution Simulator ──────────────────── -->
+        <div class="view" id="view-tomasulo">
+          <div class="view-head">
+            <div>
+              <h2>Tomasulo Out-of-Order Execution (RAT, RS, CDB &amp; ROB)</h2>
+              <p>Step cycle-by-cycle through dynamic scheduling with register renaming: instructions issue in order, execute out of order across Reservation Stations, broadcast on the CDB, and <strong>commit strictly in order</strong> from the ROB.</p>
+            </div>
+            <div class="view-actions">
+              <select id="tomPreset">
+                <option value="classic" selected>Classic WAR / WAW / RAW (DIV→ADD→SUB→MUL)</option>
+                <option value="ilp">Parallel ILP Burst (OoO Speedup)</option>
+                <option value="rawchain">True RAW Dependency Chain</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="tomPresetTitle">Classic WAR / WAW / RAW</span>
+              <span class="tag ok" id="tomVerifyTag">IN-ORDER COMMIT OK</span>
+            </div>
+            <div class="card-body">
+              <p class="muted small mt-0 mb-8" id="tomPresetDesc"></p>
+              <div class="row-gap">
+                <button id="tomReset" class="btn btn-ghost btn-sm">&#9198; Cycle 0</button>
+                <button id="tomPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+                <button id="tomNext" class="btn btn-accent btn-sm">Next Cycle &rarr;</button>
+                <button id="tomPlay" class="btn btn-run btn-sm">&#9654; Play</button>
+                <button id="tomEnd" class="btn btn-ghost btn-sm">End</button>
+                <span class="tag" id="tomCycleBadge">Cycle 0 / 0</span>
+                <span class="tag warn" id="tomHazardsBadge">RAW: 0 · WAR: 0 · WAW: 0</span>
+              </div>
+              <div class="callout mt-12" id="tomCdbBanner"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Instruction Pipeline Gantt (Issue &rarr; Exec &rarr; CDB &rarr; Commit)</span></div>
+            <div class="card-body">
+              <svg id="tomGanttSvg" class="svg-box" viewBox="0 0 880 180" aria-label="Tomasulo cycle Gantt chart"></svg>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Reservation Stations (RS)</span></div>
+              <div class="card-body table-wrap tight">
+                <table class="mono-table">
+                  <thead><tr><th>RS</th><th>Op</th><th>Vj</th><th>Vk</th><th>Qj</th><th>Qk</th><th>Dest</th><th>Rem</th></tr></thead>
+                  <tbody id="tomRsBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Reorder Buffer (ROB)</span></div>
+              <div class="card-body table-wrap tight">
+                <table class="mono-table">
+                  <thead><tr><th>Entry</th><th>Instruction</th><th>Dest</th><th>Value</th><th>Ready</th></tr></thead>
+                  <tbody id="tomRobBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Register Alias Table (RAT) &amp; ARF</span></div>
+              <div class="card-body">
+                <div class="reg-grid" id="tomRegGrid"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Cycle Event Log</span></div>
+              <div class="card-body">
+                <div class="box scroll-y" id="tomEventLog" style="max-height:145px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 7: Fixed-Point & AI Floating-Point Formats ───────────── -->
+        <div class="view" id="view-fixed">
+          <div class="view-head">
+            <div>
+              <h2>Fixed-Point (Q8.8 / Q16.16) &amp; AI Float Formats (FP32 / BF16 / FP16 / FP8)</h2>
+              <p>Compare exact integer-scaled DSP arithmetic (saturating vs wraparound) and inspect live sign / exponent / mantissa bit-field SVGs across <code>FP32</code>, <code>BFloat16</code>, <code>FP16</code>, <code>FP8 E4M3</code>, and <code>FP8 E5M2</code>.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Fixed-Point Converter &amp; Saturating Adder</span>
+              <span class="tag" id="fxFormatTag">Q8.8</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field">
+                  <label for="fxFormat">Q-Format</label>
+                  <select id="fxFormat">
+                    <option value="8,8" selected>Q8.8 (16-bit, LSB 1/256)</option>
+                    <option value="16,16">Q16.16 (32-bit, LSB 1/65536)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fxA">Operand A</label>
+                  <input id="fxA" type="number" step="0.01" value="100.25" />
+                </div>
+                <div class="field">
+                  <label for="fxB">Operand B</label>
+                  <input id="fxB" type="number" step="0.01" value="60.5" />
+                </div>
+                <div class="field">
+                  <label>Overflow Mode</label>
+                  <div class="btn-group">
+                    <button class="btn btn-seg active" id="fxModeSat">Saturate</button>
+                    <button class="btn btn-seg" id="fxModeWrap">Wraparound</button>
+                  </div>
+                </div>
+              </div>
+              <div class="kpi-row mt-12">
+                <div class="kpi-card"><span class="kpi-label">A Encoded</span><span class="kpi-value accent" id="fxKpiA">100.25</span><span class="kpi-sub mono" id="fxKpiAHex">0x6440</span></div>
+                <div class="kpi-card"><span class="kpi-label">B Encoded</span><span class="kpi-value accent" id="fxKpiB">60.5</span><span class="kpi-sub mono" id="fxKpiBHex">0x3C80</span></div>
+                <div class="kpi-card"><span class="kpi-label">A + B Result</span><span class="kpi-value warn" id="fxKpiSum">127.996</span><span class="kpi-sub mono" id="fxKpiSumHex">0x7FFF</span></div>
+                <div class="kpi-card"><span class="kpi-label">Ideal Sum / Err</span><span class="kpi-value" id="fxKpiIdeal">160.75</span><span class="kpi-sub" id="fxKpiOverflow">OVERFLOW CLAMPED</span></div>
+              </div>
+              <div class="box mt-12 mono small" id="fxBitLine"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Floating-Point Bit-Field Comparison SVG</span>
+              <div class="row-gap">
+                <input id="fpVal" type="text" value="3.1415927" class="num-input" style="width:128px" />
+                <button class="btn btn-ghost btn-xs" id="fpExPi">&pi;</button>
+                <button class="btn btn-ghost btn-xs" id="fpExBig">100000</button>
+                <button class="btn btn-ghost btn-xs" id="fpExTiny">1e-6</button>
+                <button class="btn btn-ghost btn-xs" id="fpExNeg">-42.5</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <svg id="fpSvg" class="svg-box mb-12" viewBox="0 0 880 265" aria-label="Floating point bit field comparison SVG"></svg>
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>Format</th><th>Hex</th><th>Decoded Value</th><th>Abs Error</th><th>Max Finite</th><th>Typical Use</th></tr></thead>
+                  <tbody id="fpTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 8: BTB & Tournament Branch Predictor ─────────────────── -->
+        <div class="view" id="view-branch">
+          <div class="view-head">
+            <div>
+              <h2>BTB &amp; Tournament Branch Predictor Lab</h2>
+              <p>Benchmark <strong>1-bit</strong>, <strong>2-bit saturating</strong>, <strong>gshare</strong> (correlating global history), and <strong>Tournament</strong> meta-prediction alongside an 8-entry direct-mapped BTB.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Workload &amp; Flush Penalty</span>
+              <span class="tag ok" id="brBestTag">BEST: TOURNAMENT</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field" style="grid-column: span 2">
+                  <label for="brPreset">Branch Workload</label>
+                  <select id="brPreset">
+                    <option value="loop" selected>Loop Branch (TTTTN × 4)</option>
+                    <option value="alternating">Alternating Branch (TNTNTNTN...)</option>
+                    <option value="correlated">Correlated if/if (a → b)</option>
+                    <option value="mixed">Mixed Loop + Data Branch</option>
+                    <option value="custom">Custom T/N String</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="brCustom">Custom Sequence (T/N)</label>
+                  <input id="brCustom" type="text" value="TTTTNTTTTNTTTTNTTTTN" class="full-input" />
+                </div>
+                <div class="field">
+                  <label for="brPenalty">Mispredict Penalty (cycles): <span id="brPenaltyVal">5</span></label>
+                  <input id="brPenalty" type="range" min="1" max="20" value="5" />
+                </div>
+              </div>
+              <p class="muted small mt-8 mb-8" id="brPresetDesc"></p>
+              <div id="brBars"></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Prediction Trace Table</span><span class="muted small mono" id="brGhrFinal">GHR: 0000</span></div>
+              <div class="card-body table-wrap tight" style="max-height:310px;overflow-y:auto">
+                <table class="mono-table">
+                  <thead><tr><th>#</th><th>PC</th><th>Act</th><th>BTB</th><th>1-Bit</th><th>2-Bit (St)</th><th>gshare (St)</th><th>Tourn (Pick)</th></tr></thead>
+                  <tbody id="brTraceBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>8-Entry Direct-Mapped BTB</span><span class="tag" id="brBtbStats">0H / 0M</span></div>
+              <div class="card-body">
+                <div class="btb-grid" id="brBtbGrid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <!-- Tutorial Modal -->
+  <div id="tutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Arithmetic Academy Tutorial">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">ARITH ACADEMY</span><h2>Computer Arithmetic, ECC &amp; OoO Studio (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0% complete</span><button id="btnResetTut" class="btn-link">Reset</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+            <button id="btnTutOpenLab" class="btn btn-run btn-sm">Open Live Lab</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reference Modal -->
+  <div id="refModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Arithmetic Quick Reference">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">QUICK REF</span><h2>Booth, Division, CSA, CRC, Hamming, Tomasulo &amp; Branch Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter Booth rules, CRC polys, SECDED, BF16, gshare..." />
+        <span id="refCount" class="tab-meta"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- Command Palette -->
+  <div id="palModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Jump Palette">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab or tutorial lesson... (Esc to close)" />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

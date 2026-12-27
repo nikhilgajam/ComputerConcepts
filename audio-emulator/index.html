@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audio &amp; Music DSP Studio — Synth, MIDI, Mel Spectrogram, Pitch, Compressor, EQ &amp; Codecs</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .slider-row { display: grid; grid-template-columns: 96px 1fr 64px; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11.6px; }
+    .slider-row label { color: var(--text-secondary); font-weight: 600; white-space: nowrap; }
+    .slider-row output { text-align: right; color: var(--accent); font-weight: 700; white-space: nowrap; }
+    .slider-stack { display: flex; flex-direction: column; gap: 7px; }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .leg-dot { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+    .check-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+    .grid-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .inline-ctrl { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .inline-ctrl label { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+
+    /* Interactive Piano Keyboard */
+    .piano-wrap { position: relative; user-select: none; overflow-x: auto; padding: 8px 4px 4px; background: #080c12; border: 1px solid var(--border); border-radius: 6px; }
+    .piano { position: relative; display: flex; height: 128px; min-width: 520px; }
+    .piano-key.white {
+      flex: 1 1 0; height: 100%; background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 85%, #cbd5e1 100%);
+      border: 1px solid #1e293b; border-radius: 0 0 5px 5px; cursor: pointer; position: relative; z-index: 1;
+      display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 6px;
+      color: #0f172a; font-family: var(--font-mono); font-size: 10px; font-weight: 700; transition: background 0.06s;
+    }
+    .piano-key.white:hover { background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%); }
+    .piano-key.white.active { background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%); color: #fff; }
+    .piano-key.white.hl { background: linear-gradient(180deg, #a7f3d0 0%, #34d399 100%); color: #052e16; }
+    .piano-key.white.hl-root { background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%); color: #1c1917; }
+    .piano-key.black {
+      position: absolute; top: 0; height: 76px; background: linear-gradient(180deg, #1e293b 0%, #0b0f17 92%);
+      border: 1px solid #020617; border-radius: 0 0 4px 4px; cursor: pointer; z-index: 3;
+      display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 5px;
+      color: #94a3b8; font-family: var(--font-mono); font-size: 8.5px; font-weight: 700;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.6); transition: background 0.06s;
+    }
+    .piano-key.black:hover { background: linear-gradient(180deg, #334155 0%, #1e293b 100%); color: #f8fafc; }
+    .piano-key.black.active { background: linear-gradient(180deg, #818cf8 0%, #4f46e5 100%); color: #fff; }
+    .piano-key.black.hl { background: linear-gradient(180deg, #10b981 0%, #047857 100%); color: #ecfdf5; }
+    .piano-key.black.hl-root { background: linear-gradient(180deg, #fbbf24 0%, #b45309 100%); color: #1c1917; }
+    .piano-key .kbd-hint { font-size: 8.5px; opacity: 0.6; font-weight: 600; margin-top: 1px; }
+
+    /* Spectrogram Canvas */
+    .spec-canvas { width: 100%; height: auto; display: block; border-radius: 4px; background: #070a0f; border: 1px solid var(--border); image-rendering: pixelated; }
+
+    /* Codec comparison bar */
+    .bar-track { width: 100%; height: 8px; background: #0b0f17; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #38bdf8, #818cf8); }
+    .audio-pill { font-family: var(--font-mono); font-size: 10.5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted); }
+    .audio-pill.on { border-color: rgba(52, 211, 153, 0.5); background: var(--green-dim); color: #6ee7b7; }
+    .audio-pill.muted { border-color: rgba(251, 191, 36, 0.5); background: var(--amber-dim); color: #fde68a; }
+    .tbl-wrap { overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12.2px; }
+    .data-table th, .data-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    .data-table th { font-family: var(--font-mono); font-size: 10.8px; text-transform: uppercase; color: var(--text-muted); background: #0b0f17; }
+    .data-table tr:hover td { background: rgba(56, 189, 248, 0.04); }
+    @media (max-width: 960px) { .grid-2col { grid-template-columns: 1fr; } .slider-row { grid-template-columns: 82px 1fr 56px; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">AUD</div>
+          <div class="brand-text">
+            <span class="brand-title">Audio &amp; Music DSP Studio</span>
+            <span class="brand-sub">Synth, MIDI, Mel Spectrogram, Pitch, Compressor, EQ &amp; Codecs</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <button id="btnMute" class="btn btn-ghost btn-sm" title="Toggle Web Audio Output">&#128266; Audio On</button>
+        <span id="audioStatus" class="audio-pill">Click key to unlock</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Synthesis &amp; Music</div>
+        <button class="nav-item active" data-view="synth"><span class="nav-icon">SYN</span><div><div class="nav-label">Synth &amp; ADSR</div><div class="nav-sub">Piano, Osc &amp; LPF</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="theory"><span class="nav-icon">MID</span><div><div class="nav-label">MIDI &amp; Theory</div><div class="nav-sub">Chords, 12-TET &amp; Just</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="mel"><span class="nav-icon">MEL</span><div><div class="nav-label">Mel &amp; Spectrogram</div><div class="nav-sub">Filterbank &amp; STFT</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="pitch"><span class="nav-icon">F0</span><div><div class="nav-label">Pitch Detection</div><div class="nav-sub">Autocorr &amp; YIN</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Mixing &amp; Delivery</div>
+        <button class="nav-item" data-view="comp"><span class="nav-icon">CMP</span><div><div class="nav-label">Compressor &amp; Limiter</div><div class="nav-sub">Curve, Knee &amp; LUFS</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="eq"><span class="nav-icon">EQ</span><div><div class="nav-label">Parametric EQ &amp; Delay</div><div class="nav-sub">RBJ Biquad &amp; Echo</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="crush"><span class="nav-icon">BIT</span><div><div class="nav-label">Bitcrusher &amp; PCM</div><div class="nav-sub">Bit Depth &amp; Dither</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="codecs"><span class="nav-icon">COD</span><div><div class="nav-label">Codecs &amp; Latency</div><div class="nav-sub">Buffers &amp; Bitrates</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: SYNTHESIZER & ADSR ===================== -->
+        <div class="view active" id="view-synth">
+          <div class="view-head">
+            <div>
+              <h2>Playable Web Audio Synthesizer &amp; ADSR Envelope</h2>
+              <p>Play a real 1.5-octave keyboard with <code>Web Audio API</code>, shape amplitude with <strong>ADSR</strong>, and sculpt harmonics via a resonant <strong>Low-Pass Filter</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm syn-wave active" data-wave="sawtooth">Sawtooth</button>
+                <button class="btn btn-seg btn-sm syn-wave" data-wave="square">Square</button>
+                <button class="btn btn-seg btn-sm syn-wave" data-wave="triangle">Triangle</button>
+                <button class="btn btn-seg btn-sm syn-wave" data-wave="sine">Sine</button>
+              </div>
+              <button id="btnSynDemo" class="btn btn-accent btn-sm">&#9654; Play Demo Note</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Active Note</span><span class="kpi-value accent" id="synNote">A4 (69)</span><span class="kpi-sub">Click piano keys</span></div>
+            <div class="kpi-card"><span class="kpi-label">Frequency</span><span class="kpi-value" id="synFreq">440.00 Hz</span><span class="kpi-sub" id="synPeriod">T = 2.27 ms</span></div>
+            <div class="kpi-card"><span class="kpi-label">Waveform</span><span class="kpi-value ok" id="synWaveLbl">Sawtooth</span><span class="kpi-sub" id="synHarmNote">All harmonics (1/k)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Filter Cutoff</span><span class="kpi-value warn" id="synCutLbl">2400 Hz</span><span class="kpi-sub" id="synQLbl">Q = 1.50</span></div>
+            <div class="kpi-card"><span class="kpi-label">Envelope Length</span><span class="kpi-value" id="synEnvDur">1.15 s</span><span class="kpi-sub">Hold + Release</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Piano Keyboard (C4 – G5, click/drag to play)</span>
+              <div class="inline-ctrl">
+                <button class="btn btn-ghost btn-sm syn-env-pre" data-pre="pluck">Pluck</button>
+                <button class="btn btn-ghost btn-sm syn-env-pre" data-pre="pad">Warm Pad</button>
+                <button class="btn btn-ghost btn-sm syn-env-pre" data-pre="keys">Keys</button>
+                <button class="btn btn-ghost btn-sm syn-env-pre" data-pre="organ">Organ</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="piano-wrap"><div id="synPiano" class="piano"></div></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="grid-2col">
+              <div class="card">
+                <div class="card-head">
+                  <span>Oscilloscope (Raw vs Filtered)</span>
+                  <div class="legend-row">
+                    <span class="leg-item"><span class="leg-dot" style="background:#475569"></span>Raw</span>
+                    <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>LPF Output</span>
+                  </div>
+                </div>
+                <div class="card-body"><svg id="synScopeSvg" viewBox="0 0 420 200" class="svg-box"></svg></div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <span>ADSR Envelope Curve</span>
+                  <span class="tag purple">0.0 → 1.0</span>
+                </div>
+                <div class="card-body"><svg id="synAdsrSvg" viewBox="0 0 420 200" class="svg-box"></svg></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Synth Controls</span><span class="tag">LIVE DSP</span></div>
+              <div class="card-body slider-stack">
+                <div class="slider-row"><label for="synAttack">Attack (s)</label><input id="synAttack" type="range" min="0.005" max="1.0" step="0.005" value="0.02" /><output id="synAttackVal">0.02s</output></div>
+                <div class="slider-row"><label for="synDecay">Decay (s)</label><input id="synDecay" type="range" min="0.02" max="1.2" step="0.01" value="0.18" /><output id="synDecayVal">0.18s</output></div>
+                <div class="slider-row"><label for="synSustain">Sustain</label><input id="synSustain" type="range" min="0" max="1" step="0.01" value="0.55" /><output id="synSustainVal">0.55</output></div>
+                <div class="slider-row"><label for="synRelease">Release (s)</label><input id="synRelease" type="range" min="0.03" max="1.5" step="0.01" value="0.35" /><output id="synReleaseVal">0.35s</output></div>
+                <div class="divider-h"></div>
+                <div class="slider-row"><label for="synCutoff">Cutoff (Hz)</label><input id="synCutoff" type="range" min="150" max="9000" step="25" value="2400" /><output id="synCutoffVal">2400</output></div>
+                <div class="slider-row"><label for="synQ">Resonance Q</label><input id="synQ" type="range" min="0.5" max="12" step="0.1" value="1.5" /><output id="synQVal">1.5</output></div>
+                <div class="slider-row"><label for="synVol">Master Vol</label><input id="synVol" type="range" min="0" max="1" step="0.02" value="0.45" /><output id="synVolVal">45%</output></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: MUSIC THEORY, MIDI & 12-TET ===================== -->
+        <div class="view" id="view-theory">
+          <div class="view-head">
+            <div>
+              <h2>Music Theory, MIDI &amp; Equal Temperament Lab</h2>
+              <p>Convert <code>MIDI ↔ Frequency ↔ Wavelength ↔ Period</code>, explore chords &amp; scales, and inspect <strong>12-TET vs Just Intonation</strong> cents deviations.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnPlayChord" class="btn btn-accent btn-sm">&#9654; Play Chord</button>
+              <button id="btnPlayArp" class="btn btn-ghost btn-sm">&#9835; Play Arpeggio</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">MIDI / Note</span><span class="kpi-value accent" id="thNoteLbl">60 · C4</span><span class="kpi-sub">Middle C = 60, A4 = 69</span></div>
+            <div class="kpi-card"><span class="kpi-label">Frequency (12-TET)</span><span class="kpi-value" id="thFreqLbl">261.63 Hz</span><span class="kpi-sub">440 × 2^((n−69)/12)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Period (T)</span><span class="kpi-value ok" id="thPeriodLbl">3.82 ms</span><span class="kpi-sub">1000 / f</span></div>
+            <div class="kpi-card"><span class="kpi-label">Wavelength (λ)</span><span class="kpi-value warn" id="thWaveLbl">1.31 m</span><span class="kpi-sub">c = 343 m/s in air</span></div>
+            <div class="kpi-card"><span class="kpi-label">Pattern</span><span class="kpi-value" id="thPatLbl">Maj7</span><span class="kpi-sub" id="thPatFormula">1–3–5–7</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>MIDI ↔ Frequency Converter &amp; Scale/Chord Builder</span>
+              <div class="inline-ctrl">
+                <label for="thMidiInput">MIDI</label>
+                <input id="thMidiInput" type="number" min="21" max="108" value="60" style="width:72px" />
+                <label for="thFreqInput">Hz</label>
+                <input id="thFreqInput" type="number" min="27.5" max="4186" step="0.1" value="261.63" style="width:94px" />
+                <label for="thPattern">Scale/Chord</label>
+                <select id="thPattern">
+                  <option value="maj7" selected>Maj7 Chord</option>
+                  <option value="min7">Min7 Chord</option>
+                  <option value="dom7">Dom7 Chord</option>
+                  <option value="dim">Diminished Chord</option>
+                  <option value="major">Major Scale</option>
+                  <option value="minor">Natural Minor Scale</option>
+                  <option value="pentatonic">Major Pentatonic</option>
+                  <option value="dorian">Dorian Mode</option>
+                </select>
+                <button id="btnThA4" class="btn btn-ghost btn-sm">A4 (440 Hz)</button>
+                <button id="btnThC4" class="btn btn-ghost btn-sm">C4 (261.6 Hz)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="piano-wrap"><div id="thPiano" class="piano"></div></div>
+              <div class="small muted mt-8">Amber = Root note · Emerald = Chord/Scale intervals · Click any key to audition &amp; shift root.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Interval Comparison: 12-TET vs Pure Just Intonation</span><span class="tag purple">Cents = 1200·log₂(f_tet / f_just)</span></div>
+            <div class="card-body tbl-wrap">
+              <table class="data-table">
+                <thead><tr><th>Note</th><th>MIDI</th><th>Interval</th><th>Just Ratio</th><th>12-TET (Hz)</th><th>Just (Hz)</th><th>Deviation (cents)</th></tr></thead>
+                <tbody id="thTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: MEL-SCALE & SPECTROGRAM ===================== -->
+        <div class="view" id="view-mel">
+          <div class="view-head">
+            <div>
+              <h2>Mel-Scale Filterbank &amp; STFT Spectrogram Visualizer</h2>
+              <p>Convert <code>Hz ↔ Mel</code>, inspect overlapping triangular Mel filters, and view a procedural STFT spectrogram comparing <strong>Linear Hz</strong> vs <strong>Log/Mel</strong> scaling.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm mel-preset active" data-preset="speech">Speech</button>
+                <button class="btn btn-seg btn-sm mel-preset" data-preset="chirp">Log Chirp</button>
+                <button class="btn btn-seg btn-sm mel-preset" data-preset="chord">Cmaj9 Chord</button>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm mel-scale active" data-scale="mel">Log / Mel</button>
+                <button class="btn btn-seg btn-sm mel-scale" data-scale="linear">Linear Hz</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Input Frequency</span><span class="kpi-value accent" id="melHzOut">1000 Hz</span><span class="kpi-sub">Hz ↔ Mel converter</span></div>
+            <div class="kpi-card"><span class="kpi-label">Mel Value</span><span class="kpi-value ok" id="melValOut">1000.0 Mel</span><span class="kpi-sub">2595·log₁₀(1 + f/700)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Filter Count</span><span class="kpi-value" id="melCountOut">16</span><span class="kpi-sub">Overlapping triangles</span></div>
+            <div class="kpi-card"><span class="kpi-label">STFT Frame</span><span class="kpi-value warn">512 / 128</span><span class="kpi-sub">Hann window @ 8 kHz</span></div>
+            <div class="kpi-card"><span class="kpi-label">Y-Axis Scale</span><span class="kpi-value" id="melAxisOut">Log / Mel</span><span class="kpi-sub">Speech AI standard</span></div>
+          </div>
+
+          <div class="grid-2col">
+            <div class="card">
+              <div class="card-head">
+                <span>Triangular Mel Filterbank (0 – 4000 Hz)</span>
+                <div class="inline-ctrl">
+                  <label for="melBands">Bands</label>
+                  <input id="melBands" type="range" min="6" max="28" step="2" value="16" style="width:100px" />
+                  <output id="melBandsVal" class="mono small text-accent">16</output>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="melBankSvg" viewBox="0 0 640 220" class="svg-box"></svg>
+                <div class="inline-ctrl mt-8">
+                  <label for="melHzInput">Test Hz</label>
+                  <input id="melHzInput" type="number" min="0" max="20000" step="10" value="1000" style="width:96px" />
+                  <label for="melMelInput">Test Mel</label>
+                  <input id="melMelInput" type="number" min="0" max="4000" step="10" value="1000" style="width:96px" />
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Procedural STFT Spectrogram (&lt;canvas&gt;)</span>
+                <button id="btnMelPlay" class="btn btn-ghost btn-sm">&#9654; Audition Signal</button>
+              </div>
+              <div class="card-body">
+                <canvas id="melCanvas" width="520" height="220" class="spec-canvas"></canvas>
+                <div class="small muted mt-8" id="melNote"><strong>Why Speech AI &amp; Whisper use Log-Mel:</strong> Dense low-frequency bands capture pitch &amp; vowel formants (F1/F2), while log-magnitude compression keeps faint consonants (<code>/s/</code>, <code>/t/</code>) visible alongside loud vowels.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: PITCH DETECTION (AUTOCORRELATION) ===================== -->
+        <div class="view" id="view-pitch">
+          <div class="view-head">
+            <div>
+              <h2>Pitch Detection Lab (Autocorrelation / YIN-style)</h2>
+              <p>Synthesize pure, harmonic, or voice-like signals with noise, compute normalized autocorrelation <code>R(τ)/R(0)</code>, and extract the true fundamental period <code>τ*</code>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm pit-mode active" data-mode="harmonic">Harmonic</button>
+                <button class="btn btn-seg btn-sm pit-mode" data-mode="pure">Pure Sine</button>
+                <button class="btn btn-seg btn-sm pit-mode" data-mode="voice">Voice (Missing f₀)</button>
+              </div>
+              <button id="btnPitPlay" class="btn btn-ghost btn-sm">&#9654; Hear Tone</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Target Freq</span><span class="kpi-value" id="pitTargetLbl">220.0 Hz</span><span class="kpi-sub">Synthesized input</span></div>
+            <div class="kpi-card"><span class="kpi-label">Detected Pitch</span><span class="kpi-value accent" id="pitEstLbl">220.0 Hz</span><span class="kpi-sub" id="pitErrLbl">Error: 0.00%</span></div>
+            <div class="kpi-card"><span class="kpi-label">Nearest MIDI Note</span><span class="kpi-value ok" id="pitNoteLbl">A3 (57)</span><span class="kpi-sub" id="pitCentsLbl">+0.0 cents</span></div>
+            <div class="kpi-card"><span class="kpi-label">Peak Lag (τ*)</span><span class="kpi-value warn" id="pitLagLbl">72.7 smp</span><span class="kpi-sub">f₀ = f_s / τ*</span></div>
+            <div class="kpi-card"><span class="kpi-label">Confidence</span><span class="kpi-value" id="pitConfLbl">0.98</span><span class="kpi-sub">R(τ*) / R(0)</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Normalized Autocorrelation R(τ) &amp; First Period Peak τ*</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#818cf8"></span>R(τ)</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>Detected τ*</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="pitAcSvg" viewBox="0 0 700 220" class="svg-box"></svg>
+                <div class="small muted mt-8">Input Time-Domain Waveform (first 256 samples @ 16 kHz):</div>
+                <svg id="pitWaveSvg" viewBox="0 0 700 95" class="svg-box mt-8"></svg>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Test Signal Controls</span><span class="tag">16 kHz</span></div>
+              <div class="card-body slider-stack">
+                <div class="slider-row"><label for="pitFreq">Freq (Hz)</label><input id="pitFreq" type="range" min="90" max="660" step="1" value="220" /><output id="pitFreqVal">220 Hz</output></div>
+                <div class="slider-row"><label for="pitNoise">Noise</label><input id="pitNoise" type="range" min="0" max="0.6" step="0.02" value="0.06" /><output id="pitNoiseVal">0.06</output></div>
+                <div class="row-gap mt-8">
+                  <button class="btn btn-ghost btn-sm pit-pre" data-f="110">A2 (110)</button>
+                  <button class="btn btn-ghost btn-sm pit-pre" data-f="220">A3 (220)</button>
+                  <button class="btn btn-ghost btn-sm pit-pre" data-f="440">A4 (440)</button>
+                </div>
+                <div class="callout small mt-8"><strong>Why Voice Mode matters:</strong> Even when the fundamental <code>f₀</code> is weaker than <code>2f₀</code> and <code>3f₀</code>, autocorrelation finds the true shared period <code>τ*</code> instead of locking onto an octave error!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: COMPRESSOR, LIMITER & SOFT CLIP ===================== -->
+        <div class="view" id="view-comp">
+          <div class="view-head">
+            <div>
+              <h2>Dynamics Compressor, Limiter &amp; Soft Clipping Lab</h2>
+              <p>Inspect the static transfer curve (<code>Input dB → Output dB</code>), adjust knee &amp; makeup gain, and compare peak vs RMS crest factor before and after compression.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm cmp-pre" data-t="-18" data-r="4" data-k="6" data-m="4">Vocal 4:1</button>
+              <button class="btn btn-ghost btn-sm cmp-pre" data-t="-12" data-r="10" data-k="2" data-m="5">Bus Glue</button>
+              <button class="btn btn-warn btn-sm cmp-pre" data-t="-8" data-r="999" data-k="0" data-m="6">Limiter ∞:1</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Input Peak / RMS</span><span class="kpi-value" id="cmpInLbl">0.0 / −12.8 dB</span><span class="kpi-sub">Original transient wave</span></div>
+            <div class="kpi-card"><span class="kpi-label">Output Peak / RMS</span><span class="kpi-value accent" id="cmpOutLbl">−3.2 / −11.4 dB</span><span class="kpi-sub">After comp + makeup</span></div>
+            <div class="kpi-card"><span class="kpi-label">Max Gain Reduction</span><span class="kpi-value err" id="cmpGrLbl">−10.2 dB</span><span class="kpi-sub">At loudest peak</span></div>
+            <div class="kpi-card"><span class="kpi-label">Crest Factor</span><span class="kpi-value ok" id="cmpCrestLbl">12.8 → 8.2 dB</span><span class="kpi-sub">Peak − RMS shrinkage</span></div>
+            <div class="kpi-card"><span class="kpi-label">Loudness Target</span><span class="kpi-value warn">−14 LUFS</span><span class="kpi-sub">Streaming norm ref</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="grid-2col">
+              <div class="card">
+                <div class="card-head">
+                  <span>Static Transfer Curve (Input → Output dB)</span>
+                  <div class="legend-row">
+                    <span class="leg-item"><span class="leg-dot" style="background:#475569"></span>1:1</span>
+                    <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>Active</span>
+                  </div>
+                </div>
+                <div class="card-body"><svg id="cmpCurveSvg" viewBox="0 0 380 260" class="svg-box"></svg></div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <span>Before vs After Waveform</span>
+                  <div class="legend-row">
+                    <span class="leg-item"><span class="leg-dot" style="background:#64748b"></span>Dry</span>
+                    <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>Compressed</span>
+                  </div>
+                </div>
+                <div class="card-body"><svg id="cmpWaveSvg" viewBox="0 0 380 260" class="svg-box"></svg></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Dynamics Controls</span><label class="check-lbl"><input type="checkbox" id="cmpSoftClip" /> Soft Clip (tanh)</label></div>
+              <div class="card-body slider-stack">
+                <div class="slider-row"><label for="cmpThresh">Threshold</label><input id="cmpThresh" type="range" min="-42" max="0" step="1" value="-18" /><output id="cmpThreshVal">−18 dB</output></div>
+                <div class="slider-row"><label for="cmpRatio">Ratio</label><input id="cmpRatio" type="range" min="1" max="20" step="0.5" value="4" /><output id="cmpRatioVal">4.0:1</output></div>
+                <div class="slider-row"><label for="cmpKnee">Knee (dB)</label><input id="cmpKnee" type="range" min="0" max="18" step="1" value="6" /><output id="cmpKneeVal">6 dB</output></div>
+                <div class="slider-row"><label for="cmpMakeup">Makeup Gain</label><input id="cmpMakeup" type="range" min="0" max="18" step="0.5" value="3" /><output id="cmpMakeupVal">+3.0 dB</output></div>
+                <label class="check-lbl mt-8"><input type="checkbox" id="cmpLimiter" /> Brickwall Limiter (∞:1)</label>
+                <div class="callout small mt-8"><strong>Loudness vs Dynamic Range:</strong> Compression pulls down transients so you can apply makeup gain. Over-compressing flattens punch without raising quality under <code>−14 LUFS</code> streaming normalization.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: PARAMETRIC EQ & DELAY ===================== -->
+        <div class="view" id="view-eq">
+          <div class="view-head">
+            <div>
+              <h2>Parametric EQ (RBJ Biquad) &amp; Stereo Delay Lab</h2>
+              <p>Shape frequency response with real <strong>Low Shelf</strong>, <strong>Peaking Mid</strong>, and <strong>High Shelf</strong> RBJ biquad equations, then design decaying echoes.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnEqFlat" class="btn btn-ghost btn-sm">Flat EQ</button>
+              <button id="btnEqDry" class="btn btn-ghost btn-sm">&#9654; Play Dry</button>
+              <button id="btnEqWet" class="btn btn-accent btn-sm">&#9654; Play Wet Demo</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Low Shelf Gain</span><span class="kpi-value" id="eqLowOut">+0.0 dB</span><span class="kpi-sub">180 Hz corner</span></div>
+            <div class="kpi-card"><span class="kpi-label">Mid Peak Gain</span><span class="kpi-value accent" id="eqMidOut">+0.0 dB</span><span class="kpi-sub" id="eqMidSub">1200 Hz · Q 1.2</span></div>
+            <div class="kpi-card"><span class="kpi-label">High Shelf Gain</span><span class="kpi-value ok" id="eqHighOut">+0.0 dB</span><span class="kpi-sub">4800 Hz corner</span></div>
+            <div class="kpi-card"><span class="kpi-label">Delay Time</span><span class="kpi-value warn" id="dlyMsOut">260 ms</span><span class="kpi-sub">Feedback echo tap</span></div>
+            <div class="kpi-card"><span class="kpi-label">RT60 Decay</span><span class="kpi-value" id="dlyRt60Out">2.25 s</span><span class="kpi-sub">Time to −60 dB</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="grid-2col">
+              <div class="card">
+                <div class="card-head">
+                  <span>3-Band EQ Magnitude Response (20 Hz – 20 kHz)</span>
+                  <span class="tag purple">RBJ Biquad</span>
+                </div>
+                <div class="card-body"><svg id="eqCurveSvg" viewBox="0 0 420 230" class="svg-box"></svg></div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <span>Delay Impulse Decay Stem Plot</span>
+                  <span class="tag">Dry + Echoes</span>
+                </div>
+                <div class="card-body"><svg id="dlyStemSvg" viewBox="0 0 420 230" class="svg-box"></svg></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>EQ &amp; Delay Controls</span><span class="tag">48 kHz</span></div>
+              <div class="card-body slider-stack">
+                <div class="slider-row"><label for="eqLowGain">Low Shelf</label><input id="eqLowGain" type="range" min="-15" max="15" step="0.5" value="4" /><output id="eqLowGainVal">+4.0 dB</output></div>
+                <div class="slider-row"><label for="eqMidFreq">Mid Freq</label><input id="eqMidFreq" type="range" min="250" max="6000" step="25" value="1200" /><output id="eqMidFreqVal">1200 Hz</output></div>
+                <div class="slider-row"><label for="eqMidGain">Mid Gain</label><input id="eqMidGain" type="range" min="-15" max="15" step="0.5" value="-3.5" /><output id="eqMidGainVal">−3.5 dB</output></div>
+                <div class="slider-row"><label for="eqMidQ">Mid Q</label><input id="eqMidQ" type="range" min="0.4" max="6" step="0.1" value="1.4" /><output id="eqMidQVal">1.4</output></div>
+                <div class="slider-row"><label for="eqHighGain">High Shelf</label><input id="eqHighGain" type="range" min="-15" max="15" step="0.5" value="5" /><output id="eqHighGainVal">+5.0 dB</output></div>
+                <div class="divider-h"></div>
+                <div class="slider-row"><label for="dlyMs">Delay (ms)</label><input id="dlyMs" type="range" min="60" max="600" step="10" value="260" /><output id="dlyMsVal">260 ms</output></div>
+                <div class="slider-row"><label for="dlyFb">Feedback</label><input id="dlyFb" type="range" min="0" max="0.88" step="0.02" value="0.48" /><output id="dlyFbVal">48%</output></div>
+                <div class="slider-row"><label for="dlyWet">Wet Mix</label><input id="dlyWet" type="range" min="0" max="1" step="0.02" value="0.52" /><output id="dlyWetVal">52%</output></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: BIT DEPTH, SAMPLE RATE & BITCRUSHER ===================== -->
+        <div class="view" id="view-crush">
+          <div class="view-head">
+            <div>
+              <h2>Bit Depth, Sample Rate &amp; Bitcrusher Lab</h2>
+              <p>Quantize down to <code>1–16 bits</code> and apply <code>1–16×</code> sample-and-hold decimation. Calculate exact PCM dynamic range, bitrate, and file size.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm bit-pre" data-b="16" data-d="1" data-fs="44100">CD (16b / 44.1k)</button>
+              <button class="btn btn-ghost btn-sm bit-pre" data-b="8" data-d="2" data-fs="22050">Retro 8-bit</button>
+              <button class="btn btn-warn btn-sm bit-pre" data-b="3" data-d="6" data-fs="44100">Heavy Crush</button>
+              <button id="btnBitPlay" class="btn btn-accent btn-sm">&#9654; Hear Crushed</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Quant. Levels</span><span class="kpi-value" id="bitLevelsOut">16</span><span class="kpi-sub">2^N discrete steps</span></div>
+            <div class="kpi-card"><span class="kpi-label">Dynamic Range</span><span class="kpi-value ok" id="bitDrOut">25.84 dB</span><span class="kpi-sub">6.02·N + 1.76 dB</span></div>
+            <div class="kpi-card"><span class="kpi-label">PCM Bitrate</span><span class="kpi-value accent" id="bitRateOut">1,411,200 bps</span><span class="kpi-sub" id="bitRateSub">44.1kHz · 16b · 2ch</span></div>
+            <div class="kpi-card"><span class="kpi-label">File Size / Min</span><span class="kpi-value warn" id="bitSizeOut">10.09 MB/min</span><span class="kpi-sub">Uncompressed PCM (MiB)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Measured SNR</span><span class="kpi-value" id="bitSnrOut">22.4 dB</span><span class="kpi-sub">vs clean sine</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Original Smooth Wave vs Crushed Staircase</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#475569"></span>Original</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>Quantized / Held</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="bitSvg" viewBox="0 0 700 250" class="svg-box"></svg>
+                <div class="callout small mt-8"><strong>TPDF Dithering:</strong> Adding tiny triangular noise (<code>±1 LSB</code>) before rounding breaks up correlated harmonic distortion into smooth, quieter hiss — essential when bouncing 24-bit masters down to 16-bit CD!</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Bitcrusher &amp; PCM Specs</span><label class="check-lbl"><input type="checkbox" id="bitDither" /> TPDF Dither</label></div>
+              <div class="card-body slider-stack">
+                <div class="slider-row"><label for="bitDepth">Crush Bits</label><input id="bitDepth" type="range" min="1" max="16" step="1" value="4" /><output id="bitDepthVal">4 bit</output></div>
+                <div class="slider-row"><label for="bitDown">Downsample</label><input id="bitDown" type="range" min="1" max="16" step="1" value="3" /><output id="bitDownVal">3×</output></div>
+                <div class="divider-h"></div>
+                <div class="inline-ctrl">
+                  <label for="pcmFs">PCM Rate</label>
+                  <select id="pcmFs">
+                    <option value="22050">22.05 kHz</option>
+                    <option value="44100" selected>44.1 kHz (CD)</option>
+                    <option value="48000">48 kHz (Video)</option>
+                    <option value="96000">96 kHz (Hi-Res)</option>
+                  </select>
+                </div>
+                <div class="inline-ctrl">
+                  <label for="pcmBits">PCM Bits</label>
+                  <select id="pcmBits">
+                    <option value="8">8-bit</option>
+                    <option value="16" selected>16-bit</option>
+                    <option value="24">24-bit</option>
+                  </select>
+                  <label for="pcmCh">Ch</label>
+                  <select id="pcmCh">
+                    <option value="1">Mono (1)</option>
+                    <option value="2" selected>Stereo (2)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: CODECS, LATENCY & STREAMING ===================== -->
+        <div class="view" id="view-codecs">
+          <div class="view-head">
+            <div>
+              <h2>Digital Audio Codecs, Latency &amp; Streaming Guide</h2>
+              <p>Compute real-time audio buffer latency (<code>bufferSamples / sampleRate</code>) and compare <strong>WAV</strong>, <strong>FLAC</strong>, <strong>MP3</strong>, <strong>AAC</strong>, and <strong>Opus</strong> across bitrate, size, and use case.</p>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Buffer Size</span><span class="kpi-value" id="latBufOut">256 smp</span><span class="kpi-sub">@ <span id="latFsSub">48000 Hz</span></span></div>
+            <div class="kpi-card"><span class="kpi-label">One-Way Buffer</span><span class="kpi-value accent" id="latOneOut">5.33 ms</span><span class="kpi-sub">buffer / sampleRate</span></div>
+            <div class="kpi-card"><span class="kpi-label">Roundtrip Latency</span><span class="kpi-value warn" id="latRtOut">12.67 ms</span><span class="kpi-sub">2× buffer + ADC/DAC</span></div>
+            <div class="kpi-card"><span class="kpi-label">Monitoring Feel</span><span class="kpi-value ok" id="latFeelOut" style="font-size:13.5px">Very Tight</span><span class="kpi-sub">Live performance guide</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Codec Bitrate, Size &amp; Use-Case Comparator</span>
+                <div class="inline-ctrl">
+                  <label for="codDur">Track length (min)</label>
+                  <input id="codDur" type="number" min="1" max="120" step="1" value="4" style="width:68px" />
+                </div>
+              </div>
+              <div class="card-body tbl-wrap">
+                <table class="data-table">
+                  <thead><tr><th>Codec</th><th>Type</th><th>Bitrate</th><th>Size (<span id="codDurLbl">4</span> min)</th><th>Ratio</th><th>Latency</th><th>Best Use Case</th></tr></thead>
+                  <tbody id="codTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Latency Calculator</span><span class="tag">REAL-TIME I/O</span></div>
+              <div class="card-body slider-stack">
+                <div class="inline-ctrl">
+                  <label for="latBuf">Buffer (samples)</label>
+                  <select id="latBuf">
+                    <option value="64">64 (Ultra-Low)</option>
+                    <option value="128">128 (Tracking)</option>
+                    <option value="256" selected>256 (Balanced)</option>
+                    <option value="512">512 (Safe Live)</option>
+                    <option value="1024">1024 (Mixing)</option>
+                    <option value="2048">2048 (Mastering)</option>
+                  </select>
+                </div>
+                <div class="inline-ctrl">
+                  <label for="latFs">Sample Rate</label>
+                  <select id="latFs">
+                    <option value="44100">44.1 kHz</option>
+                    <option value="48000" selected>48 kHz</option>
+                    <option value="96000">96 kHz</option>
+                  </select>
+                </div>
+                <div class="slider-row"><label for="latExtra">ADC/Driver</label><input id="latExtra" type="range" min="0" max="12" step="0.5" value="2" /><output id="latExtraVal">2.0 ms</output></div>
+                <svg id="latSvg" viewBox="0 0 320 120" class="svg-box mt-8"></svg>
+                <div class="small muted mt-8">Smaller buffers cut monitoring delay but increase CPU dropout risk ("buffer underruns" / clicks).</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">AUDIO ACADEMY</span><h2>Audio &amp; Music DSP Tutorial (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0/18 (0%)</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Audio &amp; Music DSP Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search ADSR, MIDI, Mel, Whisper, Autocorrelation, Compressor, LUFS, RBJ, Dither, Opus..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

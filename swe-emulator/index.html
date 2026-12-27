@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Testing &amp; Software Engineering Studio — Patterns, SOLID, TDD, Mutation &amp; Architecture</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact SWE-specific styles (shared theme stays untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .pat-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px; align-items: start; }
+    .pat-list { display: flex; flex-direction: column; gap: 4px; }
+    .pat-btn { width: 100%; text-align: left; background: #0b0f17; border: 1px solid var(--border); border-radius: 5px; padding: 7px 10px; color: var(--text-secondary); cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.4px; }
+    .pat-btn:hover { background: var(--bg-hover); color: #f8fafc; }
+    .pat-btn.active { background: var(--accent-dim); border-color: rgba(56, 189, 248, 0.5); color: #f8fafc; font-weight: 600; }
+    .pat-cat-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding: 6px 4px 2px; }
+    .code-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+    .code-pane-head { font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 5px 9px; border-radius: 5px 5px 0 0; border: 1px solid var(--border); border-bottom: none; }
+    .code-pane-head.bad { background: rgba(251, 113, 133, 0.12); color: #fecdd3; border-color: rgba(251, 113, 133, 0.35); }
+    .code-pane-head.good { background: rgba(52, 211, 153, 0.12); color: #a7f3d0; border-color: rgba(52, 211, 153, 0.35); }
+    .code-pane-body { margin: 0; border-radius: 0 0 5px 5px; }
+    .solid-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+    .solid-pill { background: #0b0f17; border: 1px solid var(--border-strong); color: var(--text-secondary); border-radius: 6px; padding: 7px 12px; cursor: pointer; font-weight: 600; font-size: 12.5px; display: inline-flex; align-items: center; gap: 7px; }
+    .solid-pill:hover { background: var(--bg-hover); color: #f8fafc; }
+    .solid-pill.active { background: var(--accent-dim); border-color: var(--accent); color: #7dd3fc; }
+    .solid-letter { font-family: var(--font-mono); font-weight: 800; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; background: #141b27; color: var(--accent); }
+    .di-tracer { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 8px; align-items: center; padding: 10px; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; }
+    .di-node { background: #101622; border: 1px solid var(--border-strong); border-radius: 6px; padding: 9px; text-align: center; font-family: var(--font-mono); font-size: 11.5px; }
+    .di-node.ok { border-color: #34d399; }
+    .di-node.err { border-color: #fb7185; }
+    .chk-row { display: flex; align-items: center; gap: 8px; padding: 6px 9px; background: #0b0f17; border: 1px solid var(--border); border-radius: 5px; font-size: 12px; font-family: var(--font-mono); cursor: pointer; }
+    .chk-row:hover { border-color: var(--accent); }
+    .chk-row input { accent-color: var(--accent); cursor: pointer; }
+    .mut-row-killed { background: rgba(52, 211, 153, 0.08); }
+    .mut-row-alive { background: rgba(251, 113, 133, 0.12); }
+    .tdd-badge { font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; letter-spacing: 0.05em; }
+    .tdd-badge.RED { background: var(--rose-dim); color: #fecdd3; border: 1px solid var(--rose); }
+    .tdd-badge.GREEN { background: var(--green-dim); color: #a7f3d0; border: 1px solid var(--green); }
+    .tdd-badge.REFACTOR { background: var(--indigo-dim); color: #c7d2fe; border: 1px solid var(--indigo); }
+    .tdd-steps { display: flex; flex-wrap: wrap; gap: 5px; }
+    .grade-badge { font-family: var(--font-mono); font-size: 32px; font-weight: 800; width: 58px; height: 58px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--border-strong); background: #0b0f17; }
+    .grade-badge.A, .grade-badge.B { color: var(--green); border-color: var(--green); background: var(--green-dim); }
+    .grade-badge.C { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); }
+    .grade-badge.D, .grade-badge.F { color: var(--rose); border-color: var(--rose); background: var(--rose-dim); }
+    .pr-card { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 11px; }
+    .pr-choice { width: 100%; text-align: left; background: #101622; border: 1px solid var(--border-strong); border-radius: 5px; padding: 7px 10px; color: var(--text-secondary); font-size: 12.2px; cursor: pointer; }
+    .pr-choice:hover { border-color: var(--accent); color: #f8fafc; }
+    .pr-choice.ok { border-color: var(--green); background: var(--green-dim); color: #a7f3d0; }
+    .pr-choice.err { border-color: var(--rose); background: var(--rose-dim); color: #fecdd3; }
+    .demo-stage { background: #070a0f; border: 1px solid var(--border); border-radius: 6px; padding: 11px; display: flex; flex-direction: column; gap: 9px; }
+    @media (max-width: 960px) {
+      .pat-grid { grid-template-columns: 1fr; }
+      .di-tracer { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">SWE</div>
+          <div class="brand-text">
+            <span class="brand-title">Testing &amp; SWE Studio</span>
+            <span class="brand-sub">Patterns, SOLID, TDD, Mutation &amp; Architecture</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Design &amp; Craft</div>
+        <button class="nav-item active" data-view="patterns"><span class="nav-icon">GoF</span><div><div class="nav-label">Design Patterns</div><div class="nav-sub">10 UMLs + live demos</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="solid"><span class="nav-icon">SLD</span><div><div class="nav-label">SOLID Principles</div><div class="nav-sub">Diffs + DI tracer</div></div><span class="nav-lvl">2</span></button>
+
+        <div class="sidebar-group-title">Testing &amp; Verification</div>
+        <button class="nav-item" data-view="pyramid"><span class="nav-icon">MUT</span><div><div class="nav-label">Pyramid &amp; Mutation</div><div class="nav-sub">CI speed &amp; mutants</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="property"><span class="nav-icon">PBT</span><div><div class="nav-label">Property-Based Fuzz</div><div class="nav-sub">200 runs + shrinker</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="tdd"><span class="nav-icon">TDD</span><div><div class="nav-label">Red–Green–Refactor</div><div class="nav-sub">Live kata cycles</div></div><span class="nav-lvl">5</span></button>
+
+        <div class="sidebar-group-title">Quality &amp; Architecture</div>
+        <button class="nav-item" data-view="smells"><span class="nav-icon">M(x)</span><div><div class="nav-label">Smells &amp; Complexity</div><div class="nav-sub">Static AST-free lint</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="arch"><span class="nav-icon">ARC</span><div><div class="nav-label">Architecture Styles</div><div class="nav-sub">6 SVGs + split scorer</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="adr"><span class="nav-icon">ADR</span><div><div class="nav-label">ADR &amp; PR Review</div><div class="nav-sub">Markdown + 4 diffs</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: DESIGN PATTERNS ===================== -->
+        <div class="view active" id="view-patterns">
+          <div class="view-head">
+            <div>
+              <h2>Design Patterns Interactive Explorer (GoF + Modern)</h2>
+              <p>Inspect UML diagrams, Problem &rarr; Solution, Before/After diffs, trade-offs, and live runnable demos for 10 essential patterns.</p>
+            </div>
+            <div class="view-actions"><span id="patCatTag" class="tag purple">Creational</span></div>
+          </div>
+
+          <div class="pat-grid">
+            <div class="card">
+              <div class="card-head"><span>10 Essential Patterns</span><span class="tag">GoF</span></div>
+              <div class="card-body tight"><div id="patList" class="pat-list"></div></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;min-width:0;">
+              <div class="card">
+                <div class="card-head"><span id="patTitle">Factory Method</span><span id="patTagline" class="small muted"></span></div>
+                <div class="card-body">
+                  <div class="grid-2 mb-12">
+                    <div class="callout err"><strong>Problem</strong><br /><span id="patProblem"></span></div>
+                    <div class="callout ok"><strong>Solution</strong><br /><span id="patSolution"></span></div>
+                  </div>
+                  <div id="patUml" class="mb-12"></div>
+                  <div class="code-split mb-12">
+                    <div>
+                      <div class="code-pane-head bad">Before (Smelly / Rigid)</div>
+                      <pre class="code-block code-pane-body" id="patBefore"></pre>
+                    </div>
+                    <div>
+                      <div class="code-pane-head good">After (Pattern Applied)</div>
+                      <pre class="code-block code-pane-body" id="patAfter"></pre>
+                    </div>
+                  </div>
+                  <div class="callout warn"><strong>When NOT to Use It:</strong> <span id="patWhenNot"></span></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Live Runnable Mini-Demo</span><span id="patDemoTag" class="tag ok">Interactive</span></div>
+                <div class="card-body"><div id="patDemoArea" class="demo-stage"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: SOLID PRINCIPLES ===================== -->
+        <div class="view" id="view-solid">
+          <div class="view-head">
+            <div>
+              <h2>SOLID Principles Refactor Lab</h2>
+              <p>Compare violation vs clean refactors side by side with coupling &amp; testability scores, plus a live Dependency Injection tracer.</p>
+            </div>
+            <div class="view-actions"><span id="solidTag" class="tag">SRP</span></div>
+          </div>
+
+          <div id="solidBar" class="solid-bar"></div>
+
+          <div class="card">
+            <div class="card-head"><span id="solidTitle">Single Responsibility</span><span id="solidMotto" class="small muted"></span></div>
+            <div class="card-body">
+              <div class="grid-2 mb-12">
+                <div>
+                  <div class="bar-row"><span class="bar-label">Coupling (Before)</span><div class="bar-track"><div id="sldCoupB" class="bar-fill err" style="width:82%"></div></div><span id="sldCoupBVal" class="bar-val">82%</span></div>
+                  <div class="bar-row"><span class="bar-label">Testability (Before)</span><div class="bar-track"><div id="sldTestB" class="bar-fill warn" style="width:28%"></div></div><span id="sldTestBVal" class="bar-val">28%</span></div>
+                </div>
+                <div>
+                  <div class="bar-row"><span class="bar-label">Coupling (After)</span><div class="bar-track"><div id="sldCoupA" class="bar-fill ok" style="width:22%"></div></div><span id="sldCoupAVal" class="bar-val">22%</span></div>
+                  <div class="bar-row"><span class="bar-label">Testability (After)</span><div class="bar-track"><div id="sldTestA" class="bar-fill ok" style="width:94%"></div></div><span id="sldTestAVal" class="bar-val">94%</span></div>
+                </div>
+              </div>
+              <div class="code-split mb-12">
+                <div>
+                  <div class="code-pane-head bad" id="solidBeforeLbl">Before (Violation)</div>
+                  <pre class="code-block code-pane-body" id="solidBefore"></pre>
+                </div>
+                <div>
+                  <div class="code-pane-head good" id="solidAfterLbl">After (Clean)</div>
+                  <pre class="code-block code-pane-body" id="solidAfter"></pre>
+                </div>
+              </div>
+              <div class="callout ok"><strong>Engineering Impact:</strong> <span id="solidImpact"></span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Dependency Injection Container Tracer</span>
+              <div class="row-gap">
+                <button class="btn btn-seg btn-xs active" data-di="tight">Tight Coupling</button>
+                <button class="btn btn-seg btn-xs" data-di="prod">DI: Production</button>
+                <button class="btn btn-seg btn-xs" data-di="test">DI: Unit Test (Fake)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="diTracer" class="di-tracer mb-8"></div>
+              <div id="diNote" class="callout"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: TEST PYRAMID & MUTATION ===================== -->
+        <div class="view" id="view-pyramid">
+          <div class="view-head">
+            <div>
+              <h2>Test Pyramid Builder &amp; Mutation Testing Lab</h2>
+              <p>Tune suite ratios to avoid the Ice-Cream Cone anti-pattern, then kill real code mutants to prove why <strong>100% line coverage</strong> still misses bugs.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs" id="btnPyrBalanced">Preset: Pyramid</button>
+              <button class="btn btn-danger btn-xs" id="btnPyrCone">Preset: Ice-Cream Cone</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Test Pyramid Simulator</span><span id="pyrShapeTag" class="tag ok">Balanced</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field"><label>Unit Tests (<span id="lblUnit">140</span>)</label><input id="inUnit" type="range" min="0" max="300" value="140" /></div>
+                  <div class="field"><label>Integration (<span id="lblInt">40</span>)</label><input id="inInt" type="range" min="0" max="150" value="40" /></div>
+                  <div class="field"><label>E2E Tests (<span id="lblE2e">12</span>)</label><input id="inE2e" type="range" min="0" max="120" value="12" /></div>
+                  <div class="field"><label>E2E Flake % (<span id="lblFlake">3</span>%)</label><input id="inFlake" type="range" min="0" max="20" value="3" /></div>
+                </div>
+                <div class="kpi-row mb-12">
+                  <div class="kpi-card"><span class="kpi-label">Total Tests</span><span id="kpiPyrTotal" class="kpi-value">192</span><span id="kpiPyrSplit" class="kpi-sub">73 / 21 / 6%</span></div>
+                  <div class="kpi-card"><span class="kpi-label">CI Runtime</span><span id="kpiPyrTime" class="kpi-value accent">76.8s</span><span class="kpi-sub">parallel estimate</span></div>
+                  <div class="kpi-card"><span class="kpi-label">Flaky Run Risk</span><span id="kpiPyrFlake" class="kpi-value warn">30.6%</span><span class="kpi-sub">P(any E2E flake)</span></div>
+                  <div class="kpi-card"><span class="kpi-label">Confidence</span><span id="kpiPyrConf" class="kpi-value ok">92</span><span class="kpi-sub">out of 100</span></div>
+                </div>
+                <div id="pyrAdvice" class="callout ok"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Visual Shape</span><span class="tag indigo">SVG</span></div>
+              <div class="card-body"><svg id="pyrSvg" viewBox="0 0 340 230" class="svg-box"></svg></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Real Mutation Testing Simulator</span>
+              <div class="row-gap">
+                <select id="mutSuiteSel" aria-label="Target function">
+                  <option value="withdraw">canWithdraw(balance, amount)</option>
+                  <option value="discount">discount(price, tier)</option>
+                  <option value="leapyear">isLeapYear(year)</option>
+                </select>
+                <button id="btnMutAll" class="btn btn-accent btn-xs">Enable All Tests</button>
+                <button id="btnMutDefault" class="btn btn-ghost btn-xs">Reset Weak Suite</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-2 mb-12">
+                <div>
+                  <div class="small muted mb-8">Source Under Test:</div>
+                  <pre class="code-block" id="mutSource"></pre>
+                  <div class="kpi-row mt-12">
+                    <div class="kpi-card"><span class="kpi-label">Line Coverage</span><span id="mutLineCov" class="kpi-value ok">100%</span><span id="mutLineSub" class="kpi-sub">lines executed</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Mutation Score</span><span id="mutScore" class="kpi-value warn">63%</span><span id="mutKillSub" class="kpi-sub">5 / 8 killed</span></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="small muted mb-8">Toggle Test Assertions (re-runs every mutant live):</div>
+                  <div id="mutTests" style="display:flex;flex-direction:column;gap:6px;"></div>
+                </div>
+              </div>
+              <div class="table-wrap" id="mutTable"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: PROPERTY-BASED & FUZZING ===================== -->
+        <div class="view" id="view-property">
+          <div class="view-head">
+            <div>
+              <h2>Property-Based Testing &amp; Fuzzing Playground</h2>
+              <p>QuickCheck / fast-check style engine running 200 randomized edge-case inputs against invariants — and <strong>shrinking</strong> counterexamples to minimal reproducers.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnPbtRun" class="btn btn-run btn-sm">&#9654; Run Property Tests</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Target &amp; Generator Settings</span><span class="tag purple">Fuzzer</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field">
+                    <label>Target Function</label>
+                    <select id="pbtTarget">
+                      <option value="buggySort" selected>Buggy Sort (JS default .sort()!)</option>
+                      <option value="correctSort">Correct Numeric Sort</option>
+                      <option value="reverse">Array Reverse</option>
+                      <option value="emailNorm">Email Normalizer</option>
+                      <option value="dateRange">Date Range Builder (buggy)</option>
+                    </select>
+                  </div>
+                  <div class="field"><label>Runs</label><input id="pbtRuns" type="number" min="20" max="500" step="20" value="200" /></div>
+                  <div class="field"><label>Seed (reproducible)</label><input id="pbtSeed" type="number" min="1" max="99999" value="42" /></div>
+                </div>
+                <pre class="code-block mb-12" id="pbtCode"></pre>
+                <div class="small muted mb-8">Toggle Invariants (Properties):</div>
+                <div id="pbtProps" class="grid-2" style="gap:6px;"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Result &amp; Minimal Shrunk Counterexample</span><span id="pbtStatusTag" class="tag">Idle</span></div>
+              <div class="card-body" id="pbtOut"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: TDD RED-GREEN-REFACTOR ===================== -->
+        <div class="view" id="view-tdd">
+          <div class="view-head">
+            <div>
+              <h2>TDD Red–Green–Refactor Cycle Simulator</h2>
+              <p>Step through real katas executing the live assertion suite at every single cycle so you watch tests flip from red to green and stay green while refactoring.</p>
+            </div>
+            <div class="view-actions">
+              <select id="tddKataSel" aria-label="Select TDD Kata">
+                <option value="fizzbuzz">Kata: FizzBuzz</option>
+                <option value="password">Kata: Password Validator</option>
+              </select>
+              <button id="btnTddPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+              <button id="btnTddNext" class="btn btn-accent btn-sm">Next Step &rarr;</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="tddTitle">FizzBuzz Kata</span>
+              <span id="tddPhaseBadge" class="tdd-badge RED">RED</span>
+            </div>
+            <div class="card-body">
+              <div id="tddSteps" class="tdd-steps mb-12"></div>
+              <div id="tddNote" class="callout mb-12"></div>
+              <div class="grid-2">
+                <div>
+                  <div class="small muted mb-8">Implementation at Step <span id="tddStepMeta">1 / 7</span>:</div>
+                  <pre class="code-block" id="tddCode"></pre>
+                </div>
+                <div>
+                  <div class="small muted mb-8">Live Test Runner (<span id="tddPassSummary">0 / 5 passing</span>):</div>
+                  <div id="tddTests" style="display:flex;flex-direction:column;gap:6px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: CODE SMELLS & COMPLEXITY ===================== -->
+        <div class="view" id="view-smells">
+          <div class="view-head">
+            <div>
+              <h2>Code Smells &amp; Cyclomatic Complexity Analyzer</h2>
+              <p>Paste any JavaScript function or pick a preset. Computes exact McCabe Cyclomatic Complexity (<code>M = 1 + decision points</code>), nesting, smells, and maintainability grade.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs smell-pre" data-p="clean">Clean Helper</button>
+              <button class="btn btn-ghost btn-xs smell-pre" data-p="spaghetti">Deep Nested</button>
+              <button class="btn btn-ghost btn-xs smell-pre" data-p="god">God Function</button>
+              <button class="btn btn-ghost btn-xs smell-pre" data-p="params">Long Params</button>
+              <button id="btnAnalyze" class="btn btn-run btn-sm">&#9654; Analyze</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>JavaScript Input</span><span class="tag">Static Analysis</span></div>
+              <div class="card-body">
+                <textarea id="smellInput" rows="16" spellcheck="false"></textarea>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Maintainability Metrics</span><span id="smellScoreTag" class="tag">Score</span></div>
+                <div class="card-body">
+                  <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
+                    <div id="smellGrade" class="grade-badge A">A</div>
+                    <div>
+                      <div style="font-weight:700;font-size:15px;" id="smellVerdict">Clean &amp; Maintainable</div>
+                      <div class="small muted" id="smellBreakdown"></div>
+                    </div>
+                  </div>
+                  <div class="kpi-row">
+                    <div class="kpi-card"><span class="kpi-label">Complexity (M)</span><span id="kpiCC" class="kpi-value">1</span><span class="kpi-sub">1–5 ideal</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Max Nesting</span><span id="kpiNest" class="kpi-value">0</span><span class="kpi-sub">levels deep</span></div>
+                    <div class="kpi-card"><span class="kpi-label">LOC</span><span id="kpiLoc" class="kpi-value">4</span><span class="kpi-sub">non-empty</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Params</span><span id="kpiParams" class="kpi-value">2</span><span class="kpi-sub">&le; 4 ideal</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Detected Smells &amp; Refactor Advice</span><span id="smellCountTag" class="tag ok">0 smells</span></div>
+                <div class="card-body"><div id="smellList" style="display:flex;flex-direction:column;gap:7px;"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: ARCHITECTURE STYLES ===================== -->
+        <div class="view" id="view-arch">
+          <div class="view-head">
+            <div>
+              <h2>Architecture Styles &amp; Dependency Rule Lab</h2>
+              <p>Compare 6 production architecture patterns with visual SVG diagrams, trade-offs, and a practical Microservices Readiness Scorer.</p>
+            </div>
+            <div class="view-actions"><span id="archSelTag" class="tag">Modular Monolith</span></div>
+          </div>
+
+          <div id="archTabs" class="subtabs"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="archTitle">Modular Monolith</span><span class="tag indigo">Diagram</span></div>
+              <div class="card-body"><div id="archSvg"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Trade-offs &amp; Best Fit</span><span class="tag ok">Decision Guide</span></div>
+              <div class="card-body">
+                <div class="callout mb-12"><strong>Best For:</strong> <span id="archBestFor"></span></div>
+                <div class="small text-ok mb-8" style="font-weight:700;">Strengths</div>
+                <ul id="archPros" style="margin:0 0 12px 18px;font-size:12.6px;color:var(--text-secondary);"></ul>
+                <div class="small text-err mb-8" style="font-weight:700;">Costs / Watch-outs</div>
+                <ul id="archCons" style="margin:0 0 0 18px;font-size:12.6px;color:var(--text-secondary);"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>“Should I Split into Microservices?” Readiness Scorer</span><span id="msScoreTag" class="tag warn">Score: --</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label>Team Size (Engineers: <span id="lblDevs">12</span>)</label><input id="msDevs" type="range" min="2" max="100" value="12" /></div>
+                <label class="chk-row"><input id="msBounded" type="checkbox" checked /> Clear Bounded Contexts</label>
+                <label class="chk-row"><input id="msCi" type="checkbox" /> Automated CI/CD per Service</label>
+                <label class="chk-row"><input id="msObs" type="checkbox" /> Tracing, Logs &amp; SLO Alerts</label>
+                <label class="chk-row"><input id="msScale" type="checkbox" /> Distinct Bottleneck Scaling</label>
+                <label class="chk-row"><input id="msSharedDb" type="checkbox" checked /> Shared DB Coupling Risk</label>
+              </div>
+              <div id="msVerdict" class="callout warn"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: ADR & PR REVIEW ===================== -->
+        <div class="view" id="view-adr">
+          <div class="view-head">
+            <div>
+              <h2>ADR Generator &amp; Staff-Level PR Review Studio</h2>
+              <p>Draft copy-ready Architecture Decision Records in Markdown and practice spotting real bugs, security risks, and clean code across 4 PR diffs.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnCopyAdr" class="btn btn-accent btn-sm">Copy ADR Markdown</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Live ADR Builder</span><span class="tag">Markdown .md</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:9px;">
+                <div class="grid-form">
+                  <div class="field"><label>ADR #</label><input id="adrNum" type="text" value="007" /></div>
+                  <div class="field"><label>Status</label><select id="adrStatus"><option>Proposed</option><option selected>Accepted</option><option>Deprecated</option><option>Superseded</option></select></div>
+                  <div class="field"><label>Date</label><input id="adrDate" type="text" value="2026-12-27" /></div>
+                </div>
+                <div class="field"><label>Title</label><input id="adrTitle" type="text" value="Adopt Modular Monolith Over Microservices" /></div>
+                <div class="field"><label>Context</label><textarea id="adrContext" rows="2">Our 12-engineer team needs faster deploys without distributed tracing overhead.</textarea></div>
+                <div class="field"><label>Options Considered</label><textarea id="adrOptions" rows="2">- Option A: Big-bang Microservices split&#10;- Option B: Modular Monolith with strict module APIs</textarea></div>
+                <div class="field"><label>Decision</label><textarea id="adrDecision" rows="2">Build a single deployable modular monolith with isolated DB schemas per domain.</textarea></div>
+                <div class="grid-2" style="gap:8px;">
+                  <div class="field"><label>Positive Consequences</label><textarea id="adrPos" rows="2">- ACID transactions&#10;- Simple local debugging</textarea></div>
+                  <div class="field"><label>Negative / Trade-offs</label><textarea id="adrNeg" rows="2">- Must enforce import lint rules&#10;- Single runtime scaling unit</textarea></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Generated Markdown Preview</span><span class="tag ok">Copy-Ready</span></div>
+              <div class="card-body"><pre class="code-block" id="adrPreview" style="white-space:pre-wrap;min-height:360px;"></pre></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Mini PR Code Review Simulator (4 Pull Requests)</span><span id="prScoreTag" class="tag">0 / 4 reviewed</span></div>
+            <div class="card-body"><div id="prList" class="grid-2"></div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">SWE ACADEMY</span><h2>Testing &amp; Engineering Tutorial (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Software Engineering Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search GoF, SOLID, Connascence, Mutation, DRY, Conway..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

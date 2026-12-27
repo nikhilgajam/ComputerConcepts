@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web &amp; Browser Studio — Event Loop, CRP, CSS, HTTP, Vitals &amp; a11y</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Web & Browser Studio specific micro-styles (reusing shared dark theme) */
+    .hub-link { text-decoration: none; }
+
+    /* Event Loop */
+    .el-code {
+      background: #070a0f;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+      overflow-x: auto;
+    }
+    .el-line { display: flex; gap: 10px; padding: 0 12px; border-left: 3px solid transparent; white-space: pre; color: var(--text-secondary); }
+    .el-line.active { background: rgba(56, 189, 248, 0.14); border-left-color: var(--accent); color: #f8fafc; font-weight: 600; }
+    .el-lnum { width: 22px; text-align: right; color: var(--text-muted); opacity: 0.6; user-select: none; flex-shrink: 0; }
+    .el-queues { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .el-lane {
+      background: #0a0f18;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      min-height: 118px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .el-lane-head {
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 10.6px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #101622;
+    }
+    .el-lane-body { padding: 8px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
+    .el-lane.stack .el-lane-body { flex-direction: column-reverse; justify-content: flex-start; }
+    .el-pill {
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.4px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: #f8fafc;
+    }
+    .el-pill.stack { border-color: var(--accent); background: var(--accent-dim); color: #bae6fd; }
+    .el-pill.webapi { border-color: var(--purple); background: var(--purple-dim); color: #e9d5ff; }
+    .el-pill.micro { border-color: var(--green); background: var(--green-dim); color: #a7f3d0; }
+    .el-pill.macro { border-color: var(--amber); background: var(--amber-dim); color: #fde68a; }
+    .el-pill.raf { border-color: var(--indigo); background: var(--indigo-dim); color: #c7d2fe; }
+    .el-empty { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); opacity: 0.65; margin: auto; }
+
+    /* CRP Pipeline & Script Waterfall */
+    .crp-chain { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; }
+    .crp-stage {
+      background: #0b1019;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 9px 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.12s, background 0.12s, transform 0.1s;
+      color: var(--text-secondary);
+    }
+    .crp-stage:hover { background: var(--bg-hover); }
+    .crp-stage.active { border-color: var(--accent); background: var(--accent-dim); color: #f8fafc; }
+    .crp-stage.hit-layout { border-color: var(--rose); background: rgba(251, 113, 133, 0.16); color: #fecdd3; }
+    .crp-stage.hit-paint { border-color: var(--amber); background: rgba(251, 191, 36, 0.14); color: #fde68a; }
+    .crp-stage.hit-comp { border-color: var(--green); background: rgba(52, 211, 153, 0.16); color: #a7f3d0; }
+    .crp-stage.skipped { opacity: 0.38; }
+    .crp-stage-num { font-family: var(--font-mono); font-size: 9.8px; color: var(--text-muted); }
+    .crp-stage-title { font-size: 12.2px; font-weight: 700; margin-top: 2px; color: #f8fafc; }
+    .crp-stage-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+
+    .wf-row { display: grid; grid-template-columns: 98px 1fr; gap: 10px; align-items: center; margin: 7px 0; }
+    .wf-label { font-family: var(--font-mono); font-size: 11.4px; color: var(--text-secondary); }
+    .wf-track { position: relative; height: 24px; background: #070a0f; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .wf-seg {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 0 4px;
+    }
+    .wf-seg.html { background: rgba(56, 189, 248, 0.25); border: 1px solid #38bdf8; color: #bae6fd; }
+    .wf-seg.fetch { background: rgba(192, 132, 252, 0.25); border: 1px solid #c084fc; color: #e9d5ff; }
+    .wf-seg.exec { background: rgba(251, 113, 133, 0.28); border: 1px solid #fb7185; color: #fecdd3; }
+    .wf-seg.paint { background: rgba(52, 211, 153, 0.25); border: 1px solid #34d399; color: #a7f3d0; }
+
+    .prop-chip {
+      font-family: var(--font-mono);
+      font-size: 11.3px;
+      padding: 5px 9px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: #0b1019;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .prop-chip.fast { border-left: 3px solid var(--green); }
+    .prop-chip.medium { border-left: 3px solid var(--amber); }
+    .prop-chip.slow { border-left: 3px solid var(--rose); }
+    .prop-chip.active { background: var(--accent-dim); border-color: var(--accent); color: #f8fafc; }
+
+    /* Flex & Grid Preview */
+    .layout-stage {
+      min-height: 250px;
+      background: #070a0f;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .layout-item {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.2));
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+    }
+    .layout-item.featured {
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.26), rgba(56, 189, 248, 0.22));
+      border-color: var(--green);
+      color: #a7f3d0;
+    }
+
+    /* DOM Propagation Boxes */
+    .dom-gp {
+      background: rgba(129, 140, 248, 0.08);
+      border: 2px solid var(--indigo);
+      border-radius: 10px;
+      padding: 14px;
+      cursor: pointer;
+    }
+    .dom-p {
+      background: rgba(251, 191, 36, 0.08);
+      border: 2px solid var(--amber);
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+    .dom-c {
+      background: rgba(52, 211, 153, 0.12);
+      border: 2px solid var(--green);
+      border-radius: 6px;
+      padding: 14px;
+      margin-top: 8px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #a7f3d0;
+      cursor: pointer;
+    }
+    .dom-box-label { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--text-secondary); }
+    .dom-flash { box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.65), 0 0 20px rgba(56, 189, 248, 0.35); }
+    .spec-tuple {
+      display: inline-flex;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .spec-part {
+      padding: 4px 10px;
+      border-radius: 5px;
+      background: #070a0f;
+      border: 1px solid var(--border-strong);
+      min-width: 44px;
+      text-align: center;
+    }
+    .spec-part.a { color: var(--rose); border-color: rgba(251, 113, 133, 0.45); }
+    .spec-part.b { color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
+    .spec-part.c { color: var(--accent); border-color: rgba(56, 189, 248, 0.45); }
+
+    /* Vitals Gauge */
+    .vital-gauge {
+      position: relative;
+      height: 14px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: #070a0f;
+      border: 1px solid var(--border);
+      margin: 8px 0 6px;
+    }
+    .vg-good { background: rgba(52, 211, 153, 0.55); height: 100%; }
+    .vg-warn { background: rgba(251, 191, 36, 0.55); height: 100%; }
+    .vg-poor { background: rgba(251, 113, 133, 0.55); height: 100%; }
+    .vg-marker {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      width: 4px;
+      background: #fff;
+      border-radius: 2px;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.9);
+      transform: translateX(-50%);
+      transition: left 0.15s;
+    }
+
+    /* Contrast Preview */
+    .contrast-preview {
+      border-radius: var(--radius);
+      padding: 20px;
+      border: 1px solid var(--border-strong);
+      transition: background 0.12s, color 0.12s;
+    }
+    .contrast-preview h3 { margin: 0 0 6px; font-size: 22px; }
+    .contrast-preview p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+    .color-row { display: flex; align-items: center; gap: 8px; }
+    .color-row input[type="color"] { width: 42px; height: 34px; padding: 2px; border: 1px solid var(--border-strong); border-radius: 4px; background: #0b0f17; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm hub-link" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">WEB</div>
+          <div class="brand-text">
+            <span class="brand-title">Web &amp; Browser Studio</span>
+            <span class="brand-sub">Event Loop, CRP, CSS, HTTP, Vitals &amp; a11y</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span id="activeLabBadge" class="tag ok">1 / 8 &middot; Event Loop</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984;/Ctrl+K</button>
+        <button id="btnRef" class="btn btn-ghost btn-sm">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Runtime &amp; Rendering</div>
+        <button class="nav-item active" data-view="eventloop">
+          <span class="nav-icon">EL</span>
+          <div><div class="nav-label">Event Loop</div><div class="nav-sub">Micro vs Macro &amp; rAF</div></div>
+          <span class="nav-lvl">1</span>
+        </button>
+        <button class="nav-item" data-view="crp">
+          <span class="nav-icon">CRP</span>
+          <div><div class="nav-label">Critical Render Path</div><div class="nav-sub">Reflow, Paint &amp; defer</div></div>
+          <span class="nav-lvl">2</span>
+        </button>
+
+        <div class="sidebar-group-title">Layout &amp; DOM</div>
+        <button class="nav-item" data-view="layout">
+          <span class="nav-icon">CSS</span>
+          <div><div class="nav-label">Flexbox &amp; Grid</div><div class="nav-sub">Live visual CSS builder</div></div>
+          <span class="nav-lvl">3</span>
+        </button>
+        <button class="nav-item" data-view="dom">
+          <span class="nav-icon">DOM</span>
+          <div><div class="nav-label">Events &amp; Specificity</div><div class="nav-sub">Capture/Bubble &amp; (a,b,c)</div></div>
+          <span class="nav-lvl">4</span>
+        </button>
+
+        <div class="sidebar-group-title">Network &amp; Storage</div>
+        <button class="nav-item" data-view="http">
+          <span class="nav-icon">HTTP</span>
+          <div><div class="nav-label">CORS, Cache &amp; Cookies</div><div class="nav-sub">Preflight, ETag, SameSite</div></div>
+          <span class="nav-lvl">5</span>
+        </button>
+        <button class="nav-item" data-view="storage">
+          <span class="nav-icon">DB</span>
+          <div><div class="nav-label">Browser Storage</div><div class="nav-sub">LS, Session, IDB &amp; Cache</div></div>
+          <span class="nav-lvl">6</span>
+        </button>
+
+        <div class="sidebar-group-title">Performance &amp; Quality</div>
+        <button class="nav-item" data-view="vitals">
+          <span class="nav-icon">CWV</span>
+          <div><div class="nav-label">Core Web Vitals</div><div class="nav-sub">LCP, INP &amp; CLS budgets</div></div>
+          <span class="nav-lvl">7</span>
+        </button>
+        <button class="nav-item" data-view="a11y">
+          <span class="nav-icon">A11Y</span>
+          <div><div class="nav-label">a11y &amp; Contrast</div><div class="nav-sub">WCAG 2.2 AA/AAA &amp; ARIA</div></div>
+          <span class="nav-lvl">8</span>
+        </button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <code>1</code>–<code>8</code> switch labs, <code>Ctrl+K</code> opens Quick Jump, <code>Esc</code> closes modals. All labs run 100% offline with zero external requests.</p>
+        </div>
+      </aside>
+
+      <div class="stage">
+        <!-- ================= LAB 1: EVENT LOOP ================= -->
+        <section class="view active" id="view-eventloop">
+          <div class="view-head">
+            <div>
+              <h2>JavaScript Event Loop Visualizer</h2>
+              <p>Step through the <code>Call Stack</code>, <code>Web APIs</code>, <code>Microtask Queue</code>, <code>Macrotask Queue</code>, and <code>rAF</code> per the HTML Living Standard.</p>
+            </div>
+            <div class="view-actions">
+              <select id="elPresetSelect" aria-label="Event loop preset"></select>
+              <button id="elBtnBack" class="btn btn-ghost btn-sm">&larr; Back</button>
+              <button id="elBtnStep" class="btn btn-accent btn-sm">Step &rarr;</button>
+              <button id="elBtnPlay" class="btn btn-run btn-sm">&#9654; Play</button>
+              <button id="elBtnReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="callout" id="elStepDesc">Select a preset and press <strong>Step</strong> or <strong>Play</strong> to begin tracing.</div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span id="elPresetTitle">Program Trace</span>
+                <span id="elStepCounter" class="tag">Step 0 / 0</span>
+              </div>
+              <div class="card-body">
+                <div id="elCodeBox" class="el-code"></div>
+                <div class="small muted mt-8" id="elPresetSummary"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Console Output</span><span id="elPhaseBadge" class="tag">idle</span></div>
+              <div class="card-body">
+                <div id="elConsoleBox" class="box" style="min-height:130px"></div>
+                <div class="small muted mt-12 mb-8">Expected exact output:</div>
+                <div id="elExpectedBox" class="box" style="color:var(--green)"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="el-queues">
+            <div class="el-lane stack">
+              <div class="el-lane-head"><span style="color:var(--accent)">Call Stack (LIFO)</span><span id="elStackCount" class="muted">0</span></div>
+              <div class="el-lane-body" id="elStackBox"></div>
+            </div>
+            <div class="el-lane">
+              <div class="el-lane-head"><span style="color:var(--purple)">Web APIs (Host)</span><span id="elWebApiCount" class="muted">0</span></div>
+              <div class="el-lane-body" id="elWebApiBox"></div>
+            </div>
+            <div class="el-lane">
+              <div class="el-lane-head"><span style="color:var(--green)">Microtask Queue</span><span id="elMicroCount" class="muted">0</span></div>
+              <div class="el-lane-body" id="elMicroBox"></div>
+            </div>
+            <div class="el-lane">
+              <div class="el-lane-head"><span style="color:var(--indigo)">rAF / Render Queue</span><span id="elRafCount" class="muted">0</span></div>
+              <div class="el-lane-body" id="elRafBox"></div>
+            </div>
+            <div class="el-lane">
+              <div class="el-lane-head"><span style="color:var(--amber)">Macrotask Queue</span><span id="elMacroCount" class="muted">0</span></div>
+              <div class="el-lane-body" id="elMacroBox"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= LAB 2: CRITICAL RENDERING PATH ================= -->
+        <section class="view" id="view-crp">
+          <div class="view-head">
+            <div>
+              <h2>Critical Rendering Path &amp; Layout Thrashing</h2>
+              <p>Inspect every step from <code>URL &rarr; Pixels</code>, compare <code>&lt;script&gt;</code> loading modes, and see which CSS properties trigger expensive Reflow.</p>
+            </div>
+            <div class="view-actions">
+              <button id="crpBtnPrev" class="btn btn-ghost btn-sm">&larr; Prev Stage</button>
+              <button id="crpBtnNext" class="btn btn-accent btn-sm">Next Stage &rarr;</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>1. Rendering Pipeline (click any stage)</span><span id="crpActiveTag" class="tag">URL Parse</span></div>
+            <div class="card-body">
+              <div class="crp-chain" id="crpStagesGrid"></div>
+              <div class="callout mt-12" id="crpStageDetail"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>2. Script Loading Waterfall</span><span id="crpScriptBadge" class="tag ok">Non-Blocking</span></div>
+              <div class="card-body">
+                <div class="btn-group mb-12" id="crpScriptBtns">
+                  <button class="btn btn-xs btn-seg" data-mode="blocking">&lt;script&gt;</button>
+                  <button class="btn btn-xs btn-seg" data-mode="async">async</button>
+                  <button class="btn btn-xs btn-seg active" data-mode="defer">defer</button>
+                  <button class="btn btn-xs btn-seg" data-mode="module">type="module"</button>
+                </div>
+                <div id="crpWaterfall"></div>
+                <div class="kv-list mt-12">
+                  <div><span>DOMContentLoaded</span><code id="crpScriptDcl"></code></div>
+                  <div><span>Execution Order</span><code id="crpScriptOrder"></code></div>
+                </div>
+                <div class="callout mt-12" id="crpScriptNote"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>3. CSS Property Pipeline Impact</span><span id="crpPropCostTag" class="tag ok">Composite Only</span></div>
+              <div class="card-body">
+                <div class="chip-row mb-12" id="crpPropChips"></div>
+                <div id="crpPropDetail"></div>
+                <div class="callout warn mt-12">
+                  <strong>Layout Thrashing Warning:</strong> Interleaving reads (<code>el.offsetHeight</code>) and writes (<code>el.style.width = ...</code>) inside a loop forces synchronous Reflow every iteration. Always <strong>batch all reads first, then all writes</strong>.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= LAB 3: FLEXBOX & GRID ================= -->
+        <section class="view" id="view-layout">
+          <div class="view-head">
+            <div>
+              <h2>CSS Flexbox &amp; Grid Interactive Playground</h2>
+              <p>Dial layout controls visually and copy clean, production-ready CSS in real time.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group" id="layoutModeBtns">
+                <button class="btn btn-sm btn-seg active" data-mode="flex">Flexbox (1D)</button>
+                <button class="btn btn-sm btn-seg" data-mode="grid">CSS Grid (2D)</button>
+              </div>
+              <button id="layoutBtnCopy" class="btn btn-run btn-sm">Copy CSS</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="layoutPreviewTitle">Live Flex Container</span><span class="tag">Interactive Preview</span></div>
+              <div class="card-body">
+                <div id="layoutPreview" class="layout-stage"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Controls</span><span id="layoutCtrlTag" class="tag indigo">Flexbox</span></div>
+              <div class="card-body">
+                <div id="flexControls" class="grid-form">
+                  <div class="field"><label for="flexDir">flex-direction</label><select id="flexDir"><option>row</option><option>row-reverse</option><option>column</option><option>column-reverse</option></select></div>
+                  <div class="field"><label for="flexJustify">justify-content</label><select id="flexJustify"><option>flex-start</option><option>center</option><option>flex-end</option><option>space-between</option><option>space-around</option><option>space-evenly</option></select></div>
+                  <div class="field"><label for="flexAlign">align-items</label><select id="flexAlign"><option>stretch</option><option>flex-start</option><option>center</option><option>flex-end</option><option>baseline</option></select></div>
+                  <div class="field"><label for="flexWrap">flex-wrap</label><select id="flexWrap"><option>nowrap</option><option>wrap</option><option>wrap-reverse</option></select></div>
+                  <div class="field"><label for="flexGap">gap (<span id="flexGapVal">10</span>px)</label><input id="flexGap" type="range" min="0" max="32" value="10" /></div>
+                  <div class="field"><label for="flexGrow2">Item 2 flex-grow</label><select id="flexGrow2"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+                  <div class="field"><label for="flexSelf2">Item 2 align-self</label><select id="flexSelf2"><option>auto</option><option>flex-start</option><option>center</option><option>flex-end</option><option>stretch</option></select></div>
+                </div>
+
+                <div id="gridControls" class="hidden">
+                  <div class="small muted mb-8">Layout Presets:</div>
+                  <div class="chip-row mb-12" id="gridPresetBtns"></div>
+                  <div class="grid-form">
+                    <div class="field" style="grid-column:1 / -1"><label for="gridCols">grid-template-columns</label><input id="gridCols" type="text" class="full-input" value="repeat(auto-fit, minmax(120px, 1fr))" /></div>
+                    <div class="field"><label for="gridPlace">place-items</label><select id="gridPlace"><option>stretch</option><option>center</option><option>start</option><option>end</option></select></div>
+                    <div class="field"><label for="gridGap">gap (<span id="gridGapVal">10</span>px)</label><input id="gridGap" type="range" min="0" max="28" value="10" /></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Generated Clean CSS</span><span class="tag ok">Copy-Ready</span></div>
+            <div class="card-body tight">
+              <pre id="layoutCssOut" class="code-block" style="margin:0"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= LAB 4: DOM EVENTS & SPECIFICITY ================= -->
+        <section class="view" id="view-dom">
+          <div class="view-head">
+            <div>
+              <h2>DOM Events &amp; CSS Specificity Calculator</h2>
+              <p>Click nested boxes to trace <code>Capture &rarr; Target &rarr; Bubble</code>, and compare any two CSS selectors using exact Selectors Level 4 <code>(a, b, c)</code> rules.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>1. Event Propagation Lab</span><span class="tag">Click a Box!</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <label class="inline-lbl"><input type="checkbox" id="domCaptureChk" checked /> Capture listeners</label>
+                  <label class="inline-lbl">stopPropagation:
+                    <select id="domStopAt">
+                      <option value="none">None</option>
+                      <option value="grandparent:capture">Grandparent (capture)</option>
+                      <option value="parent:capture">Parent (capture)</option>
+                      <option value="child:target">Child (target)</option>
+                      <option value="parent:bubble">Parent (bubble)</option>
+                    </select>
+                  </label>
+                  <label class="inline-lbl"><input type="checkbox" id="domDelegationChk" /> Event Delegation on Parent</label>
+                </div>
+
+                <div class="dom-gp" id="domGrandparent">
+                  <span class="dom-box-label">&lt;div id="grandparent"&gt;</span>
+                  <div class="dom-p" id="domParent">
+                    <span class="dom-box-label">&lt;div id="parent"&gt;</span>
+                    <div class="dom-c" id="domChild">&lt;button id="child"&gt; Click Me! &lt;/button&gt;</div>
+                  </div>
+                </div>
+
+                <div class="small muted mt-12 mb-8">Propagation Trace:</div>
+                <div id="domLogBox" class="box scroll-y" style="min-height:110px"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>2. CSS Specificity Calculator (a, b, c)</span><span id="specWinnerTag" class="tag ok">Compare</span></div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label for="specInputA">Selector A</label>
+                  <input id="specInputA" type="text" class="full-input" value="nav#main .menu li:is(.active, #top) > a:hover" />
+                </div>
+                <div class="field mb-12">
+                  <label for="specInputB">Selector B</label>
+                  <input id="specInputB" type="text" class="full-input" value=":where(#main .menu) ul li a.active::after" />
+                </div>
+
+                <div class="chip-row mb-12">
+                  <button class="chip muted" data-spec-preset="where">:where() vs Class</button>
+                  <button class="chip muted" data-spec-preset="is">:is() Highest Arg</button>
+                  <button class="chip muted" data-spec-preset="id">1 ID vs 12 Classes</button>
+                  <button class="chip muted" data-spec-preset="attr">Attribute vs Elem</button>
+                </div>
+
+                <div class="grid-2" style="gap:10px">
+                  <div class="kpi-card">
+                    <span class="kpi-label">Selector A (ID, Class, Elem)</span>
+                    <div id="specTupleA" class="spec-tuple mt-8"></div>
+                    <div id="specTokensA" class="chip-row mt-8"></div>
+                  </div>
+                  <div class="kpi-card">
+                    <span class="kpi-label">Selector B (ID, Class, Elem)</span>
+                    <div id="specTupleB" class="spec-tuple mt-8"></div>
+                    <div id="specTokensB" class="chip-row mt-8"></div>
+                  </div>
+                </div>
+                <div class="callout mt-12" id="specResultCallout"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= LAB 5: HTTP, CORS, CACHE & COOKIES ================= -->
+        <section class="view" id="view-http">
+          <div class="view-head">
+            <div>
+              <h2>HTTP, CORS, Cache-Control &amp; Cookies Lab</h2>
+              <p>Test preflight <code>OPTIONS</code> rules, step through <code>Cache-Control</code> + <code>ETag</code> timelines, and audit <code>Set-Cookie</code> security attributes.</p>
+            </div>
+          </div>
+
+          <div class="subtabs" id="httpSubtabs">
+            <button class="subtab-btn active" data-tab="cors">CORS Preflight Simulator</button>
+            <button class="subtab-btn" data-tab="cache">Cache-Control &amp; ETag Timeline</button>
+            <button class="subtab-btn" data-tab="cookie">Cookie Attributes Tester</button>
+          </div>
+
+          <!-- CORS Subtab -->
+          <div id="http-tab-cors">
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head"><span>Request &amp; Server Response Headers</span><span id="corsPreflightBadge" class="tag warn">Preflight</span></div>
+                <div class="card-body">
+                  <div class="grid-form">
+                    <div class="field"><label for="corsOrigin">Request Origin</label><input id="corsOrigin" type="text" value="https://app.example.com" /></div>
+                    <div class="field"><label for="corsTarget">Target API URL</label><input id="corsTarget" type="text" value="https://api.example.com/v1/user" /></div>
+                    <div class="field"><label for="corsMethod">HTTP Method</label><select id="corsMethod"><option>GET</option><option>POST</option><option selected>PUT</option><option>DELETE</option><option>PATCH</option></select></div>
+                    <div class="field"><label for="corsContentType">Content-Type</label><select id="corsContentType"><option>text/plain</option><option selected>application/json</option><option>multipart/form-data</option><option>application/x-www-form-urlencoded</option></select></div>
+                    <div class="field" style="grid-column:1 / -1"><label for="corsHeaders">Custom Request Headers (comma-separated)</label><input id="corsHeaders" type="text" value="Authorization" /></div>
+                    <div class="field" style="grid-column:1 / -1"><label class="inline-lbl"><input type="checkbox" id="corsCreds" /> fetch(..., { credentials: 'include' })</label></div>
+                    <div class="field" style="grid-column:1 / -1"><label for="corsAcao">Access-Control-Allow-Origin</label><input id="corsAcao" type="text" value="https://app.example.com" /></div>
+                    <div class="field"><label for="corsAcam">Allow-Methods</label><input id="corsAcam" type="text" value="GET, POST, PUT, DELETE" /></div>
+                    <div class="field"><label for="corsAcah">Allow-Headers</label><input id="corsAcah" type="text" value="Authorization, Content-Type" /></div>
+                    <div class="field" style="grid-column:1 / -1"><label class="inline-lbl"><input type="checkbox" id="corsAcac" /> Access-Control-Allow-Credentials: true</label></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Browser Verdict &amp; Wire Trace</span><span id="corsVerdictTag" class="tag ok">ALLOWED</span></div>
+                <div class="card-body">
+                  <div class="callout mb-12" id="corsVerdictBox"></div>
+                  <div id="corsWireBox" class="box scroll-y" style="max-height:320px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cache Subtab -->
+          <div id="http-tab-cache" class="hidden">
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head"><span>Response Directives</span><span class="tag">RFC 9111</span></div>
+                <div class="card-body">
+                  <div class="grid-form mb-12">
+                    <div class="field"><label for="cacheMaxAge">max-age (sec)</label><input id="cacheMaxAge" type="number" min="0" value="60" /></div>
+                    <div class="field"><label for="cacheSMaxAge">s-maxage (CDN)</label><input id="cacheSMaxAge" type="number" min="0" placeholder="optional" value="" /></div>
+                    <div class="field"><label for="cacheVisibility">Visibility</label><select id="cacheVisibility"><option>public</option><option>private</option></select></div>
+                    <div class="field"><label for="cacheChangedAt">Origin changes at</label><select id="cacheChangedAt"><option value="0">Never</option><option value="90">t = 90s</option><option value="20">t = 20s</option></select></div>
+                  </div>
+                  <div class="chip-row">
+                    <label class="inline-lbl"><input type="checkbox" id="cacheNoStore" /> no-store</label>
+                    <label class="inline-lbl"><input type="checkbox" id="cacheNoCache" /> no-cache</label>
+                    <label class="inline-lbl"><input type="checkbox" id="cacheMustReval" /> must-revalidate</label>
+                    <label class="inline-lbl"><input type="checkbox" id="cacheImmutable" /> immutable</label>
+                    <label class="inline-lbl"><input type="checkbox" id="cacheEtag" checked /> ETag validator</label>
+                  </div>
+                  <div class="code-block mt-12" id="cacheHeaderOut"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Timeline: t=0s &rarr; t=30s &rarr; t=120s</span><span class="tag ok">Simulated</span></div>
+                <div class="card-body">
+                  <div class="timeline" id="cacheTimeline"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cookie Subtab -->
+          <div id="http-tab-cookie" class="hidden">
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head"><span>Set-Cookie Attributes</span><span class="tag purple">Security</span></div>
+                <div class="card-body">
+                  <div class="grid-form mb-12">
+                    <div class="field"><label for="ckName">Cookie Name</label><input id="ckName" type="text" value="session_id" /></div>
+                    <div class="field"><label for="ckSameSite">SameSite</label><select id="ckSameSite"><option>Strict</option><option selected>Lax</option><option>None</option></select></div>
+                    <div class="field"><label for="ckPath">Path</label><input id="ckPath" type="text" value="/" /></div>
+                    <div class="field"><label for="ckDomain">Domain (optional)</label><input id="ckDomain" type="text" placeholder="app.example.com" /></div>
+                    <div class="field"><label for="ckMaxAge">Max-Age (sec)</label><input id="ckMaxAge" type="number" value="86400" /></div>
+                  </div>
+                  <div class="chip-row mb-12">
+                    <label class="inline-lbl"><input type="checkbox" id="ckHttpOnly" checked /> HttpOnly</label>
+                    <label class="inline-lbl"><input type="checkbox" id="ckSecure" checked /> Secure</label>
+                  </div>
+                  <div class="code-block" id="ckHeaderOut"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Security Audit &amp; Cross-Site Matrix</span><span id="ckStatusTag" class="tag ok">Strong</span></div>
+                <div class="card-body">
+                  <div class="kv-list mb-12">
+                    <div><span>XSS Read Risk</span><code id="ckXss"></code></div>
+                    <div><span>CSRF Risk</span><code id="ckCsrf"></code></div>
+                    <div><span>Transport Safety</span><code id="ckHttps"></code></div>
+                  </div>
+                  <div id="ckWarnings"></div>
+                  <div class="table-wrap mt-12">
+                    <table class="mono-table">
+                      <thead><tr><th>REQUEST CONTEXT</th><th>SENT?</th><th>REASON</th></tr></thead>
+                      <tbody id="ckMatrixBody"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= LAB 6: BROWSER STORAGE ================= -->
+        <section class="view" id="view-storage">
+          <div class="view-head">
+            <div>
+              <h2>Browser Storage &amp; Lifecycle Comparator</h2>
+              <p>Compare capacity, persistence, sync/async behavior, HTTP transmission, Worker access, and security across all 6 browser storage APIs.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Feature Comparison Matrix</span><span class="tag">6 Storage Layers</span></div>
+            <div class="card-body tight">
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead>
+                    <tr>
+                      <th>API</th><th>CAPACITY</th><th>PERSISTENCE</th><th>SCOPE</th>
+                      <th>MODE</th><th>HTTP SENT</th><th>WORKERS</th><th>XSS RISK</th><th>BEST USE CASE</th>
+                    </tr>
+                  </thead>
+                  <tbody id="storageTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Live Read/Write Sandbox (localStorage &amp; sessionStorage)</span><span class="tag ok">Real Browser API</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label for="stTarget">Storage Engine</label><select id="stTarget"><option value="local">localStorage</option><option value="session">sessionStorage</option></select></div>
+                <div class="field"><label for="stKey">Key</label><input id="stKey" type="text" value="web_studio_demo" /></div>
+                <div class="field"><label for="stVal">Value</label><input id="stVal" type="text" value='{"theme":"dark","level":"pro"}' /></div>
+              </div>
+              <div class="row-gap mb-12">
+                <button id="stBtnSet" class="btn btn-run btn-sm">setItem()</button>
+                <button id="stBtnRemove" class="btn btn-warn btn-sm">removeItem()</button>
+                <button id="stBtnRefresh" class="btn btn-ghost btn-sm">Refresh View</button>
+              </div>
+              <div id="stDumpBox" class="box scroll-y" style="max-height:200px"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= LAB 7: CORE WEB VITALS ================= -->
+        <section class="view" id="view-vitals">
+          <div class="view-head">
+            <div>
+              <h2>Core Web Vitals &amp; Performance Budget Lab</h2>
+              <p>Tune <code>LCP</code>, <code>INP</code>, and <code>CLS</code> gauges using official Google thresholds and compute exact layout shift scores.</p>
+            </div>
+          </div>
+
+          <div class="grid-3" id="vitalsCards">
+            <div class="card">
+              <div class="card-head"><span>LCP &mdash; Largest Contentful Paint</span><span id="lcpBadge" class="tag ok">Good</span></div>
+              <div class="card-body">
+                <div class="kpi-value ok" id="lcpValue">2.1s</div>
+                <div class="small muted">Good &le; 2.5s &middot; Needs &le; 4.0s &middot; Poor &gt; 4.0s</div>
+                <div class="vital-gauge"><div class="vg-good" style="width:38.5%"></div><div class="vg-warn" style="width:23%"></div><div class="vg-poor" style="width:38.5%"></div><div class="vg-marker" id="lcpMarker"></div></div>
+                <input id="lcpSlider" type="range" min="0.5" max="6.5" step="0.1" value="2.1" style="width:100%" />
+                <ul class="small mt-12" id="lcpTips" style="padding-left:16px;margin:8px 0 0;color:var(--text-secondary)"></ul>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>INP &mdash; Interaction to Next Paint</span><span id="inpBadge" class="tag ok">Good</span></div>
+              <div class="card-body">
+                <div class="kpi-value ok" id="inpValue">140ms</div>
+                <div class="small muted">Good &le; 200ms &middot; Needs &le; 500ms &middot; Poor &gt; 500ms</div>
+                <div class="vital-gauge"><div class="vg-good" style="width:25%"></div><div class="vg-warn" style="width:37.5%"></div><div class="vg-poor" style="width:37.5%"></div><div class="vg-marker" id="inpMarker"></div></div>
+                <input id="inpSlider" type="range" min="20" max="800" step="10" value="140" style="width:100%" />
+                <ul class="small mt-12" id="inpTips" style="padding-left:16px;margin:8px 0 0;color:var(--text-secondary)"></ul>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>CLS &mdash; Cumulative Layout Shift</span><span id="clsBadge" class="tag ok">Good</span></div>
+              <div class="card-body">
+                <div class="kpi-value ok" id="clsValue">0.05</div>
+                <div class="small muted">Good &le; 0.1 &middot; Needs &le; 0.25 &middot; Poor &gt; 0.25</div>
+                <div class="vital-gauge"><div class="vg-good" style="width:20%"></div><div class="vg-warn" style="width:30%"></div><div class="vg-poor" style="width:50%"></div><div class="vg-marker" id="clsMarker"></div></div>
+                <input id="clsSlider" type="range" min="0" max="0.5" step="0.01" value="0.05" style="width:100%" />
+                <ul class="small mt-12" id="clsTips" style="padding-left:16px;margin:8px 0 0;color:var(--text-secondary)"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Interactive CLS Layout Shift Score Calculator</span><span class="tag indigo">impactFraction &times; distanceFraction</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field">
+                  <label for="clsImpact">impactFraction (<span id="clsImpactVal">0.50</span>)</label>
+                  <input id="clsImpact" type="range" min="0" max="1" step="0.05" value="0.50" />
+                </div>
+                <div class="field">
+                  <label for="clsDistance">distanceFraction (<span id="clsDistanceVal">0.15</span>)</label>
+                  <input id="clsDistance" type="range" min="0" max="1" step="0.05" value="0.15" />
+                </div>
+                <div class="kpi-card">
+                  <span class="kpi-label">Computed Shift Score</span>
+                  <span class="kpi-value ok" id="clsCalcOut">0.0750</span>
+                  <span class="kpi-sub" id="clsCalcRating">Good (&le; 0.10)</span>
+                </div>
+              </div>
+              <div class="small muted">Example: A late-loading banner pushes half the viewport (<code>impactFraction = 0.50</code>) down by 15% of viewport height (<code>distanceFraction = 0.15</code>) &rarr; shift score <code>0.0750</code>. Reserve space with <code>min-height</code> or <code>aspect-ratio</code>!</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= LAB 8: ACCESSIBILITY & CONTRAST ================= -->
+        <section class="view" id="view-a11y">
+          <div class="view-head">
+            <div>
+              <h2>Accessibility (a11y) &amp; WCAG 2.2 Contrast Checker</h2>
+              <p>Real relative luminance calculator <code>(L1 + 0.05) / (L2 + 0.05)</code>, Semantic HTML comparison, and ARIA keyboard cheat sheet.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>WCAG 2.1 / 2.2 Contrast Ratio Calculator</span><span id="a11yRatioTag" class="tag ok">4.54 : 1</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field">
+                    <label for="a11yFgText">Foreground (Text)</label>
+                    <div class="color-row">
+                      <input id="a11yFgPick" type="color" value="#f1f5f9" />
+                      <input id="a11yFgText" type="text" value="#f1f5f9" class="full-input" />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="a11yBgText">Background</label>
+                    <div class="color-row">
+                      <input id="a11yBgPick" type="color" value="#0f172a" />
+                      <input id="a11yBgText" type="text" value="#0f172a" class="full-input" />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chip-row mb-12">
+                  <button class="btn btn-xs btn-ghost" id="a11yBtnSwap">Swap Colors</button>
+                  <button class="chip muted" data-pair="#000000|#FFFFFF">Black / White (21:1)</button>
+                  <button class="chip muted" data-pair="#767676|#FFFFFF">#767676 / White (4.54:1)</button>
+                  <button class="chip muted" data-pair="#94a3b8|#0f172a">Muted Slate</button>
+                  <button class="chip muted" data-pair="#fbbf24|#ffffff">Low Contrast</button>
+                </div>
+
+                <div class="kpi-row mb-12">
+                  <div class="kpi-card"><span class="kpi-label">AA Normal (&ge;4.5)</span><span class="kpi-value ok" id="a11yAANorm">PASS</span></div>
+                  <div class="kpi-card"><span class="kpi-label">AA Large (&ge;3.0)</span><span class="kpi-value ok" id="a11yAALarge">PASS</span></div>
+                  <div class="kpi-card"><span class="kpi-label">AAA Normal (&ge;7.0)</span><span class="kpi-value ok" id="a11yAAANorm">PASS</span></div>
+                  <div class="kpi-card"><span class="kpi-label">AAA Large (&ge;4.5)</span><span class="kpi-value ok" id="a11yAAALarge">PASS</span></div>
+                </div>
+
+                <div id="a11yPreview" class="contrast-preview">
+                  <h3>Large Heading Preview (22px Bold)</h3>
+                  <p>Normal body copy (14px): Accessible contrast ensures every user — including people with low vision or on sunlit mobile screens — can read effortlessly.</p>
+                  <span style="font-family:var(--font-mono);font-size:12px" id="a11yLumMeta"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Semantic HTML vs Div-Soup</span><span class="tag ok">Best Practice</span></div>
+              <div class="card-body">
+                <div class="small muted">Avoid (no keyboard focus, no role, no landmark):</div>
+                <pre class="code-block" id="a11yBadCode" style="border-color:rgba(251,113,133,0.4)"></pre>
+                <div class="small muted mt-8">Prefer (native semantics, screen-reader ready):</div>
+                <pre class="code-block" id="a11yGoodCode" style="border-color:rgba(52,211,153,0.45)"></pre>
+                <div class="callout ok mt-8" id="a11yWhy"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>ARIA Roles &amp; Keyboard Navigation Cheat Sheet</span><span class="tag indigo">WAI-ARIA</span></div>
+            <div class="card-body tight">
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>ROLE / PATTERN</th><th>KEYBOARD</th><th>GUIDANCE</th></tr></thead>
+                  <tbody id="a11yAriaBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ================= TUTORIAL MODAL (18 LESSONS) ================= -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <span class="tag">WEB ACADEMY</span>
+          <h2>Web &amp; Browser Mastery (18 Lessons)</h2>
+        </div>
+        <div class="tut-head-right">
+          <span id="tutProgress" class="tab-meta">1 / 18</span>
+          <button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button>
+        </div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+            <button id="btnTutOpenLab" class="btn btn-run btn-sm">Open Live Lab</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SEARCHABLE REFERENCE MODAL ================= -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <span class="tag accent">REFERENCE</span>
+          <h2>Web, HTTP, CSS, JS, Vitals &amp; WCAG Cheat Sheet</h2>
+        </div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" class="ref-search" type="search" placeholder="Search HTTP, CORS, Cache-Control, :where(), INP, WCAG, closures..." />
+        <div class="btn-group" id="refCatBtns">
+          <button class="btn btn-xs btn-seg active" data-cat="All">All</button>
+          <button class="btn btn-xs btn-seg" data-cat="HTTP">HTTP</button>
+          <button class="btn btn-xs btn-seg" data-cat="CORS">CORS</button>
+          <button class="btn btn-xs btn-seg" data-cat="Caching">Caching</button>
+          <button class="btn btn-xs btn-seg" data-cat="HTML">HTML</button>
+          <button class="btn btn-xs btn-seg" data-cat="CSS">CSS</button>
+          <button class="btn btn-xs btn-seg" data-cat="Web APIs">Web APIs</button>
+          <button class="btn btn-xs btn-seg" data-cat="Vitals">Vitals</button>
+          <button class="btn btn-xs btn-seg" data-cat="a11y">a11y</button>
+          <button class="btn btn-xs btn-seg" data-cat="JS Quirks">JS Quirks</button>
+        </div>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ================= QUICK JUMP COMMAND PALETTE (Ctrl+K) ================= -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" class="pal-input" type="text" placeholder="Jump to lab, lesson, reference, or action... (Esc to close)" />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

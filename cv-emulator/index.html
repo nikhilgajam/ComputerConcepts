@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Computer Vision &amp; Image Processing Studio — Convolution, Canny, Otsu, Morphology, Warp, IoU/NMS, Harris, CNN &amp; ViT</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact CV-specific styles (shared theme ../dbms-emulator/css/styles.css stays unmodified) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 128px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+    .scene-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .file-btn { position: relative; overflow: hidden; }
+    .file-btn input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+    /* Pixel Canvases */
+    .cv-canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; background: #070a0f; border: 1px solid var(--border-strong); border-radius: 6px; image-rendering: pixelated; cursor: crosshair; }
+    .cv-canvas.smooth { image-rendering: auto; }
+    .canvas-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .canvas-cap { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted); margin-top: 5px; font-family: var(--font-mono); }
+    .stage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .stage-card { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+    .stage-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56,189,248,0.28); }
+    .stage-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 11.5px; font-weight: 600; color: #e2e8f0; }
+
+    /* Lab 1: 3x3 Kernel Matrix & Math Grid */
+    .kernel-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 246px; }
+    .kernel-grid input { width: 100%; text-align: center; font-family: var(--font-mono); font-size: 13px; font-weight: 700; padding: 7px 4px; color: #f8fafc; background: #090d14; border: 1px solid var(--border-strong); border-radius: 5px; }
+    .kernel-grid input:focus { border-color: var(--accent); }
+    .patch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; max-width: 270px; }
+    .patch-cell { border-radius: 4px; padding: 5px 4px; text-align: center; font-family: var(--font-mono); font-size: 10.5px; border: 1px solid var(--border-strong); line-height: 1.3; }
+    .patch-cell .pv { font-weight: 700; font-size: 11.5px; }
+    .patch-cell .pw { color: var(--amber); font-size: 9.8px; }
+    .patch-cell.oob { background: #06090e; border-style: dashed; color: var(--text-muted); }
+
+    /* Lab 4: Binary Morphology Grid */
+    .morph-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+    .morph-canvas { display: block; width: 100%; height: auto; background: #06090e; border: 1px solid var(--border-strong); border-radius: 6px; cursor: pointer; touch-action: none; }
+    .se-preview { display: inline-grid; gap: 2px; vertical-align: middle; background: #070a0f; padding: 4px; border: 1px solid var(--border); border-radius: 4px; }
+    .se-dot { width: 10px; height: 10px; border-radius: 2px; background: #162033; }
+    .se-dot.on { background: var(--accent); }
+
+    /* Lab 5: Matrix & Zoom Loupe */
+    .mat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; font-family: var(--font-mono); font-size: 11.2px; }
+    .mat3 div { background: #090d14; border: 1px solid var(--border); border-radius: 3px; padding: 4px 5px; text-align: right; color: #e2e8f0; }
+    .loupe-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .loupe-canvas { display: block; width: 100%; aspect-ratio: 1 / 1; max-width: 170px; margin: 0 auto; background: #070a0f; border: 1px solid var(--border-strong); border-radius: 6px; image-rendering: pixelated; }
+
+    /* Lab 6: Draggable IoU/NMS SVG */
+    .det-svg { width: 100%; height: auto; display: block; background: #070a0f; border: 1px solid var(--border-strong); border-radius: 6px; user-select: none; touch-action: none; }
+    .det-box-grp { cursor: grab; }
+    .det-box-grp:active { cursor: grabbing; }
+    .det-resize { cursor: nwse-resize; }
+    .iou-tbl { border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; width: 100%; }
+    .iou-tbl th, .iou-tbl td { border: 1px solid var(--border); padding: 4px 5px; text-align: center; }
+    .iou-tbl th { background: #101622; color: var(--text-muted); }
+
+    /* Lab 8: Pooling Grids */
+    .pool-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+    .pool-grid { display: inline-grid; gap: 2px; background: #070a0f; padding: 5px; border: 1px solid var(--border); border-radius: 6px; }
+    .pool-cell { width: 32px; height: 28px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 11px; border-radius: 3px; border: 1px solid var(--border); color: #e2e8f0; background: #0d1420; cursor: default; }
+    .pool-cell.hi { border-color: var(--amber); background: rgba(251,191,36,0.22); color: #fef3c7; font-weight: 700; }
+    .pool-cell.hi-max { border-color: var(--green); background: rgba(52,211,153,0.28); color: #ecfdf5; font-weight: 800; }
+    .pool-cell.out { width: 42px; height: 34px; cursor: pointer; background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.45); color: #bae6fd; font-weight: 700; }
+    .pool-cell.out:hover, .pool-cell.out.active { background: rgba(56,189,248,0.28); border-color: var(--accent); color: #f8fafc; }
+    .scroll-tbl { max-height: 260px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">CV</div>
+          <div class="brand-text">
+            <span class="brand-title">Computer Vision Studio</span>
+            <span class="brand-sub">Convolution, Canny, Otsu, Morphology, Warp, NMS, Harris &amp; ViT</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-center scene-bar">
+        <label class="inline-lbl" for="globalScene"><span>Scene</span>
+          <select id="globalScene"></select>
+        </label>
+        <label class="btn btn-ghost btn-sm file-btn" title="Process a local image offline via FileReader + Canvas">
+          &#128247; Upload Image
+          <input id="globalUpload" type="file" accept="image/*" />
+        </label>
+        <span class="tag indigo hidden" id="uploadBadge"></span>
+      </div>
+      <div class="topbar-right">
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Quick Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Spatial Filtering</div>
+        <button class="nav-item active" data-view="convolution"><span class="nav-icon">CONV</span><div><div class="nav-label">Convolution Kernel</div><div class="nav-sub">3&times;3 Filter &amp; Hover Math</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="canny"><span class="nav-icon">EDGE</span><div><div class="nav-label">Canny Edge Pipeline</div><div class="nav-sub">5-Stage Hysteresis</div></div><span class="nav-lvl">2</span></button>
+
+        <div class="sidebar-group-title">Intensity &amp; Shape</div>
+        <button class="nav-item" data-view="histogram"><span class="nav-icon">OTSU</span><div><div class="nav-label">Histogram &amp; Otsu</div><div class="nav-sub">Eq, CDF &amp; Threshold</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="morphology"><span class="nav-icon">MORP</span><div><div class="nav-label">Morphology &amp; CCL</div><div class="nav-sub">Erode, Dilate &amp; Blobs</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Geometry &amp; Vision</div>
+        <button class="nav-item" data-view="transforms"><span class="nav-icon">WARP</span><div><div class="nav-label">Geometric Transforms</div><div class="nav-sub">Affine, Homography, Interp</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="detection"><span class="nav-icon">NMS</span><div><div class="nav-label">IoU &amp; NMS Boxes</div><div class="nav-sub">Draggable Detection</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="harris"><span class="nav-icon">CORN</span><div><div class="nav-label">Harris Corners</div><div class="nav-sub">Structure Tensor &amp; Map</div></div><span class="nav-lvl">7</span></button>
+
+        <div class="sidebar-group-title">Deep Vision</div>
+        <button class="nav-item" data-view="cnnvsvit"><span class="nav-icon">ViT</span><div><div class="nav-label">CNN Pool vs ViT</div><div class="nav-sub">RF, Patches &amp; O(N&sup2;)</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>&ndash;<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> opens Jump, <span class="kbd">?</span> opens Reference, <span class="kbd">Esc</span> closes modals. Upload runs 100% offline client-side.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ================= LAB 1: CONVOLUTION ================= -->
+        <div class="view active" id="view-convolution">
+          <div class="view-head">
+            <div>
+              <h2>Convolution Kernel &amp; Spatial Filter</h2>
+              <p>Live 2D cross-correlation on <code>&lt;canvas&gt;</code> with editable 3&times;3 weights, normalization, border handling, and hover/click weighted-sum math.</p>
+            </div>
+            <div class="view-actions">
+              <span class="tag ok" id="convKernelTag">Sum: 1 &bull; &divide;1</span>
+              <button class="btn btn-ghost btn-sm" id="convResetBtn">Reset Identity</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Input &amp; Filtered Output</span>
+                <span class="muted small mono" id="convCoordTag">Hover or click any pixel to inspect 3&times;3 math</span>
+              </div>
+              <div class="card-body">
+                <div class="canvas-pair">
+                  <div>
+                    <canvas id="convInCanvas" class="cv-canvas" width="240" height="180"></canvas>
+                    <div class="canvas-cap"><span>INPUT (240&times;180)</span><span id="convInPx">RGB(&mdash;)</span></div>
+                  </div>
+                  <div>
+                    <canvas id="convOutCanvas" class="cv-canvas" width="240" height="180"></canvas>
+                    <div class="canvas-cap"><span>CONVOLVED OUTPUT</span><span id="convOutPx">RGB(&mdash;)</span></div>
+                  </div>
+                </div>
+                <div class="callout mt-12" id="convDescBox"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Editable 3&times;3 Kernel &amp; Controls</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:11px;">
+                <div class="field">
+                  <label for="convPreset">Kernel Preset (9)</label>
+                  <select id="convPreset"></select>
+                </div>
+                <div class="kernel-grid" id="convMatrixInputs"></div>
+                <div class="ctrl-row">
+                  <label class="check-row"><input type="checkbox" id="convNormalize" checked /> Normalize (&divide; sum)</label>
+                  <label class="check-row"><input type="checkbox" id="convAbsMode" /> |Magnitude|</label>
+                </div>
+                <div class="grid-form">
+                  <div class="field">
+                    <label for="convBias">Bias Offset</label>
+                    <input id="convBias" type="number" min="-255" max="255" step="1" value="0" />
+                  </div>
+                  <div class="field">
+                    <label for="convBorder">Border Mode</label>
+                    <select id="convBorder">
+                      <option value="clamp">Clamp / Replicate</option>
+                      <option value="mirror">Mirror / Reflect</option>
+                      <option value="zero">Zero-Pad</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="card" style="background:#090d14;">
+                  <div class="card-head"><span>3&times;3 Math Readout</span><span class="tag accent" id="convLockTag">Hover</span></div>
+                  <div class="card-body tight">
+                    <div class="patch-grid" id="convPatchGrid"></div>
+                    <div class="box mt-8 small" id="convFormulaBox"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 2: CANNY ================= -->
+        <div class="view" id="view-canny">
+          <div class="view-head">
+            <div>
+              <h2>Canny Edge Detection Pipeline</h2>
+              <p>All 5 real stages computed client-side: <code>Gray &rarr; 5&times;5 Gaussian &rarr; Sobel |&nabla;I|,&theta; &rarr; NMS &rarr; Hysteresis</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm" id="cannyPresetCrisp">Crisp (35 / 95)</button>
+              <button class="btn btn-ghost btn-sm" id="cannyPresetStrict">Strict (75 / 160)</button>
+              <button class="btn btn-ghost btn-sm" id="cannyPresetLoose">Loose (15 / 50)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field">
+                <label for="cannyLow"><span>Low Threshold (T_low)</span><strong id="cannyLowVal">35</strong></label>
+                <input id="cannyLow" type="range" min="1" max="200" value="35" />
+              </div>
+              <div class="slider-field">
+                <label for="cannyHigh"><span>High Threshold (T_high)</span><strong id="cannyHighVal">95</strong></label>
+                <input id="cannyHigh" type="range" min="5" max="250" value="95" />
+              </div>
+              <div class="chip-row">
+                <span class="chip ok">Cyan/White = Strong</span>
+                <span class="chip warn">Amber = Rescued Weak</span>
+                <span class="chip err">Rose = Dropped Weak</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="cannyKpis"></div>
+
+          <div class="stage-grid">
+            <div class="stage-card" data-stage="gray">
+              <div class="stage-head"><span>1. Grayscale (Y)</span><span class="tag">Luma</span></div>
+              <canvas id="cannyGray" class="cv-canvas" width="240" height="180"></canvas>
+            </div>
+            <div class="stage-card" data-stage="smooth">
+              <div class="stage-head"><span>2. 5&times;5 Gaussian</span><span class="tag">&divide;159</span></div>
+              <canvas id="cannySmooth" class="cv-canvas" width="240" height="180"></canvas>
+            </div>
+            <div class="stage-card" data-stage="grad">
+              <div class="stage-head"><span>3. Sobel |&nabla;I| &amp; Angle</span><span class="tag purple">&theta; Hue</span></div>
+              <canvas id="cannyGrad" class="cv-canvas" width="240" height="180"></canvas>
+            </div>
+            <div class="stage-card" data-stage="nms">
+              <div class="stage-head"><span>4. NMS Thinning</span><span class="tag warn">1px</span></div>
+              <canvas id="cannyNms" class="cv-canvas" width="240" height="180"></canvas>
+            </div>
+            <div class="stage-card active" data-stage="edges">
+              <div class="stage-head"><span>5. Hysteresis Edges</span><span class="tag ok">BFS</span></div>
+              <canvas id="cannyEdges" class="cv-canvas" width="240" height="180"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Active Stage Preview (Large)</span><span class="muted small">Click any stage card above to enlarge</span></div>
+            <div class="card-body">
+              <div class="canvas-pair">
+                <div>
+                  <canvas id="cannyZoomOut" class="cv-canvas" width="240" height="180"></canvas>
+                  <div class="canvas-cap"><span id="cannyZoomTitle">STAGE 5: HYSTERESIS EDGES</span><span id="cannyZoomMeta"></span></div>
+                </div>
+                <div class="callout ok" id="cannyExplain" style="align-self:center;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 3: HISTOGRAM & OTSU ================= -->
+        <div class="view" id="view-histogram">
+          <div class="view-head">
+            <div>
+              <h2>Histogram, Equalization &amp; Exact Otsu Thresholding</h2>
+              <p>Inspect RGB/Grayscale distributions, contrast stretch, CDF equalization, and exact <code>&sigma;&sup2;_b(t)</code> maximization.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm" id="histLoadBimodal">Load Bimodal Scene</button>
+              <button class="btn btn-ghost btn-sm" id="histLoadHaze">Load Haze Scene</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group" id="histModeGroup">
+                <button class="btn btn-sm btn-seg active" data-mode="original">Original</button>
+                <button class="btn btn-sm btn-seg" data-mode="stretch">Contrast Stretch</button>
+                <button class="btn btn-sm btn-seg" data-mode="equalize">Histogram Equalize</button>
+                <button class="btn btn-sm btn-seg" data-mode="threshold">Binary Threshold</button>
+              </div>
+              <label class="check-row"><input type="checkbox" id="histShowRGB" checked /> RGB Overlay</label>
+              <div class="slider-field" style="max-width:260px;">
+                <label for="histThresh"><span>Manual Threshold (T)</span><strong id="histThreshVal">128</strong></label>
+                <input id="histThresh" type="range" min="0" max="255" value="128" />
+              </div>
+              <button class="btn btn-run btn-sm" id="histSnapOtsu">Snap to Otsu T*</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="histKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Input vs Processed Output</span><span class="tag" id="histModeTag">Original</span></div>
+              <div class="card-body">
+                <div class="canvas-pair">
+                  <div>
+                    <canvas id="histInCanvas" class="cv-canvas smooth" width="240" height="180"></canvas>
+                    <div class="canvas-cap"><span>SOURCE IMAGE</span><span id="histSrcRange"></span></div>
+                  </div>
+                  <div>
+                    <canvas id="histOutCanvas" class="cv-canvas smooth" width="240" height="180"></canvas>
+                    <div class="canvas-cap"><span id="histOutLabel">OUTPUT</span><span id="histOutMeta"></span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Luminance / RGB Histogram &amp; CDF Curve</span><span class="muted small mono">Dashed amber = Otsu T*</span></div>
+              <div class="card-body tight">
+                <svg id="histSvg" class="svg-box" viewBox="0 0 520 220"></svg>
+                <div class="canvas-cap"><span>0 (Black) &rarr; 255 (White)</span><span>Cyan curve = Equalization CDF</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Exact Otsu Between-Class Variance &sigma;&sup2;_b(t)</span><span class="tag ok" id="otsuSummaryTag"></span></div>
+            <div class="card-body tight">
+              <svg id="otsuSvg" class="svg-box" viewBox="0 0 920 190"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 4: MORPHOLOGY & CCL ================= -->
+        <div class="view" id="view-morphology">
+          <div class="view-head">
+            <div>
+              <h2>Morphological Operations &amp; Connected Components</h2>
+              <p>Paint directly on the <code>32&times;24</code> binary mask, apply structuring elements, and inspect exact Union-Find component labeling.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm" data-morph-preset="noisy">Noisy Specks</button>
+              <button class="btn btn-ghost btn-sm" data-morph-preset="pinholes">Pinholes</button>
+              <button class="btn btn-ghost btn-sm" data-morph-preset="touching">Touching Blobs</button>
+              <button class="btn btn-danger btn-sm" id="morphClear">Clear</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group" id="morphOpGroup">
+                <button class="btn btn-sm btn-seg active" data-op="identity">Identity</button>
+                <button class="btn btn-sm btn-seg" data-op="erode">Erode (&ominus;)</button>
+                <button class="btn btn-sm btn-seg" data-op="dilate">Dilate (&oplus;)</button>
+                <button class="btn btn-sm btn-seg" data-op="open">Opening</button>
+                <button class="btn btn-sm btn-seg" data-op="close">Closing</button>
+                <button class="btn btn-sm btn-seg" data-op="gradient">Gradient</button>
+              </div>
+              <label class="inline-lbl" for="morphSE"><span>Structuring Element</span>
+                <select id="morphSE">
+                  <option value="cross3">3&times;3 Cross</option>
+                  <option value="square3" selected>3&times;3 Square</option>
+                  <option value="disk5">5&times;5 Disk</option>
+                </select>
+              </label>
+              <div id="morphSePreview" class="se-preview"></div>
+              <label class="inline-lbl" for="morphConn"><span>CCL</span>
+                <select id="morphConn">
+                  <option value="4">4-connected</option>
+                  <option value="8" selected>8-connected</option>
+                </select>
+              </label>
+              <label class="check-row"><input type="checkbox" id="morphShowBoxes" checked /> Bounding Boxes</label>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="morphKpis"></div>
+
+          <div class="morph-wrap">
+            <div class="card">
+              <div class="card-head"><span>Input Binary Mask (Click / Drag to Paint)</span><button class="btn btn-xs btn-run" id="morphApplyToIn">Commit Output &rarr; Input</button></div>
+              <div class="card-body tight">
+                <canvas id="morphInCanvas" class="morph-canvas" width="512" height="384"></canvas>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Output + Union-Find CCL Labels</span><span class="tag ok" id="morphOpTag">Identity</span></div>
+              <div class="card-body tight">
+                <canvas id="morphOutCanvas" class="morph-canvas" width="512" height="384"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Connected Component Stats Table</span><span class="muted small mono" id="morphConnTag"></span></div>
+            <div class="card-body tight scroll-tbl">
+              <table class="mono-table">
+                <thead><tr><th>ID</th><th class="num">Area (px)</th><th>BBox (x0, y0 &rarr; x1, y1)</th><th class="num">Centroid (cx, cy)</th></tr></thead>
+                <tbody id="morphStatsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 5: GEOMETRIC TRANSFORMS ================= -->
+        <div class="view" id="view-transforms">
+          <div class="view-head">
+            <div>
+              <h2>Geometric Transforms &amp; Interpolation</h2>
+              <p>Real inverse-mapped <code>3&times;3</code> Affine + Perspective Homography warp comparing Nearest-Neighbor vs Bilinear resampling.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm" id="tfPresetRotate">Rotate 18&deg;</button>
+              <button class="btn btn-ghost btn-sm" id="tfPresetShear">Shear</button>
+              <button class="btn btn-ghost btn-sm" id="tfPresetPersp">Perspective Tilt</button>
+              <button class="btn btn-ghost btn-sm" id="tfPresetReset">Reset</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Side-by-Side Inverse Warp (Click to Move Zoom Loupe)</span><span class="tag accent" id="tfLoupeCoord">Loupe: (120, 90)</span></div>
+              <div class="card-body">
+                <div class="canvas-pair">
+                  <div>
+                    <canvas id="tfNearestCanvas" class="cv-canvas" width="240" height="180"></canvas>
+                    <div class="canvas-cap"><span>NEAREST-NEIGHBOR</span><span>Fast, jagged diagonals</span></div>
+                  </div>
+                  <div>
+                    <canvas id="tfBilinearCanvas" class="cv-canvas smooth" width="240" height="180"></canvas>
+                    <div class="canvas-cap"><span>BILINEAR (4-TAP)</span><span>Smooth sub-pixel blend</span></div>
+                  </div>
+                </div>
+                <div class="loupe-pair mt-12">
+                  <div style="text-align:center;">
+                    <canvas id="tfLoupeNearest" class="loupe-canvas" width="24" height="24"></canvas>
+                    <div class="muted small mono mt-8">Nearest 24&times;24 Zoom</div>
+                  </div>
+                  <div style="text-align:center;">
+                    <canvas id="tfLoupeBilinear" class="loupe-canvas" width="24" height="24"></canvas>
+                    <div class="muted small mono mt-8">Bilinear 24&times;24 Zoom</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Transform Parameters &amp; 3&times;3 Matrices</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:9px;">
+                <div class="slider-field"><label for="tfRot"><span>Rotation (deg)</span><strong id="tfRotVal">18&deg;</strong></label><input id="tfRot" type="range" min="-180" max="180" step="1" value="18" /></div>
+                <div class="grid-form">
+                  <div class="slider-field"><label for="tfSx"><span>Scale X</span><strong id="tfSxVal">1.00</strong></label><input id="tfSx" type="range" min="0.4" max="2.0" step="0.05" value="1.0" /></div>
+                  <div class="slider-field"><label for="tfSy"><span>Scale Y</span><strong id="tfSyVal">1.00</strong></label><input id="tfSy" type="range" min="0.4" max="2.0" step="0.05" value="1.0" /></div>
+                </div>
+                <div class="grid-form">
+                  <div class="slider-field"><label for="tfShx"><span>Shear X</span><strong id="tfShxVal">0.00</strong></label><input id="tfShx" type="range" min="-0.8" max="0.8" step="0.05" value="0" /></div>
+                  <div class="slider-field"><label for="tfShy"><span>Shear Y</span><strong id="tfShyVal">0.00</strong></label><input id="tfShy" type="range" min="-0.8" max="0.8" step="0.05" value="0" /></div>
+                </div>
+                <div class="grid-form">
+                  <div class="slider-field"><label for="tfTx"><span>Translate X</span><strong id="tfTxVal">0</strong></label><input id="tfTx" type="range" min="-80" max="80" step="1" value="0" /></div>
+                  <div class="slider-field"><label for="tfTy"><span>Translate Y</span><strong id="tfTyVal">0</strong></label><input id="tfTy" type="range" min="-60" max="60" step="1" value="0" /></div>
+                </div>
+                <div class="grid-form">
+                  <div class="slider-field"><label for="tfPx"><span>Homography px</span><strong id="tfPxVal">0.0000</strong></label><input id="tfPx" type="range" min="-0.003" max="0.003" step="0.0002" value="0" /></div>
+                  <div class="slider-field"><label for="tfPy"><span>Homography py</span><strong id="tfPyVal">0.0000</strong></label><input id="tfPy" type="range" min="-0.003" max="0.003" step="0.0002" value="0" /></div>
+                </div>
+                <div class="small muted mono">Forward Matrix M (src &rarr; dst)</div>
+                <div class="mat3" id="tfMatFwd"></div>
+                <div class="small muted mono">Inverse Matrix M<sup>&minus;1</sup> (used for sampling)</div>
+                <div class="mat3" id="tfMatInv"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 6: IoU & NMS ================= -->
+        <div class="view" id="view-detection">
+          <div class="view-head">
+            <div>
+              <h2>Object Detection: IoU &amp; Non-Maximum Suppression</h2>
+              <p>Drag bounding boxes or resize bottom-right handles directly. Watch exact <code>IoU = Area(A&cap;B) / Area(A&cup;B)</code> and greedy NMS update live.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm" id="detPresetStreet">Street Scene</button>
+              <button class="btn btn-ghost btn-sm" id="detPresetCrowd">Close Crowd</button>
+              <button class="btn btn-accent btn-sm" id="detAddBox">+ Add Box</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field">
+                <label for="detConf"><span>Confidence Threshold (T_conf)</span><strong id="detConfVal">0.25</strong></label>
+                <input id="detConf" type="range" min="0" max="1" step="0.01" value="0.25" />
+              </div>
+              <div class="slider-field">
+                <label for="detIou"><span>NMS IoU Threshold (T_nms)</span><strong id="detIouVal">0.45</strong></label>
+                <input id="detIou" type="range" min="0.05" max="0.95" step="0.01" value="0.45" />
+              </div>
+              <div class="chip-row">
+                <span class="chip ok">Solid = Kept</span>
+                <span class="chip err">Dashed = NMS Suppressed</span>
+                <span class="chip muted">Faint = Low Conf</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="detKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Interactive Detection Canvas (600&times;360)</span><span class="muted small mono" id="detDragHint">Drag box to move &bull; drag corner dot to resize</span></div>
+              <div class="card-body tight">
+                <svg id="detSvg" class="det-svg" viewBox="0 0 600 360"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Greedy NMS Trace</span><span class="tag ok" id="detOrderTag">Sorted by Score</span></div>
+              <div class="card-body tight scroll-tbl">
+                <table class="mono-table">
+                  <thead><tr><th>Box</th><th>Class</th><th class="num">Score</th><th>Status</th><th></th></tr></thead>
+                  <tbody id="detTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Exact Pairwise IoU Matrix</span><span class="muted small mono">Highlighted cells &ge; T_nms</span></div>
+            <div class="card-body tight table-wrap" id="detMatrixWrap"></div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 7: HARRIS CORNERS ================= -->
+        <div class="view" id="view-harris">
+          <div class="view-head">
+            <div>
+              <h2>Feature Detection: Harris Corner Response</h2>
+              <p>Computes the structure tensor <code>M</code> and corner measure <code>R = det(M) &minus; k&middot;trace(M)&sup2;</code> with spatial NMS markers.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm" id="harrisSceneHouse">House</button>
+              <button class="btn btn-ghost btn-sm" id="harrisSceneCheck">Checkerboard</button>
+              <button class="btn btn-ghost btn-sm" id="harrisSceneShapes">Shapes</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field">
+                <label for="harrisK"><span>Sensitivity (k)</span><strong id="harrisKVal">0.04</strong></label>
+                <input id="harrisK" type="range" min="0.01" max="0.12" step="0.005" value="0.04" />
+              </div>
+              <div class="slider-field">
+                <label for="harrisThresh"><span>Threshold Ratio (&times; max R)</span><strong id="harrisThreshVal">0.04</strong></label>
+                <input id="harrisThresh" type="range" min="0.005" max="0.30" step="0.005" value="0.04" />
+              </div>
+              <div class="slider-field">
+                <label for="harrisRad"><span>NMS Radius (px)</span><strong id="harrisRadVal">6</strong></label>
+                <input id="harrisRad" type="range" min="2" max="18" step="1" value="6" />
+              </div>
+              <label class="check-row"><input type="checkbox" id="harrisShowMarkers" checked /> Corner Crosshairs</label>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="harrisKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Detected Corners Overlay</span><span class="tag ok" id="harrisCountTag"></span></div>
+              <div class="card-body tight">
+                <canvas id="harrisOverlayCanvas" class="cv-canvas smooth" width="240" height="180"></canvas>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Harris Response Heatmap (R)</span><span class="muted small mono">Amber = Corner &bull; Cyan = Edge &bull; Dark = Flat</span></div>
+              <div class="card-body tight">
+                <canvas id="harrisHeatCanvas" class="cv-canvas smooth" width="240" height="180"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Top 12 Detected Corners (Sorted by R)</span></div>
+            <div class="card-body tight table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>#</th><th class="num">x</th><th class="num">y</th><th class="num">Response R</th><th class="num">% of max R</th></tr></thead>
+                <tbody id="harrisTopBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 8: CNN vs ViT ================= -->
+        <div class="view" id="view-cnnvsvit">
+          <div class="view-head">
+            <div>
+              <h2>CNN Pooling, Receptive Fields &amp; ViT Patch Splitting</h2>
+              <p>Compare local convolutional feature aggregation (<code>MaxPool/AvgPool</code>, <code>RF</code>) against global Vision Transformer patch tokens &amp; <code>O(N&sup2;)</code> attention.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Interactive 2D Pooling (8&times;8 Feature Map)</span>
+                <div class="row-gap">
+                  <select id="poolMode"><option value="max">MaxPool</option><option value="avg">AvgPool</option></select>
+                  <select id="poolSize"><option value="2" selected>2&times;2</option><option value="3">3&times;3</option></select>
+                  <select id="poolStride"><option value="1">s=1</option><option value="2" selected>s=2</option></select>
+                  <button class="btn btn-xs btn-ghost" id="poolRandomBtn">Reseed</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="pool-wrap">
+                  <div>
+                    <div class="muted small mono mb-8">Input 8&times;8</div>
+                    <div id="poolInGrid" class="pool-grid"></div>
+                  </div>
+                  <div class="mono muted" style="font-size:20px;">&rarr;</div>
+                  <div>
+                    <div class="muted small mono mb-8" id="poolOutLabel">Output 4&times;4</div>
+                    <div id="poolOutGrid" class="pool-grid"></div>
+                  </div>
+                </div>
+                <div class="callout mt-12 small" id="poolFormulaNote">Hover or click any output cell to highlight its receptive window in the 8&times;8 input.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>CNN Receptive Field Stack</span>
+                <select id="cnnArchPreset">
+                  <option value="vgg">VGG-style (Stacked 3&times;3)</option>
+                  <option value="alex">Classic 7&times;7 / 5&times;5 Strided</option>
+                  <option value="tiny">Compact 4-Layer Classifier</option>
+                </select>
+              </div>
+              <div class="card-body tight">
+                <div class="scroll-tbl">
+                  <table class="mono-table">
+                    <thead><tr><th>Layer</th><th>k/s/p</th><th class="num">Output</th><th class="num">RF</th><th class="num">Jump</th><th class="num">Params</th></tr></thead>
+                    <tbody id="cnnTraceBody"></tbody>
+                  </table>
+                </div>
+                <div class="card-foot" id="cnnSummaryFoot"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Vision Transformer (ViT) Patch Tokenization Visualizer</span>
+              <span class="tag purple" id="vitTag">14&times;14 = 196 patches</span>
+            </div>
+            <div class="card-body">
+              <div class="ctrl-row mb-12">
+                <label class="inline-lbl" for="vitImgSize"><span>Image Size</span>
+                  <select id="vitImgSize">
+                    <option value="128">128&times;128</option>
+                    <option value="224" selected>224&times;224 (ViT-B)</option>
+                    <option value="384">384&times;384</option>
+                  </select>
+                </label>
+                <label class="inline-lbl" for="vitPatchSize"><span>Patch Size (P)</span>
+                  <select id="vitPatchSize">
+                    <option value="8">8&times;8</option>
+                    <option value="14">14&times;14</option>
+                    <option value="16" selected>16&times;16 (Standard)</option>
+                    <option value="32">32&times;32</option>
+                  </select>
+                </label>
+                <label class="inline-lbl" for="vitEmbed"><span>Embed Dim (D)</span>
+                  <select id="vitEmbed">
+                    <option value="384">384 (ViT-S)</option>
+                    <option value="768" selected>768 (ViT-B)</option>
+                    <option value="1024">1024 (ViT-L)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="kpi-row mb-12" id="vitKpis"></div>
+              <div class="grid-2">
+                <div>
+                  <svg id="vitSvg" class="svg-box" viewBox="0 0 540 250"></svg>
+                </div>
+                <div>
+                  <svg id="vitCostSvg" class="svg-box" viewBox="0 0 460 250"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; Computer Vision Academy</h2><span class="tag ok">18 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 18</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? Computer Vision Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter convolution, Canny, Otsu, morphology, homography, IoU, NMS, Harris, ViT..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any CV lab, tutorial lesson, or formula..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

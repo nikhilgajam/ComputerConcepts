@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concurrency &amp; Distributed Theory Studio — Interactive Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Concurrency Studio-specific micro styles */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #090d14; color: var(--text-muted); }
+    .preset-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .thread-col { background: #0a0f18; border: 1px solid var(--border-strong); border-radius: 7px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .thread-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+    .op-line { font-family: var(--font-mono); font-size: 12px; padding: 6px 9px; border-radius: 5px; border: 1px solid var(--border); background: #0e1420; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .op-line.done { border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.08); color: #a7f3d0; }
+    .op-line.curr { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); color: #f8fafc; box-shadow: 0 0 0 1px rgba(56,189,248,0.28); }
+    .op-line.blocked { border-color: var(--rose); background: rgba(251, 113, 133, 0.12); color: #fecdd3; }
+    .shared-mem-pill { font-family: var(--font-mono); font-size: 20px; font-weight: 800; color: #f8fafc; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--accent); background: rgba(56, 189, 248, 0.1); display: inline-flex; align-items: center; gap: 10px; }
+    .shared-mem-pill.err { border-color: var(--rose); background: var(--rose-dim); color: #fecdd3; }
+    .shared-mem-pill.ok { border-color: var(--green); background: var(--green-dim); color: #a7f3d0; }
+    .node-card { background: #0a0f18; border: 1px solid var(--border-strong); border-radius: 7px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
+    .node-card.blocking { border-color: var(--rose); background: rgba(251, 113, 133, 0.08); }
+    .node-card.ok { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.06); }
+    .node-card.warn { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.06); }
+    .stack-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border-radius: 6px; border: 1px dashed var(--border-strong); background: #070a0f; }
+    .stack-node { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 5px; border: 1px solid var(--accent); background: var(--accent-dim); color: #f8fafc; }
+    .stack-node.danger { border-color: var(--rose); background: var(--rose-dim); color: #fecdd3; }
+    .stack-node.freed { border-color: rgba(251, 191, 36, 0.5); background: var(--amber-dim); color: #fde68a; }
+    .outcome-card { border: 1px solid var(--border-strong); background: #0a0f18; border-radius: 7px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+    .outcome-card:hover { border-color: var(--accent); }
+    .outcome-card.impossible { opacity: 0.45; cursor: default; }
+    .outcome-card.anomaly { border-color: var(--rose); background: rgba(251, 113, 133, 0.1); }
+    .outcome-card.selected { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.4); border-color: var(--accent); }
+    .log-list { display: flex; flex-direction: column; gap: 4px; font-family: var(--font-mono); font-size: 11.4px; max-height: 210px; overflow-y: auto; }
+    .log-item { padding: 4px 8px; border-radius: 4px; background: #090d14; border-left: 2px solid var(--border-strong); color: var(--text-secondary); }
+    .log-item.ok { border-left-color: var(--green); }
+    .log-item.err { border-left-color: var(--rose); }
+    .log-item.warn { border-left-color: var(--amber); }
+    .log-item.info { border-left-color: var(--accent); }
+    .replica-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .law-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; border: 1px solid var(--green); color: var(--green); background: var(--green-dim); }
+    .law-pill.fail { border-color: var(--rose); color: var(--rose); background: var(--rose-dim); }
+    .clock-event-node { cursor: pointer; }
+    .clock-event-node:hover circle { stroke: #f8fafc; stroke-width: 2.6; }
+    .slot-box { width: 42px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; border: 1px dashed var(--border-strong); color: var(--text-muted); background: #090d14; }
+    .slot-box.used { border-style: solid; border-color: var(--accent); background: var(--accent-dim); color: #f8fafc; }
+    .slot-box.writer { border-style: solid; border-color: var(--rose); background: var(--rose-dim); color: #fecdd3; }
+    .slot-box.ready { border-style: solid; border-color: var(--green); background: var(--green-dim); color: #a7f3d0; }
+    .law-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .partition-bar { padding: 7px 11px; border-radius: 6px; font-family: var(--font-mono); font-size: 11.5px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--green); background: var(--green-dim); color: #a7f3d0; }
+    .partition-bar.split { border-color: var(--rose); background: var(--rose-dim); color: #fecdd3; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">CNC</div>
+          <div class="brand-text">
+            <span class="brand-title">Concurrency &amp; Distributed Studio</span>
+            <span class="brand-sub">Threads, Atomics, Memory Models, Clocks &amp; CRDTs</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <button id="btnPalette" class="btn btn-ghost btn-sm">Quick Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Shared-Memory Concurrency</div>
+        <button class="nav-item active" data-view="race"><span class="nav-icon">01</span><div><div class="nav-label">Race &amp; Interleavings</div><div class="nav-sub">Step T1/T2 &amp; all outcomes</div></div><span class="nav-lvl">BEG</span></button>
+        <button class="nav-item" data-view="cas"><span class="nav-icon">02</span><div><div class="nav-label">Atomics, CAS &amp; ABA</div><div class="nav-sub">Retry loops &amp; tagged ptrs</div></div><span class="nav-lvl">ADV</span></button>
+        <button class="nav-item" data-view="memmodel"><span class="nav-icon">03</span><div><div class="nav-label">CPU Memory Models</div><div class="nav-sub">SC vs x86 TSO vs ARM Weak</div></div><span class="nav-lvl">EXP</span></button>
+        <button class="nav-item" data-view="models"><span class="nav-icon">04</span><div><div class="nav-label">Concurrency Models</div><div class="nav-sub">OS, Async, M:N, Actors</div></div><span class="nav-lvl">INT</span></button>
+        <button class="nav-item" data-view="sync"><span class="nav-icon">05</span><div><div class="nav-label">Sync &amp; Deadlocks</div><div class="nav-sub">Barrier, RW, Sem &amp; order</div></div><span class="nav-lvl">INT</span></button>
+
+        <div class="sidebar-group-title">Distributed Theory</div>
+        <button class="nav-item" data-view="clocks"><span class="nav-icon">06</span><div><div class="nav-label">Lamport &amp; Vector Clocks</div><div class="nav-sub">Space-time &amp; happens-before</div></div><span class="nav-lvl">ADV</span></button>
+        <button class="nav-item" data-view="tx"><span class="nav-icon">07</span><div><div class="nav-label">2PC vs Saga Pattern</div><div class="nav-sub">Blocking crash vs undo</div></div><span class="nav-lvl">ADV</span></button>
+        <button class="nav-item" data-view="crdt"><span class="nav-icon">08</span><div><div class="nav-label">CRDTs Merge Lab</div><div class="nav-sub">Offline edits &amp; lattice laws</div></div><span class="nav-lvl">EXP</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> quick jump, <span class="kbd">Esc</span> close modal.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- =================== 1. RACE & INTERLEAVINGS =================== -->
+        <div class="view active" id="view-race">
+          <div class="view-head">
+            <div>
+              <h2>Race Condition &amp; Interleaving Explorer</h2>
+              <p>Step threads manually to trigger lost updates &amp; double-spends, then inspect <strong>every possible final interleaving</strong> via exact DFS.</p>
+            </div>
+            <div class="preset-bar" id="racePresets"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="raceTitle">Lost Update (counter++)</span>
+              <span id="raceStatusTag" class="tag warn">RACE POSSIBLE</span>
+            </div>
+            <div class="card-body">
+              <p id="raceDesc" class="muted small mt-0 mb-12"></p>
+              <div class="row-gap mb-12" style="justify-content:space-between;">
+                <div class="shared-mem-pill" id="raceSharedPill">counter = 0</div>
+                <div class="row-gap">
+                  <button id="btnRaceStep1" class="btn btn-accent btn-sm">Step T1 &rarr;</button>
+                  <button id="btnRaceStep2" class="btn btn-run btn-sm">Step T2 &rarr;</button>
+                  <button id="btnRaceRand" class="btn btn-warn btn-sm">Random Interleaving</button>
+                  <button id="btnRaceReset" class="btn btn-ghost btn-sm">Reset</button>
+                </div>
+              </div>
+              <div class="grid-2" id="raceThreads"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Exact Interleaving Outcome Distribution</span><span id="raceTotalTag" class="tag indigo">20 paths</span></div>
+              <div class="card-body" id="raceOutcomes"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Execution Trace</span><span id="raceTraceCount" class="tag">0 steps</span></div>
+              <div class="card-body">
+                <div class="log-list" id="raceTraceLog"></div>
+                <div class="mt-12" id="raceSamplePaths"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 2. LOCK-FREE ATOMICS, CAS & ABA =================== -->
+        <div class="view" id="view-cas">
+          <div class="view-head">
+            <div>
+              <h2>Lock-Free Atomics, CAS &amp; ABA Problem Lab</h2>
+              <p>Compare <strong>CAS retry loops</strong>, <strong>wait-free Atomic FAA</strong>, and <strong>Spinlocks</strong> — then step through classic <strong>ABA stack corruption</strong>.</p>
+            </div>
+            <div class="subtabs" id="casTabs">
+              <button class="subtab-btn active" data-castab="loop">CAS / FAA / Spinlock</button>
+              <button class="subtab-btn" data-castab="aba">ABA Problem Walkthrough</button>
+            </div>
+          </div>
+
+          <div id="casLoopPane">
+            <div class="card mb-12">
+              <div class="card-head">
+                <div class="btn-group" id="casModeBtns">
+                  <button class="btn btn-sm btn-seg active" data-casmode="cas">CAS Retry Loop</button>
+                  <button class="btn btn-sm btn-seg" data-casmode="faa">Atomic FAA (Wait-Free)</button>
+                  <button class="btn btn-sm btn-seg" data-casmode="spinlock">Spinlock (TAS)</button>
+                </div>
+                <div class="row-gap">
+                  <label class="inline-lbl">Threads:
+                    <select id="casThreadCount">
+                      <option value="2">2</option>
+                      <option value="3" selected>3</option>
+                    </select>
+                  </label>
+                  <button id="btnCasBurst" class="btn btn-warn btn-sm">Interleave Burst</button>
+                  <button id="btnCasReset" class="btn btn-ghost btn-sm">Reset</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="kpi-row mb-12" id="casKpis"></div>
+                <div class="grid-3" id="casThreadsGrid"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Atomic Instruction Log</span><span id="casGuaranteeTag" class="tag ok">LOCK-FREE</span></div>
+              <div class="card-body"><div class="log-list" id="casLog"></div></div>
+            </div>
+          </div>
+
+          <div id="casAbaPane" class="hidden">
+            <div class="card mb-12">
+              <div class="card-head">
+                <div class="row-gap">
+                  <label class="inline-lbl" style="cursor:pointer;">
+                    <input type="checkbox" id="chkAbaVersioned" />
+                    <span>Enable <strong>Versioned / Tagged Pointers</strong> (128-bit CAS)</span>
+                  </label>
+                </div>
+                <div class="row-gap">
+                  <button id="btnAbaPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+                  <button id="btnAbaNext" class="btn btn-accent btn-sm">Next Step &rarr;</button>
+                  <button id="btnAbaReset" class="btn btn-ghost btn-sm">Reset</button>
+                </div>
+              </div>
+              <div class="card-body" id="abaBody"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>All 6 Timeline Steps</span><span id="abaStepTag" class="tag">Step 0 / 5</span></div>
+              <div class="card-body" id="abaTimeline"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 3. CPU MEMORY MODELS =================== -->
+        <div class="view" id="view-memmodel">
+          <div class="view-head">
+            <div>
+              <h2>CPU Memory Models &amp; Store-Buffer Reordering</h2>
+              <p>Prove live why <code>(r1=0, r2=0)</code> happens on <strong>x86 TSO</strong> and <strong>ARM Weak</strong> hardware — and vanishes with a memory fence.</p>
+            </div>
+            <div class="row-gap">
+              <select id="mmTest">
+                <option value="sb">Store Buffering (SB): x=1; r1=y || y=1; r2=x</option>
+                <option value="mp">Message Passing (MP): x=1; y=1 || r1=y; r2=x</option>
+              </select>
+              <div class="btn-group" id="mmModelBtns">
+                <button class="btn btn-sm btn-seg" data-mm="SC">SC (Strict)</button>
+                <button class="btn btn-sm btn-seg active" data-mm="TSO">x86 TSO</button>
+                <button class="btn btn-sm btn-seg" data-mm="WEAK">ARM Weak</button>
+              </div>
+              <label class="inline-lbl" style="cursor:pointer;">
+                <input type="checkbox" id="chkMmFence" />
+                <span>Insert Fence (<code>MFENCE</code> / <code>SeqCst</code>)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Litmus Test Program</span><span id="mmVerdictTag" class="tag err">ANOMALY POSSIBLE</span></div>
+              <div class="card-body">
+                <p class="muted small mt-0 mb-12" id="mmDesc"></p>
+                <div class="grid-2" id="mmProgram"></div>
+                <div class="mt-12" id="mmCallout"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>All Valid (r1, r2) Outcomes (Exact DFS)</span><span class="tag indigo">Click to inspect witness</span></div>
+              <div class="card-body">
+                <div class="grid-2" id="mmOutcomes"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Hardware Witness Execution Trace</span><span id="mmWitnessTag" class="tag">Select an outcome</span></div>
+            <div class="card-body"><div class="log-list" id="mmWitnessLog"></div></div>
+          </div>
+        </div>
+
+        <!-- =================== 4. CONCURRENCY MODELS COMPARATOR =================== -->
+        <div class="view" id="view-models">
+          <div class="view-head">
+            <div>
+              <h2>Concurrency Models Comparator &amp; Timeline</h2>
+              <p>Compare <strong>Single-Threaded</strong>, <strong>OS Threads</strong>, <strong>Async/Await</strong>, <strong>Green Threads (M:N)</strong>, and <strong>Actors</strong> across I/O-bound vs CPU-bound workloads.</p>
+            </div>
+            <div class="row-gap">
+              <select id="cmWorkload">
+                <option value="io-bound" selected>I/O-Bound (HTTP/DB calls)</option>
+                <option value="mixed">Mixed (API + JSON/Crypto)</option>
+                <option value="cpu-bound">CPU-Bound (Compute heavy)</option>
+              </select>
+              <label class="inline-lbl">Tasks:
+                <input id="cmTasks" type="range" min="3" max="10" value="6" style="width:82px" />
+                <span id="cmTasksVal" class="mono text-accent">6</span>
+              </label>
+              <label class="inline-lbl">Cores:
+                <input id="cmCores" type="range" min="1" max="8" value="4" style="width:74px" />
+                <span id="cmCoresVal" class="mono text-accent">4</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="subtabs" id="cmModelTabs" style="border:none; padding:0;"></div>
+              <div class="row-gap small muted">
+                <span class="tag">CPU</span>
+                <span class="tag warn">I/O Block</span>
+                <span class="tag purple">Async I/O</span>
+                <span class="tag err">Ctx Switch</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="kpi-row mb-12" id="cmKpis"></div>
+              <svg id="cmSvg" class="svg-box" viewBox="0 0 920 260" aria-label="Execution Timeline"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Side-by-Side Comparison Matrix</span><span class="tag indigo">Wall Time &amp; Trade-Offs</span></div>
+            <div class="card-body table-wrap" id="cmTable"></div>
+          </div>
+        </div>
+
+        <!-- =================== 5. CLASSIC SYNC PRIMITIVES & DEADLOCKS =================== -->
+        <div class="view" id="view-sync">
+          <div class="view-head">
+            <div>
+              <h2>Classic Sync Primitives &amp; Deadlock Avoidance</h2>
+              <p>Interact directly with <strong>Barriers</strong>, <strong>RW-Locks</strong> (starvation demo), <strong>Semaphore Pools</strong>, and <strong>Lock Ordering Deadlocks</strong>.</p>
+            </div>
+            <button id="btnSyncResetAll" class="btn btn-ghost btn-sm">Reset All</button>
+          </div>
+
+          <div class="grid-2">
+            <!-- Barrier -->
+            <div class="card">
+              <div class="card-head"><span>Cyclic Barrier (4 Threads)</span><span id="barGenTag" class="tag">gen 0</span></div>
+              <div class="card-body">
+                <div class="chip-row mb-12" id="barButtons"></div>
+                <div class="row-gap mb-12" id="barSlots"></div>
+                <div class="log-list" id="barLog"></div>
+              </div>
+            </div>
+
+            <!-- Lock Ordering Deadlock -->
+            <div class="card">
+              <div class="card-head">
+                <span>Lock Ordering Deadlock (A &amp; B)</span>
+                <label class="inline-lbl small" style="cursor:pointer;">
+                  <input type="checkbox" id="chkDlOrdered" />
+                  <span>Enforce Canonical Order (A&rarr;B)</span>
+                </label>
+              </div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <button id="btnDlT1" class="btn btn-accent btn-sm">Step T1</button>
+                  <button id="btnDlT2" class="btn btn-run btn-sm">Step T2</button>
+                  <button id="btnDlTrigger" class="btn btn-danger btn-sm">Trigger Classic Race</button>
+                  <button id="btnDlReset" class="btn btn-ghost btn-sm">Reset</button>
+                </div>
+                <div id="dlVisual" class="mb-12"></div>
+                <div class="log-list" id="dlLog"></div>
+              </div>
+            </div>
+
+            <!-- RWLock -->
+            <div class="card">
+              <div class="card-head">
+                <span>Read-Write Lock (Starvation Demo)</span>
+                <select id="rwPolicy" style="padding:3px 6px; font-size:11.5px;">
+                  <option value="reader-pref">Reader-Preference</option>
+                  <option value="writer-pref">Writer-Preference</option>
+                </select>
+              </div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <button id="btnRwAddR" class="btn btn-accent btn-sm">+ Reader</button>
+                  <button id="btnRwAddW" class="btn btn-warn btn-sm">+ Writer</button>
+                  <button id="btnRwRelR" class="btn btn-ghost btn-sm">Release R</button>
+                  <button id="btnRwRelW" class="btn btn-ghost btn-sm">Release W</button>
+                </div>
+                <div id="rwVisual" class="mb-12"></div>
+                <div class="log-list" id="rwLog"></div>
+              </div>
+            </div>
+
+            <!-- Semaphore -->
+            <div class="card">
+              <div class="card-head"><span>Counting Semaphore Pool (K = 3)</span><span id="semFreeTag" class="tag ok">3 / 3 free</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <button id="btnSemAcq" class="btn btn-accent btn-sm">Acquire Permit</button>
+                  <button id="btnSemRel" class="btn btn-run btn-sm">Release Permit</button>
+                </div>
+                <div id="semVisual" class="mb-12"></div>
+                <div class="log-list" id="semLog"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 6. LAMPORT & VECTOR CLOCKS =================== -->
+        <div class="view" id="view-clocks">
+          <div class="view-head">
+            <div>
+              <h2>Lamport &amp; Vector Clocks Simulator</h2>
+              <p>Interactive 3-node space-time diagram. Click any <strong>two events</strong> to test <code>e1 &rarr; e2</code> vs <code>e1 &#8741; e2</code> and expose Lamport false causality!</p>
+            </div>
+            <div class="preset-bar" id="clkPresets"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="row-gap">
+                <button id="btnClkLoc0" class="btn btn-ghost btn-sm">+ Local P1</button>
+                <button id="btnClkLoc1" class="btn btn-ghost btn-sm">+ Local P2</button>
+                <button id="btnClkLoc2" class="btn btn-ghost btn-sm">+ Local P3</button>
+                <span class="divider-v"></span>
+                <select id="clkFrom" style="padding:3px 6px;font-size:12px;"><option value="0">P1</option><option value="1">P2</option><option value="2">P3</option></select>
+                <span class="muted small">&rarr;</span>
+                <select id="clkTo" style="padding:3px 6px;font-size:12px;"><option value="0">P1</option><option value="1" selected>P2</option><option value="2">P3</option></select>
+                <button id="btnClkSend" class="btn btn-accent btn-sm">+ Send Msg</button>
+              </div>
+              <button id="btnClkClear" class="btn btn-ghost btn-sm">Clear Selection</button>
+            </div>
+            <div class="card-body">
+              <svg id="clkSvg" class="svg-box" viewBox="0 0 920 300" aria-label="Space-Time Diagram"></svg>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Causality Inspector (Click 2 events on SVG)</span><span id="clkSelTag" class="tag">Select A &amp; B</span></div>
+              <div class="card-body" id="clkCompare"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Event Timestamp Table</span><span id="clkCountTag" class="tag indigo">0 events</span></div>
+              <div class="card-body table-wrap" id="clkTable" style="max-height:240px;overflow-y:auto;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =================== 7. 2PC VS SAGA PATTERN =================== -->
+        <div class="view" id="view-tx">
+          <div class="view-head">
+            <div>
+              <h2>Two-Phase Commit (2PC) vs Saga Pattern</h2>
+              <p>Observe <strong>2PC blocking ambiguity</strong> when the coordinator crashes after PREPARE vs <strong>Saga compensating rollbacks</strong>.</p>
+            </div>
+            <div class="preset-bar" id="txScenarios"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="txTitle">2PC: Coordinator Crash (BLOCKING!)</span>
+              <div class="row-gap">
+                <button id="btnTxPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+                <button id="btnTxNext" class="btn btn-accent btn-sm">Next Step &rarr;</button>
+                <button id="btnTxReset" class="btn btn-ghost btn-sm">Reset</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="txBanner" class="callout mb-12"></div>
+              <div id="txDiagram"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Protocol Comparison &amp; Step Timeline</span><span id="txStepTag" class="tag">Step 0</span></div>
+            <div class="card-body" id="txTimeline"></div>
+          </div>
+        </div>
+
+        <!-- =================== 8. CRDTs MERGE LAB =================== -->
+        <div class="view" id="view-crdt">
+          <div class="view-head">
+            <div>
+              <h2>CRDTs (Conflict-Free Replicated Data Types) Lab</h2>
+              <p>Edit isolated offline replicas during a network partition, click <strong>Merge</strong>, and verify <strong>Commutativity, Associativity &amp; Idempotency</strong> live.</p>
+            </div>
+            <div class="row-gap">
+              <select id="crdtType">
+                <option value="g-counter">G-Counter (Grow-Only)</option>
+                <option value="pn-counter">PN-Counter (Inc / Dec)</option>
+                <option value="g-set">G-Set (Grow-Only Set)</option>
+                <option value="or-set" selected>OR-Set (Add-Wins Observed-Remove)</option>
+                <option value="lww-reg">LWW-Element-Register</option>
+              </select>
+              <select id="crdtCount">
+                <option value="2">2 Replicas</option>
+                <option value="3" selected>3 Replicas</option>
+              </select>
+              <button id="btnCrdtReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="partition-bar split" id="crdtPartBar">
+            <span id="crdtPartText">NETWORK PARTITION ACTIVE — Replicas are offline and diverging independently.</span>
+            <div class="row-gap">
+              <button id="btnCrdtMerge" class="btn btn-run btn-sm">&#8644; Merge All (Sync &#8852;)</button>
+              <button id="btnCrdtTogglePart" class="btn btn-ghost btn-sm">Toggle Partition</button>
+            </div>
+          </div>
+
+          <div class="replica-grid" id="crdtReplicas"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Join-Semilattice Algebraic Laws (Live Proof)</span><span id="crdtLawTag" class="tag ok">ALL PASS</span></div>
+              <div class="card-body">
+                <div class="law-row mb-12" id="crdtLaws"></div>
+                <div class="callout small" id="crdtExplain"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Replica Sync &amp; Operation Log</span><span class="tag indigo">State-Based CvRDT</span></div>
+              <div class="card-body"><div class="log-list" id="crdtLog"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =================== TUTORIAL MODAL =================== -->
+  <div id="tutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Concurrency Tutorial">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <h2>&#128214; Concurrency &amp; Distributed Curriculum</h2>
+          <span class="tab-meta" id="tutMeta">1 / 18</span>
+        </div>
+        <div class="tut-head-right">
+          <button id="btnTutOpenLab" class="btn btn-run btn-sm">Open Live Lab</button>
+          <button id="btnTutClose" class="btn btn-ghost btn-sm">&times; Close</button>
+        </div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><button id="btnTutResetProg" class="btn-link">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Previous</button>
+            <label class="inline-lbl small" style="cursor:pointer;">
+              <input type="checkbox" id="chkTutDone" />
+              <span>Mark lesson complete</span>
+            </label>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================== REFERENCE MODAL =================== -->
+  <div id="refModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Reference">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? Concurrency &amp; Distributed Quick Reference</h2>
+        <button id="btnRefClose" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search primitives, ordering, FLP, CAP, ABA, Linearizability..." />
+        <div class="btn-group" id="refTabs">
+          <button class="btn btn-sm btn-seg active" data-reftab="all">All</button>
+          <button class="btn btn-sm btn-seg" data-reftab="sync">Sync</button>
+          <button class="btn btn-sm btn-seg" data-reftab="mem">Memory</button>
+          <button class="btn btn-sm btn-seg" data-reftab="dist">Consistency</button>
+          <button class="btn btn-sm btn-seg" data-reftab="theorems">Theorems</button>
+          <button class="btn btn-sm btn-seg" data-reftab="glossary">Glossary</button>
+        </div>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- =================== COMMAND PALETTE =================== -->
+  <div id="palModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Jump">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

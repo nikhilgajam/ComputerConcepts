@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Regex, Text &amp; Unicode Studio — Interactive Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact Regex/Unicode-specific styles layered over shared theme */
+    .rx-highlight {
+      font-family: var(--font-mono); font-size: 12.8px; line-height: 1.68;
+      background: #070a0f; border: 1px solid var(--border-strong); border-radius: 6px;
+      padding: 11px 13px; white-space: pre-wrap; word-break: break-word; min-height: 112px;
+    }
+    .rx-m0 { background: rgba(56,189,248,0.24); border-bottom: 2px solid #38bdf8; color: #f0f9ff; border-radius: 3px; padding: 0 1px; }
+    .rx-m1 { background: rgba(52,211,153,0.24); border-bottom: 2px solid #34d399; color: #ecfdf5; border-radius: 3px; padding: 0 1px; }
+    .rx-m2 { background: rgba(251,191,36,0.24); border-bottom: 2px solid #fbbf24; color: #fefce8; border-radius: 3px; padding: 0 1px; }
+    .rx-m3 { background: rgba(192,132,252,0.24); border-bottom: 2px solid #c084fc; color: #faf5ff; border-radius: 3px; padding: 0 1px; }
+    .rx-zero { display: inline-block; width: 2px; height: 14px; background: var(--rose); vertical-align: -2px; margin: 0 1px; }
+
+    .flag-btn {
+      font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+      padding: 5px 9px; border-radius: 4px; cursor: pointer;
+      border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted);
+    }
+    .flag-btn.active { background: var(--accent-dim); border-color: var(--accent); color: #7dd3fc; }
+
+    .bit-pfx { color: #fbbf24; font-weight: 800; }
+    .bit-pay { color: #7dd3fc; }
+    .byte-pill {
+      display: inline-flex; flex-direction: column; align-items: center;
+      padding: 4px 6px; border-radius: 4px; border: 1px solid var(--border-strong);
+      background: #0b0f17; font-family: var(--font-mono); font-size: 10.5px; gap: 1px;
+    }
+    .byte-pill .hex { color: #e2e8f0; font-weight: 700; font-size: 11px; }
+    .byte-pill.lead { border-color: rgba(251,191,36,0.55); background: rgba(251,191,36,0.08); }
+    .byte-pill.cont { border-color: rgba(56,189,248,0.45); background: rgba(56,189,248,0.06); }
+    .byte-pill.surr { border-color: rgba(192,132,252,0.55); background: rgba(192,132,252,0.1); }
+
+    .g-chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
+      border: 1px solid var(--border-strong); border-radius: 5px; background: #0b0f17;
+      font-size: 17px; line-height: 1.2;
+    }
+    .g-chip span.gi { font-family: var(--font-mono); font-size: 9.5px; color: var(--text-muted); }
+
+    .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; font-family: var(--font-mono); font-size: 12px; }
+    .diff-cell { padding: 2px 8px; white-space: pre-wrap; word-break: break-word; border-bottom: 1px solid rgba(30,41,59,0.45); min-height: 22px; }
+    .diff-ln { color: var(--text-muted); display: inline-block; width: 28px; text-align: right; margin-right: 8px; user-select: none; opacity: 0.7; }
+    .diff-inl-del { background: rgba(251,113,133,0.38); border-radius: 2px; color: #fff1f2; }
+    .diff-inl-add { background: rgba(52,211,153,0.35); border-radius: 2px; color: #ecfdf5; }
+    .diff-empty { background: #080c12; }
+
+    .tree-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 5px 10px; border-bottom: 1px solid rgba(30,41,59,0.5);
+      font-family: var(--font-mono); font-size: 12px;
+    }
+    .tree-row.ignored { background: rgba(251,113,133,0.08); color: #fda4af; }
+    .tree-row.negated { background: rgba(52,211,153,0.08); color: #6ee7b7; }
+    .norm-card { border: 1px solid var(--border-strong); border-radius: 6px; padding: 10px 12px; background: #0b0f17; }
+    .norm-card.diff { border-color: rgba(251,191,36,0.55); background: rgba(251,191,36,0.05); }
+    .scroll-box { max-height: 300px; overflow-y: auto; }
+    .nfa-wrap { overflow-x: auto; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; }
+    .trace-row { font-family: var(--font-mono); font-size: 11.5px; padding: 3px 8px; border-bottom: 1px solid rgba(30,41,59,0.4); }
+    .trace-row.bt { background: rgba(251,191,36,0.09); color: #fde68a; }
+    .trace-row.ok { color: #6ee7b7; }
+    .trace-row.fail { color: #fda4af; }
+    @media (max-width: 780px) { .diff-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">/.*</div>
+          <div class="brand-text">
+            <span class="brand-title">Regex, Text &amp; Unicode Studio</span>
+            <span class="brand-sub">Automata, ReDoS, UTF-8/16/32, Myers Diff, Globs &amp; JSONPath</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm" title="Show/Hide Labs Sidebar">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="status-badge">OFFLINE</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump Palette (Ctrl+K)">Ctrl+K</button>
+        <button id="btnReference" class="btn btn-ghost btn-sm" title="Searchable Reference Guide">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm" title="18-Lesson Regex &amp; Unicode Academy">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <!-- WORKSPACE -->
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Regex &amp; Automata</div>
+        <button class="nav-item active" data-view="tester">
+          <span class="nav-icon">/g</span>
+          <div><div class="nav-label">Regex Tester</div><div class="nav-sub">Groups, flags &amp; replace</div></div>
+          <span class="nav-lvl">1</span>
+        </button>
+        <button class="nav-item" data-view="nfa">
+          <span class="nav-icon">FA</span>
+          <div><div class="nav-label">NFA Engine Lab</div><div class="nav-sub">Thompson SVG &amp; backtrack</div></div>
+          <span class="nav-lvl">2</span>
+        </button>
+        <button class="nav-item" data-view="redos">
+          <span class="nav-icon">2ⁿ</span>
+          <div><div class="nav-label">ReDoS Analyzer</div><div class="nav-sub">Backtracking curve &amp; lint</div></div>
+          <span class="nav-lvl">3</span>
+        </button>
+
+        <div class="sidebar-group-title">Unicode &amp; Encodings</div>
+        <button class="nav-item" data-view="unicode">
+          <span class="nav-icon">U+</span>
+          <div><div class="nav-label">UTF Encoder</div><div class="nav-sub">UTF-8 / 16 / 32 &amp; graphemes</div></div>
+          <span class="nav-lvl">4</span>
+        </button>
+        <button class="nav-item" data-view="normalize">
+          <span class="nav-icon">NF</span>
+          <div><div class="nav-label">Normalization</div><div class="nav-sub">NFC/NFD, escape, homoglyph</div></div>
+          <span class="nav-lvl">8</span>
+        </button>
+
+        <div class="sidebar-group-title">Diff, Globs &amp; Queries</div>
+        <button class="nav-item" data-view="diff">
+          <span class="nav-icon">±</span>
+          <div><div class="nav-label">Myers / LCS Diff</div><div class="nav-sub">Inline char diff &amp; patch</div></div>
+          <span class="nav-lvl">5</span>
+        </button>
+        <button class="nav-item" data-view="glob">
+          <span class="nav-icon">**</span>
+          <div><div class="nav-label">Glob &amp; .gitignore</div><div class="nav-sub">Wildcards &amp; compiled regex</div></div>
+          <span class="nav-lvl">6</span>
+        </button>
+        <button class="nav-item" data-view="jsonpath">
+          <span class="nav-icon">$.</span>
+          <div><div class="nav-label">JSONPath Query</div><div class="nav-sub">Descent, slices &amp; filters</div></div>
+          <span class="nav-lvl">7</span>
+        </button>
+
+        <div class="sidebar-group-title" style="margin-top:8px">Shortcuts</div>
+        <div class="sidebar-tips">
+          <p><strong>1&ndash;8</strong> switch labs &bull; <strong>Ctrl+K</strong> Quick Jump &bull; <strong>Esc</strong> close modal. Zero dependencies, 100% offline.</p>
+        </div>
+      </aside>
+
+      <section class="stage" id="stage">
+        <!-- 1. REGEX TESTER -->
+        <div class="view active" id="view-tester">
+          <div class="view-head">
+            <div>
+              <h2>Regex Tester, Capture Groups &amp; Highlighter</h2>
+              <p>Live pattern matching with flags <code>g i m s u</code>, named groups <code>(?&lt;name&gt;...)</code>, zero-length safety, and replacement preview.</p>
+            </div>
+            <div class="view-actions">
+              <div id="rxPresets" class="chip-row"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="rxKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Pattern &amp; Flags</span>
+              <div class="row-gap" id="rxFlagBar">
+                <button class="flag-btn active" data-flag="g" title="Global: find all matches">g</button>
+                <button class="flag-btn" data-flag="i" title="Ignore case">i</button>
+                <button class="flag-btn active" data-flag="m" title="Multiline: ^ and $ per line">m</button>
+                <button class="flag-btn" data-flag="s" title="dotAll: . matches newline">s</button>
+                <button class="flag-btn active" data-flag="u" title="Unicode mode">u</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="rxPattern">Regular Expression</label>
+                  <input id="rxPattern" type="text" class="full-input" spellcheck="false" />
+                </div>
+                <div class="field">
+                  <label for="rxReplace">Replacement Template ($&amp;, $1, $&lt;name&gt;)</label>
+                  <input id="rxReplace" type="text" class="full-input" spellcheck="false" placeholder="Optional e.g. [$<level>] $<msg>" />
+                </div>
+              </div>
+              <div id="rxError" class="callout err mt-8 hidden"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Test Text (Editable)</span><span class="tag">Input</span></div>
+              <div class="card-body">
+                <textarea id="rxText" rows="7" spellcheck="false"></textarea>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Live Highlighted Matches</span><span id="rxMatchTag" class="tag ok">0 matches</span></div>
+              <div class="card-body">
+                <div id="rxHighlight" class="rx-highlight"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Capture Groups &amp; Named Groups Table</span><span class="tag indigo">Spans</span></div>
+              <div class="card-body tight scroll-box">
+                <table class="mono-table">
+                  <thead><tr><th>#</th><th>Span</th><th>Full Match</th><th>Numbered Groups</th><th>Named Groups</th></tr></thead>
+                  <tbody id="rxGroupBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Replacement Preview</span><button id="btnRxCopyRep" class="btn btn-ghost btn-xs">Copy</button></div>
+              <div class="card-body">
+                <div id="rxReplaced" class="box scroll-y"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. NFA ENGINE LAB -->
+        <div class="view" id="view-nfa">
+          <div class="view-head">
+            <div>
+              <h2>NFA Regex Engine &amp; Backtracking Visualizer</h2>
+              <p>Real Thompson <code>Regex &rarr; NFA</code> compiler (literals, <code>.</code>, <code>|</code>, <code>*</code>, <code>+</code>, <code>?</code>, <code>(...)</code>, <code>[...]</code>) with lock-step &amp; DFS backtracking simulators.</p>
+            </div>
+            <div class="view-actions">
+              <div id="nfaPresets" class="chip-row"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="grid-3">
+                <div class="field">
+                  <label for="nfaPattern">Regex Pattern (Thompson Subset)</label>
+                  <input id="nfaPattern" type="text" class="full-input" spellcheck="false" />
+                </div>
+                <div class="field">
+                  <label for="nfaInput">Test Input String</label>
+                  <input id="nfaInput" type="text" class="full-input" spellcheck="false" />
+                </div>
+                <div class="field">
+                  <label>Playback Controls</label>
+                  <div class="row-gap">
+                    <button id="btnNfaCompile" class="btn btn-accent btn-sm">Compile</button>
+                    <button id="btnNfaPrev" class="btn btn-ghost btn-sm">&larr;</button>
+                    <button id="btnNfaNext" class="btn btn-run btn-sm">Step &rarr;</button>
+                    <button id="btnNfaPlay" class="btn btn-ghost btn-sm">Play</button>
+                    <button id="btnNfaReset" class="btn btn-ghost btn-sm">Reset</button>
+                  </div>
+                </div>
+              </div>
+              <div id="nfaError" class="callout err mt-8 hidden"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="nfaKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>NFA State Transition Diagram (Thompson Construction)</span>
+              <span class="small muted">Gold = Active &bull; Green = Accept &bull; Dashed = &epsilon;-transition</span>
+            </div>
+            <div class="card-body tight">
+              <div class="nfa-wrap">
+                <svg id="nfaSvg" viewBox="0 0 900 260" style="display:block;min-width:680px;width:100%;height:auto;" aria-label="NFA State Diagram"></svg>
+              </div>
+              <div id="nfaStepNote" class="callout mt-8"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Thompson Lock-Step Trace (O(n&middot;m), Zero Backtracks)</span><span class="tag ok">Linear</span></div>
+              <div class="card-body tight scroll-box" id="nfaLockTrace"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Backtracking DFS Trace</span><span id="nfaBtBadge" class="tag warn">0 backtracks</span></div>
+              <div class="card-body tight scroll-box" id="nfaBtTrace"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. ReDoS ANALYZER -->
+        <div class="view" id="view-redos">
+          <div class="view-head">
+            <div>
+              <h2>ReDoS (Catastrophic Backtracking) Analyzer</h2>
+              <p>Safe bounded backtracking simulator comparing exponential <code>2&#8319;</code> evil patterns against linear fixes &mdash; capped safely so your browser never freezes.</p>
+            </div>
+            <div class="view-actions">
+              <div id="redosPresets" class="chip-row"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field">
+                  <label for="redosEvil">Vulnerable Pattern</label>
+                  <input id="redosEvil" type="text" class="full-input" spellcheck="false" />
+                </div>
+                <div class="field">
+                  <label for="redosSafe">Safe Linear Fix</label>
+                  <input id="redosSafe" type="text" class="full-input" spellcheck="false" />
+                </div>
+                <div class="field">
+                  <label for="redosChar">Repeat Char / Suffix</label>
+                  <div class="row-gap">
+                    <input id="redosChar" type="text" maxlength="1" style="width:46px" class="mono" value="a" />
+                    <input id="redosSuffix" type="text" maxlength="4" style="width:66px" class="mono" value="!" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="redosMaxN">Max n: <span id="redosMaxNVal" class="mono">18</span></label>
+                  <input id="redosMaxN" type="range" min="6" max="22" value="18" />
+                </div>
+              </div>
+              <div class="row-gap mt-8">
+                <button id="btnRedosRun" class="btn btn-run btn-sm">Run Safe Benchmark</button>
+                <span class="small muted">Safety cap: 80,000 backtracking steps per input length <code>n</code>.</span>
+              </div>
+              <div id="redosError" class="callout err mt-8 hidden"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="redosKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Step Growth Curve: Evil (Rose) vs Safe (Green)</span><span class="tag err">Bounded Sim</span></div>
+              <div class="card-body">
+                <svg id="redosSvg" viewBox="0 0 640 270" class="svg-box" aria-label="ReDoS Exponential Curve"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Static Vulnerability Linter</span><span class="tag purple">AST Audit</span></div>
+              <div class="card-body" id="redosLint"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Measured Steps by Input Length <code>n</code></span></div>
+            <div class="card-body tight scroll-box">
+              <table class="mono-table">
+                <thead><tr><th>n</th><th>Input Preview</th><th class="num">Evil Steps</th><th class="num">Evil Backtracks</th><th class="num">Safe Steps</th><th class="num">Ratio</th></tr></thead>
+                <tbody id="redosBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. UNICODE & UTF ENCODER -->
+        <div class="view" id="view-unicode">
+          <div class="view-head">
+            <div>
+              <h2>Unicode, UTF-8 / UTF-16 / UTF-32 Byte Encoder</h2>
+              <p>Inspect exact Code Points (<code>U+XXXX</code>), Grapheme Clusters vs JS <code>.length</code>, UTF-8 bit prefixes (RFC 3629), and UTF-16 surrogate pairs.</p>
+            </div>
+            <div class="view-actions">
+              <div id="uniPresets" class="chip-row"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="field">
+                <label for="uniInput">Enter Any Text (ASCII, Accents, CJK, Emoji, ZWJ Family, Flags)</label>
+                <input id="uniInput" type="text" class="full-input" style="font-size:17px;padding:9px 12px" spellcheck="false" />
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="uniKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Grapheme Clusters (User-Perceived Characters)</span><span id="uniGraphemeTag" class="tag indigo">0</span></div>
+              <div class="card-body"><div id="uniGraphemes" class="chip-row"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Storage Size Comparison</span><span class="tag">Bytes</span></div>
+              <div class="card-body" id="uniBars"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Per-Code-Point Encoding Breakdown</span><span class="small muted">Gold prefix = UTF-8 framing bits &bull; Cyan = payload bits &bull; Purple = UTF-16 surrogate pair</span></div>
+            <div class="card-body tight scroll-box">
+              <table class="mono-table">
+                <thead><tr><th>Glyph</th><th>Code Point</th><th>Block / Plane</th><th>UTF-8 Bytes &amp; Binary Prefixes</th><th>UTF-16 Code Units</th><th>UTF-32 (BE)</th></tr></thead>
+                <tbody id="uniBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. MYERS / LCS DIFF -->
+        <div class="view" id="view-diff">
+          <div class="view-head">
+            <div>
+              <h2>Myers / LCS Diff Visualizer</h2>
+              <p>Exact <code>Myers O((N+M)D)</code> Shortest Edit Script &amp; classic <code>LCS</code> DP diff with inline character highlights and unified patch output.</p>
+            </div>
+            <div class="view-actions">
+              <div id="diffPresets" class="chip-row"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Original (Left)</span><span class="tag err">a/left.txt</span></div>
+              <div class="card-body"><textarea id="diffLeft" rows="7" spellcheck="false"></textarea></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Modified (Right)</span><span class="tag ok">b/right.txt</span></div>
+              <div class="card-body"><textarea id="diffRight" rows="7" spellcheck="false"></textarea></div>
+            </div>
+          </div>
+
+          <div class="row-gap" style="justify-content:space-between">
+            <div class="row-gap">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-diff-algo="myers">Myers O((N+M)D)</button>
+                <button class="btn btn-sm btn-seg" data-diff-algo="lcs">LCS DP</button>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-diff-mode="split">Side-by-Side</button>
+                <button class="btn btn-sm btn-seg" data-diff-mode="unified">Unified</button>
+              </div>
+            </div>
+            <button id="btnDiffCopyPatch" class="btn btn-accent btn-sm">Copy Unified Patch</button>
+          </div>
+
+          <div class="kpi-row" id="diffKpis"></div>
+
+          <div class="card">
+            <div class="card-head"><span>Visual Diff (Inline Character Changes Highlighted)</span></div>
+            <div class="card-body tight scroll-box" id="diffVisual"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Unified Patch Output (<code>@@ -a,b +c,d @@</code>)</span></div>
+            <div class="card-body"><pre id="diffPatch" class="code-block" style="margin:0"></pre></div>
+          </div>
+        </div>
+
+        <!-- 6. GLOB & .GITIGNORE MATCHER -->
+        <div class="view" id="view-glob">
+          <div class="view-head">
+            <div>
+              <h2>Glob, Wildcard &amp; <code>.gitignore</code> Matcher</h2>
+              <p>Test wildcards (<code>*</code>, <code>**</code>, <code>?</code>, <code>[a-z]</code>, <code>{a,b}</code>) and negation (<code>!dist/**</code>) with exact last-rule-wins semantics and compiled RegExp equivalents.</p>
+            </div>
+            <div class="view-actions">
+              <div id="globPresets" class="chip-row"></div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="globKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Ruleset (one pattern per line, <code>#</code> comments, <code>!</code> negate)</span></div>
+              <div class="card-body">
+                <textarea id="globRules" rows="6" spellcheck="false"></textarea>
+                <div class="field mt-8">
+                  <label for="globCustomPath">Test Custom File Path</label>
+                  <div class="row-gap">
+                    <input id="globCustomPath" type="text" class="full-input" placeholder="e.g. src/utils/parser.ts" spellcheck="false" />
+                    <span id="globCustomResult" class="tag">Enter path</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Compiled RegExp Equivalents</span><span class="tag indigo">JS RegExp</span></div>
+              <div class="card-body tight scroll-box" id="globRegexList"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Project File Tree Evaluation</span><span class="small muted">Red = Matched/Ignored &bull; Green = Negated (Kept)</span></div>
+            <div class="card-body tight scroll-box" id="globTree"></div>
+          </div>
+        </div>
+
+        <!-- 7. JSONPATH EXTRACTOR -->
+        <div class="view" id="view-jsonpath">
+          <div class="view-head">
+            <div>
+              <h2>JSONPath &amp; Query Extractor</h2>
+              <p>Subset JSONPath engine supporting <code>$</code>, <code>.key</code>, <code>[0]</code>, <code>[*]</code>, <code>..key</code>, slices <code>[0:2]</code>, and filter predicates <code>[?(@.price &lt; 20)]</code>.</p>
+            </div>
+            <div class="view-actions">
+              <div id="jpPresets" class="chip-row"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="field">
+                <label for="jpQuery">JSONPath Expression</label>
+                <input id="jpQuery" type="text" class="full-input" spellcheck="false" />
+              </div>
+              <div id="jpChips" class="chip-row mt-8"></div>
+              <div id="jpError" class="callout err mt-8 hidden"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>JSON Document (Editable)</span><span class="tag">Source</span></div>
+              <div class="card-body"><textarea id="jpJson" rows="13" spellcheck="false"></textarea></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div class="card">
+                <div class="card-head"><span>Matched Values</span><span id="jpCountTag" class="tag ok">0 matches</span></div>
+                <div class="card-body"><pre id="jpValues" class="code-block scroll-y" style="margin:0;max-height:200px"></pre></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Normalized Paths</span></div>
+                <div class="card-body tight scroll-box" id="jpPaths"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8. NORMALIZATION, ESCAPING & ENCODING INSPECTOR -->
+        <div class="view" id="view-normalize">
+          <div class="view-head">
+            <div>
+              <h2>Text Normalization, Escaping &amp; Encoding Inspector</h2>
+              <p>Compare <code>NFC / NFD / NFKC / NFKD</code>, debug equality bugs, escape HTML/JSON/URL/Regex/Base64, inspect <code>LF vs CRLF</code>, and catch homoglyphs &amp; invisibles.</p>
+            </div>
+            <div class="view-actions">
+              <div id="normPresets" class="chip-row"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="normInput">Primary Input Text</label>
+                  <textarea id="normInput" rows="3" spellcheck="false"></textarea>
+                </div>
+                <div class="field">
+                  <label for="normCompare">Compare Against (Equality Check)</label>
+                  <textarea id="normCompare" rows="3" spellcheck="false"></textarea>
+                </div>
+              </div>
+              <div id="normEqBanner" class="callout mt-8"></div>
+            </div>
+          </div>
+
+          <div class="grid-4" id="normForms"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Security Audit: Invisibles &amp; Homoglyphs</span><span id="normSecTag" class="tag ok">Clean</span></div>
+              <div class="card-body scroll-box" id="normSecurity"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Line Endings Inspector</span><span id="normEolTag" class="tag">LF</span></div>
+              <div class="card-body">
+                <div id="normEolInfo" class="kv-list mb-8"></div>
+                <div class="row-gap">
+                  <button id="btnEolLF" class="btn btn-sm btn-ghost">Convert to LF (\n)</button>
+                  <button id="btnEolCRLF" class="btn btn-sm btn-ghost">Convert to CRLF (\r\n)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Escaping &amp; Encoding Workbench</span><span class="tag indigo">Live</span></div>
+            <div class="card-body tight">
+              <table class="mono-table">
+                <thead><tr><th>Format</th><th>Encoded Output</th><th style="width:70px">Copy</th></tr></thead>
+                <tbody id="normEscBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- TUTORIAL MODAL (18 Lessons) -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">REGEX ACADEMY</span><h2>Regex, Text &amp; Unicode (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REFERENCE MODAL -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag indigo">REFERENCE</span><h2>Regex, Unicode &amp; Text Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter regex flags, UTF-8 prefixes, ReDoS, JSONPath, normalization..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- COMMAND PALETTE (Ctrl+K) -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <div class="modal-head" style="padding:8px 12px">
+        <span class="small muted">Quick Jump &mdash; labs, presets, tutorials &amp; reference</span>
+        <button id="btnClosePal" class="btn btn-ghost btn-xs">Esc</button>
+      </div>
+      <input id="palInput" type="text" class="pal-input" placeholder="Type to jump (e.g. 'nfa', 'redos', 'utf', 'diff', 'jsonpath', 'homoglyph')..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

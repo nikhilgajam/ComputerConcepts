@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Git Studio — Version Control Internals, CLI &amp; Workflows Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Git Studio specific micro-styles (reusing shared dark theme tokens) */
+    .hub-link {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dag-wrap {
+      overflow-x: auto;
+      background: #070a0f;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+    }
+    .dag-node { cursor: pointer; }
+    .dag-node circle { transition: r 0.12s, stroke-width 0.12s; }
+    .dag-node:hover circle { stroke-width: 3.5; }
+    .dag-node.selected circle { filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.75)); }
+    .dag-row-bg { fill: transparent; transition: fill 0.1s; }
+    .dag-node:hover .dag-row-bg { fill: rgba(56, 189, 248, 0.06); }
+    .dag-node.selected .dag-row-bg { fill: rgba(56, 189, 248, 0.11); }
+
+    .git-term {
+      background: #06090e;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      height: 290px;
+      overflow: hidden;
+    }
+    .git-term-out {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .git-term-in {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      background: #0b1019;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+    }
+    .git-term-in input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      box-shadow: none !important;
+      padding: 2px 4px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: #f8fafc;
+    }
+
+    .areas-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 1180px) { .areas-grid { grid-template-columns: repeat(2, minmax(220px, 1fr)); } }
+    @media (max-width: 680px) { .areas-grid { grid-template-columns: 1fr; } }
+
+    .area-col {
+      background: #0c121c;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      min-height: 230px;
+    }
+    .area-col-head {
+      padding: 8px 11px;
+      border-bottom: 1px solid var(--border);
+      background: #101724;
+      font-size: 11.8px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .area-col-body {
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .area-file {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.6px;
+    }
+    .area-file-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .area-file.is-mod { border-left: 3px solid var(--amber); }
+    .area-file.is-new { border-left: 3px solid var(--green); }
+    .area-file.is-del { border-left: 3px solid var(--rose); }
+    .area-file.is-clean { border-left: 3px solid var(--accent); }
+
+    .conflict-hunk {
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: #080c12;
+    }
+    .conflict-seg { padding: 7px 10px; white-space: pre-wrap; border-bottom: 1px solid var(--border); }
+    .conflict-seg.ctx { color: var(--text-muted); }
+    .conflict-seg.cur { background: rgba(56, 189, 248, 0.12); color: #bae6fd; }
+    .conflict-seg.inc { background: rgba(52, 211, 153, 0.12); color: #a7f3d0; }
+    .conflict-seg.mark { background: rgba(251, 191, 36, 0.1); color: #fde68a; font-size: 11px; padding: 3px 10px; }
+
+    .obj-list {
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .obj-row {
+      width: 100%;
+      text-align: left;
+      background: #0b1019;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 6px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11.6px;
+    }
+    .obj-row:hover { background: var(--bg-hover); }
+    .obj-row.active { background: var(--accent-dim); border-color: var(--accent); color: #f8fafc; }
+
+    .bisect-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 6px;
+    }
+    .bisect-card {
+      background: #0b1019;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .bisect-card.good { border-color: var(--green); background: rgba(52, 211, 153, 0.08); }
+    .bisect-card.bad { border-color: var(--rose); background: rgba(251, 113, 133, 0.08); }
+    .bisect-card.mid { border-color: var(--amber); background: rgba(251, 191, 36, 0.14); box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45); }
+    .bisect-card.culprit { border-color: var(--rose); background: rgba(251, 113, 133, 0.2); box-shadow: 0 0 12px rgba(251, 113, 133, 0.3); }
+    .bisect-card.out { opacity: 0.42; }
+
+    .rebase-row {
+      display: grid;
+      grid-template-columns: 98px 72px 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 8px;
+      background: #0b1019;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.8px;
+    }
+    .rebase-row.dropped { opacity: 0.48; text-decoration: line-through; }
+    @media (max-width: 640px) { .rebase-row { grid-template-columns: 1fr 1fr; } }
+
+    .wizard-opt {
+      width: 100%;
+      text-align: left;
+      padding: 9px 11px;
+      background: #0c121c;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 12.6px;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .wizard-opt:hover { background: var(--bg-hover); color: #f8fafc; }
+    .wizard-opt.active { background: var(--accent-dim); border-color: var(--accent); color: #f8fafc; }
+
+    .sha-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: var(--font-mono);
+      font-size: inherit;
+      color: var(--accent);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .sha-link:hover { color: #bae6fd; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm hub-link" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">GIT</div>
+          <div class="brand-text">
+            <span class="brand-title">Git Studio</span>
+            <span class="brand-sub">Internals, CLI, Merging &amp; Workflows</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span id="headTag" class="tag ok">HEAD &rarr; main</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984;/Ctrl+K</button>
+        <button id="btnRef" class="btn btn-ghost btn-sm">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Core Labs</div>
+        <button class="nav-item active" data-view="dag">
+          <span class="nav-icon">&#9737;</span>
+          <div><div class="nav-label">Live CLI &amp; DAG</div><div class="nav-sub">Terminal + commit graph</div></div>
+          <span class="nav-lvl">1</span>
+        </button>
+        <button class="nav-item" data-view="areas">
+          <span class="nav-icon">&#9638;</span>
+          <div><div class="nav-label">Three Areas &amp; Remote</div><div class="nav-sub">Workdir, Index, HEAD, origin</div></div>
+          <span class="nav-lvl">2</span>
+        </button>
+        <button class="nav-item" data-view="merge">
+          <span class="nav-icon">&#8916;</span>
+          <div><div class="nav-label">Merge &amp; Conflicts</div><div class="nav-sub">FF, 3-way, Squash, Rebase</div></div>
+          <span class="nav-lvl">3</span>
+        </button>
+
+        <div class="sidebar-group-title">Internals &amp; Recovery</div>
+        <button class="nav-item" data-view="objects">
+          <span class="nav-icon">{}</span>
+          <div><div class="nav-label">.git/objects Browser</div><div class="nav-sub">blob, tree, commit, tag</div></div>
+          <span class="nav-lvl">4</span>
+        </button>
+        <button class="nav-item" data-view="undo">
+          <span class="nav-icon">&#8634;</span>
+          <div><div class="nav-label">Undo &amp; Reflog</div><div class="nav-sub">Wizard, recovery &amp; resets</div></div>
+          <span class="nav-lvl">5</span>
+        </button>
+
+        <div class="sidebar-group-title">Teams &amp; Mastery</div>
+        <button class="nav-item" data-view="workflows">
+          <span class="nav-icon">&#9778;</span>
+          <div><div class="nav-label">Workflows &amp; Commits</div><div class="nav-sub">Trunk, GitFlow, SemVer</div></div>
+          <span class="nav-lvl">6</span>
+        </button>
+        <button class="nav-item" data-view="advanced">
+          <span class="nav-icon">&#9889;</span>
+          <div><div class="nav-label">Advanced Git</div><div class="nav-sub">bisect, rebase -i, Hooks</div></div>
+          <span class="nav-lvl">7</span>
+        </button>
+        <button class="nav-item" data-view="release">
+          <span class="nav-icon">&#9873;</span>
+          <div><div class="nav-label">Blame, Patch &amp; Releases</div><div class="nav-sub">blame, add -p, SemVer</div></div>
+          <span class="nav-lvl">8</span>
+        </button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <code>1</code>–<code>8</code> switch labs. <code>Ctrl+K</code> Quick Jump. <code>Tab</code> autocompletes CLI. <code>&uarr;/&darr;</code> browses history. <code>Esc</code> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ================= LAB 1: LIVE CLI & COMMIT DAG ================= -->
+        <div class="view active" id="view-dag">
+          <div class="view-head">
+            <div>
+              <h2>Live Git CLI &amp; Multi-Lane Commit DAG</h2>
+              <p>Run real Git commands in the in-memory repo (with <code>SHA-1</code> object hashing, <code>Tab</code> autocomplete &amp; history) and click any commit node to inspect it.</p>
+            </div>
+            <div class="view-actions">
+              <input id="commitMsg" type="text" placeholder="Commit message..." value="feat: add helper utility" style="width:170px" />
+              <button id="btnQuickCommit" class="btn btn-run btn-sm">Stage &amp; Commit</button>
+              <input id="branchName" type="text" placeholder="Branch..." value="feat/search" style="width:110px" />
+              <button id="btnQuickBranch" class="btn btn-accent btn-sm">+ Branch</button>
+              <button id="btnQuickMerge" class="btn btn-ghost btn-sm">Merge into HEAD</button>
+              <button id="btnResetRepo" class="btn btn-danger btn-sm">Reset Repo</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">HEAD Pointer</span><span class="kpi-value accent" id="kpiHead">main</span><span class="kpi-sub" id="kpiHeadSha">sha</span></div>
+            <div class="kpi-card"><span class="kpi-label">Commits</span><span class="kpi-value" id="kpiCommits">0</span><span class="kpi-sub">in DAG store</span></div>
+            <div class="kpi-card"><span class="kpi-label">Objects (.git)</span><span class="kpi-value ok" id="kpiObjects">0</span><span class="kpi-sub">blob / tree / commit / tag</span></div>
+            <div class="kpi-card"><span class="kpi-label">Working Tree</span><span class="kpi-value warn" id="kpiTreeState">Dirty</span><span class="kpi-sub" id="kpiStashCount">0 stashes</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Branches &amp; Tags <span class="muted small">(click branch to checkout)</span></span>
+              <div id="branchChips" class="chip-row"></div>
+            </div>
+            <div class="card-body">
+              <div class="dag-wrap">
+                <svg id="dagSvg" viewBox="0 0 860 220" width="100%"></svg>
+              </div>
+              <div id="commitInspector" class="callout mt-12">Click any commit node above to inspect its SHA, tree hash, parents, author, and diff summary.</div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Interactive Terminal</span>
+                <div class="row-gap">
+                  <button class="btn btn-ghost btn-xs cmd-chip" data-cmd="git status">status</button>
+                  <button class="btn btn-ghost btn-xs cmd-chip" data-cmd="git diff">diff</button>
+                  <button class="btn btn-ghost btn-xs cmd-chip" data-cmd="git log --oneline --all --graph">log --graph</button>
+                  <button class="btn btn-ghost btn-xs cmd-chip" data-cmd="git reflog">reflog</button>
+                  <button class="btn btn-ghost btn-xs cmd-chip" data-cmd="git stash push -m 'wip'">stash</button>
+                  <button class="btn btn-ghost btn-xs cmd-chip" data-cmd="git stash pop">stash pop</button>
+                  <button class="btn btn-ghost btn-xs cmd-chip" data-cmd="help">help</button>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <div class="git-term" id="termContainer">
+                  <div class="git-term-out" id="termOut"></div>
+                  <div class="git-term-in">
+                    <span class="term-prompt" id="termPrompt">main $</span>
+                    <input id="termInput" type="text" autocomplete="off" spellcheck="false" placeholder="Type git status, git add ., git commit -m &quot;msg&quot;, help..." />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>History Feed</span>
+                <div class="btn-group">
+                  <button class="btn btn-xs btn-seg active" id="btnFeedLog">log</button>
+                  <button class="btn btn-xs btn-seg" id="btnFeedReflog">reflog</button>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <div id="feedBox" class="box scroll-y" style="max-height:278px;border:none;background:#070a0f"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 2: THREE AREAS & REMOTE ================= -->
+        <div class="view" id="view-areas">
+          <div class="view-head">
+            <div>
+              <h2>Three Areas + Remote Visualizer</h2>
+              <p>Synced directly with your live repository. Edit files, stage hunks, commit snapshots, and sync with <code>origin</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnAreaNewFile" class="btn btn-ghost btn-sm">+ New File</button>
+              <button id="btnAreaStageAll" class="btn btn-accent btn-sm">git add .</button>
+              <button id="btnAreaFetch" class="btn btn-ghost btn-sm">git fetch</button>
+              <button id="btnAreaPull" class="btn btn-ghost btn-sm">git pull</button>
+              <button id="btnAreaPush" class="btn btn-run btn-sm">git push</button>
+              <button id="btnAreaRemoteCommit" class="btn btn-warn btn-sm">Simulate Teammate Push</button>
+            </div>
+          </div>
+
+          <div class="areas-grid">
+            <div class="area-col">
+              <div class="area-col-head"><span style="color:var(--amber)">1. Working Directory</span><span id="cntWork" class="tag warn">0</span></div>
+              <div class="area-col-body" id="areaWork"></div>
+            </div>
+            <div class="area-col">
+              <div class="area-col-head"><span style="color:var(--green)">2. Staging Area (Index)</span><span id="cntIndex" class="tag ok">0</span></div>
+              <div class="area-col-body" id="areaIndex"></div>
+            </div>
+            <div class="area-col">
+              <div class="area-col-head"><span style="color:var(--accent)">3. Local Repo (HEAD)</span><span id="cntLocal" class="tag">0</span></div>
+              <div class="area-col-body" id="areaLocal"></div>
+            </div>
+            <div class="area-col">
+              <div class="area-col-head"><span style="color:var(--purple)">4. Remote (origin)</span><span id="cntRemote" class="tag purple">0</span></div>
+              <div class="area-col-body" id="areaRemote"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Quick File Editor</span>
+                <span id="editorFileTag" class="tag">Select a file</span>
+              </div>
+              <div class="card-body">
+                <div class="row-gap mb-8">
+                  <input id="editorFileName" type="text" placeholder="filename.js" style="width:180px" />
+                  <button id="btnSaveFile" class="btn btn-accent btn-xs">Save to Working Dir</button>
+                  <button id="btnSaveAndStage" class="btn btn-run btn-xs">Save &amp; Stage</button>
+                </div>
+                <textarea id="editorFileBody" rows="6" placeholder="Select a file from Working Directory or type a new filename..."></textarea>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Live Diff &amp; Commit</span>
+                <div class="btn-group">
+                  <button class="btn btn-xs btn-seg active" id="btnDiffUnstaged">Working vs Index</button>
+                  <button class="btn btn-xs btn-seg" id="btnDiffStaged">Index vs HEAD</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="areasDiffBox" class="box scroll-y" style="max-height:135px"></div>
+                <div class="row-gap mt-8">
+                  <input id="areasCommitMsg" type="text" placeholder="Commit message..." style="flex:1;min-width:160px" />
+                  <button id="btnAreasCommit" class="btn btn-run btn-sm">git commit</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 3: MERGE STRATEGIES & CONFLICTS ================= -->
+        <div class="view" id="view-merge">
+          <div class="view-head">
+            <div>
+              <h2>Merge Strategies &amp; Conflict Resolver</h2>
+              <p>Compare history shapes for Fast-Forward, 3-Way Merge, Squash, and Rebase — then resolve real merge conflicts interactively.</p>
+            </div>
+          </div>
+
+          <div class="grid-2" id="mergeStrategyGrid"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Merge Conflict Resolver</span>
+              <div class="row-gap" id="conflictScenarioTabs"></div>
+            </div>
+            <div class="card-body">
+              <div id="conflictDesc" class="callout warn mb-12"></div>
+              <div class="conflict-hunk" id="conflictHunkView"></div>
+              <div class="row-gap mt-12">
+                <button id="btnAcceptCurrent" class="btn btn-accent btn-sm">Accept Current (HEAD)</button>
+                <button id="btnAcceptIncoming" class="btn btn-run btn-sm">Accept Incoming</button>
+                <button id="btnAcceptBoth" class="btn btn-warn btn-sm">Accept Both</button>
+                <button id="btnCustomEdit" class="btn btn-ghost btn-sm">Custom Edit</button>
+                <span class="muted small" id="conflictStateLbl">Unresolved</span>
+              </div>
+              <div id="conflictEditorWrap" class="hidden mt-12">
+                <label class="small muted">Edit resolved file content (remove conflict markers):</label>
+                <textarea id="conflictCustomText" rows="6" class="mt-8"></textarea>
+                <div class="row-gap mt-8">
+                  <button id="btnApplyCustom" class="btn btn-run btn-sm">Apply &amp; Mark Resolved</button>
+                </div>
+              </div>
+              <div id="conflictResultWrap" class="hidden mt-12">
+                <div class="small text-ok mb-8">Resolved Output — ready to <code>git add</code> &amp; complete the merge commit:</div>
+                <pre id="conflictResolvedPre" class="code-block"></pre>
+                <div class="row-gap mt-8">
+                  <button id="btnCompleteMergeCommit" class="btn btn-run btn-sm">Stage &amp; Complete Merge Commit in Live Repo</button>
+                  <button id="btnResetConflict" class="btn btn-ghost btn-sm">Reset Conflict</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 4: .git/objects INTERNALS BROWSER ================= -->
+        <div class="view" id="view-objects">
+          <div class="view-head">
+            <div>
+              <h2>Internals: <code>.git/objects</code> &amp; Refs Browser</h2>
+              <p>Inspect every real content-addressed <code>blob</code>, <code>tree</code>, <code>commit</code>, and <code>tag</code> inside your live repository.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group" id="objFilterBtns">
+                <button class="btn btn-xs btn-seg active" data-type="all">All</button>
+                <button class="btn btn-xs btn-seg" data-type="commit">commit</button>
+                <button class="btn btn-xs btn-seg" data-type="tree">tree</button>
+                <button class="btn btn-xs btn-seg" data-type="blob">blob</button>
+                <button class="btn btn-xs btn-seg" data-type="tag">tag</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Object Store (<code>.git/objects/XX/YYYY...</code>)</span>
+                <span id="objCountTag" class="tag">0 objects</span>
+              </div>
+              <div class="card-body">
+                <div class="grid-2">
+                  <div class="obj-list" id="objList"></div>
+                  <div>
+                    <div id="objMetaHeader" class="callout mb-8">Select an object to inspect its raw Git header, loose file path, and payload.</div>
+                    <div id="objPayload" class="box scroll-y" style="max-height:290px"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Refs &amp; Pointers (<code>.git/refs/</code>)</span></div>
+              <div class="card-body">
+                <div id="refsInspector" class="kv-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-head"><span>SHA-1 / SHA-256 Addressing</span><span class="tag">Integrity</span></div>
+              <div class="card-body small muted">
+                Git hashes <code>&lt;type&gt; &lt;byte-size&gt;\0&lt;content&gt;</code>. Identical file content anywhere in history produces the exact same hash (automatic deduplication!). SHA-256 (<code>--object-format=sha256</code>) is now supported alongside legacy SHA-1.
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>zlib Loose Storage</span><span class="tag ok">Compressed</span></div>
+              <div class="card-body small muted">
+                Each loose object is zlib-compressed and sharded into <code>.git/objects/&lt;first-2-hex&gt;/&lt;remaining-38-hex&gt;</code> so directories stay fast on filesystems even with thousands of objects.
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Packfiles &amp; Delta Compression</span><span class="tag purple">git gc</span></div>
+              <div class="card-body small muted">
+                When <code>git gc</code> runs, loose objects are bundled into <code>.pack</code> + <code>.idx</code> files. Similar blobs are stored as binary <em>deltas</em> against a base object, shrinking multi-GB repos dramatically while keeping snapshots conceptual.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 5: UNDO, RECOVERY & REFLOG ================= -->
+        <div class="view" id="view-undo">
+          <div class="view-head">
+            <div>
+              <h2>Undo, Recovery &amp; Reflog Lab</h2>
+              <p>Pick the safest undo command for any mistake, test real disaster-recovery scenarios, and master <code>--soft</code> vs <code>--mixed</code> vs <code>--hard</code>.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Decision Wizard: &ldquo;What do you want to undo?&rdquo;</span></div>
+              <div class="card-body">
+                <div id="undoWizardList" style="display:flex;flex-direction:column;gap:6px"></div>
+                <div id="undoWizardAnswer" class="callout ok mt-12 hidden"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Live Recovery Sandbox Scenarios</span><span class="tag warn">Real Repo</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+                <div class="callout err">
+                  <strong>Scenario A: Lost commit after <code>reset --hard</code></strong><br />
+                  Commits a critical fix, then wipes it with <code>git reset --hard HEAD~1</code>. Use <code>reflog</code> to resurrect it!
+                  <div class="row-gap mt-8">
+                    <button id="btnScenLostSetup" class="btn btn-danger btn-xs">1. Trigger Disaster</button>
+                    <button id="btnScenLostRecover" class="btn btn-run btn-xs">2. Recover via Reflog</button>
+                  </div>
+                </div>
+                <div class="callout warn">
+                  <strong>Scenario B: Rescue a Detached HEAD</strong><br />
+                  Checks out an older commit and makes a new commit without a branch pointer. Save it onto a named branch!
+                  <div class="row-gap mt-8">
+                    <button id="btnScenDetachSetup" class="btn btn-warn btn-xs">1. Create Detached Commit</button>
+                    <button id="btnScenDetachRescue" class="btn btn-run btn-xs">2. Create &lsquo;rescue&rsquo; Branch</button>
+                  </div>
+                </div>
+                <div id="undoScenOut" class="box" style="min-height:84px">Click a scenario button above to manipulate the live repository and inspect the reflog.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive <code>git reset</code> File-State Matrix</span>
+              <div class="btn-group" id="resetModeBtns">
+                <button class="btn btn-xs btn-seg active" data-mode="soft">--soft</button>
+                <button class="btn btn-xs btn-seg" data-mode="mixed">--mixed (default)</button>
+                <button class="btn btn-xs btn-seg" data-mode="hard">--hard</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>AREA</th><th>MOVES / CHANGES?</th><th>WHERE DO COMMITTED EDITS GO?</th><th>DATA LOSS RISK</th></tr></thead>
+                  <tbody id="resetMatrixBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 6: WORKFLOWS & CONVENTIONAL COMMITS ================= -->
+        <div class="view" id="view-workflows">
+          <div class="view-head">
+            <div>
+              <h2>Branching Workflows &amp; Conventional Commits</h2>
+              <p>Compare industry branching strategies side by side and lint structured SemVer commit messages live.</p>
+            </div>
+          </div>
+
+          <div class="grid-2" id="workflowGrid"></div>
+
+          <div class="card">
+            <div class="card-head"><span>Workflow Trade-off Matrix</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>WORKFLOW</th><th>RELEASE CADENCE</th><th>LONG-LIVED BRANCHES</th><th>BEST FOR</th><th>KEY TRADE-OFF</th></tr></thead>
+                <tbody id="workflowTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Conventional Commits Builder &amp; Live Linter</span>
+              <span id="ccBumpTag" class="tag ok">SemVer: MINOR</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field">
+                  <label>Type</label>
+                  <select id="ccType"></select>
+                </div>
+                <div class="field">
+                  <label>Scope (optional)</label>
+                  <input id="ccScope" type="text" value="auth" placeholder="api, ui, cli" />
+                </div>
+                <div class="field">
+                  <label>Subject (imperative)</label>
+                  <input id="ccSubject" type="text" value="add OAuth2 PKCE flow" />
+                </div>
+                <div class="field">
+                  <label>Breaking Change (!)</label>
+                  <label class="inline-lbl" style="padding:7px 0"><input id="ccBreaking" type="checkbox" /> Mark breaking (MAJOR)</label>
+                </div>
+              </div>
+              <div class="grid-2 mt-12">
+                <div class="field">
+                  <label>Body (optional)</label>
+                  <textarea id="ccBody" rows="3" placeholder="Explain why this change is needed..."></textarea>
+                </div>
+                <div class="field">
+                  <label>Footer (optional)</label>
+                  <textarea id="ccFooter" rows="3" placeholder="Closes #142&#10;BREAKING CHANGE: ..."></textarea>
+                </div>
+              </div>
+              <div id="ccPreview" class="code-block mt-12"></div>
+              <div id="ccLintOut" class="callout ok mt-8"></div>
+              <div class="row-gap mt-8">
+                <button id="btnCcUseCommit" class="btn btn-run btn-sm">Send Header to Live Repo Commit Box</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 7: ADVANCED GIT (BISECT, REBASE -I, HOOKS) ================= -->
+        <div class="view" id="view-advanced">
+          <div class="view-head">
+            <div>
+              <h2>Advanced Git: <code>bisect</code>, <code>rebase -i</code> &amp; Hooks</h2>
+              <p>Binary-search regressions in <code>O(log n)</code> steps, plan an interactive rebase, and explore client/server hook lifecycles.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive <code>git bisect</code> Bug Hunter (12 commits, max 4 steps)</span>
+              <div class="row-gap">
+                <span id="bisectMeta" class="tag warn">Steps: 0 | Range: [0..11]</span>
+                <button id="btnBisectReset" class="btn btn-ghost btn-xs">New Bug</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <p class="small muted mt-0">One unknown commit between <code>#1</code> and <code>#10</code> introduced a failing checkout test. Test the highlighted <strong>MID</strong> commit, then mark it Good or Bad!</p>
+              <div class="bisect-strip mt-8" id="bisectStrip"></div>
+              <div class="row-gap mt-12">
+                <span class="tag accent" id="bisectPromptTag">Testing commit...</span>
+                <button id="btnBisectGood" class="btn btn-run btn-sm">Mark GOOD (test passes)</button>
+                <button id="btnBisectBad" class="btn btn-danger btn-sm">Mark BAD (test fails)</button>
+                <button id="btnBisectAuto" class="btn btn-accent btn-sm">Run Test &amp; Auto-Mark</button>
+              </div>
+              <div id="bisectLog" class="box scroll-y mt-12" style="max-height:130px"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive <code>git rebase -i HEAD~5</code> Planner</span>
+              <button id="btnRebaseReset" class="btn btn-ghost btn-xs">Reset Plan</button>
+            </div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div>
+                  <div class="small muted mb-8">Reorder commits or change actions (<code>pick</code>, <code>reword</code>, <code>squash</code>, <code>fixup</code>, <code>drop</code>):</div>
+                  <div id="rebaseTodoList" style="display:flex;flex-direction:column;gap:6px"></div>
+                </div>
+                <div>
+                  <div class="small muted mb-8">Live Preview of Rewritten Commit History:</div>
+                  <div id="rebaseWarnings"></div>
+                  <div id="rebasePreviewList" style="display:flex;flex-direction:column;gap:6px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Git Hooks Lifecycle (Client &amp; Server)</span><span class="tag purple">.git/hooks/</span></div>
+            <div class="card-body">
+              <svg viewBox="0 0 820 94" class="svg-box mb-12">
+                <line x1="40" y1="46" x2="780" y2="46" stroke="#2d3d57" stroke-width="3"/>
+                <rect x="30" y="28" width="112" height="36" rx="6" fill="#141b27" stroke="#38bdf8" stroke-width="2"/><text x="86" y="50" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="11">pre-commit</text>
+                <rect x="166" y="28" width="108" height="36" rx="6" fill="#141b27" stroke="#38bdf8" stroke-width="2"/><text x="220" y="50" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="11">commit-msg</text>
+                <rect x="298" y="28" width="112" height="36" rx="6" fill="#141b27" stroke="#34d399" stroke-width="2"/><text x="354" y="50" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="11">post-commit</text>
+                <rect x="434" y="28" width="96" height="36" rx="6" fill="#141b27" stroke="#fbbf24" stroke-width="2"/><text x="482" y="50" text-anchor="middle" fill="#fde68a" font-family="monospace" font-size="11">pre-push</text>
+                <rect x="554" y="28" width="110" height="36" rx="6" fill="#141b27" stroke="#c084fc" stroke-width="2"/><text x="609" y="50" text-anchor="middle" fill="#e9d5ff" font-family="monospace" font-size="11">pre-receive</text>
+                <rect x="688" y="28" width="112" height="36" rx="6" fill="#141b27" stroke="#c084fc" stroke-width="2"/><text x="744" y="50" text-anchor="middle" fill="#e9d5ff" font-family="monospace" font-size="11">post-receive</text>
+                <text x="275" y="82" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="10">&larr; Client Hooks (local machine) &rarr;</text>
+                <text x="676" y="82" text-anchor="middle" fill="#c084fc" font-family="monospace" font-size="10">&larr; Server Hooks (remote) &rarr;</text>
+              </svg>
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>HOOK</th><th>SIDE</th><th>WHEN IT FIRES</th><th>CAN ABORT?</th><th>TYPICAL USE CASE</th></tr></thead>
+                  <tbody id="hooksTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- ============ LAB 8: BLAME, ADD -P & SEMVER RELEASES ============ -->
+        <div class="view" id="view-release">
+          <div class="view-head">
+            <div>
+              <h2><code>git blame</code>, Interactive Patching (<code>add -p</code>) &amp; Releases</h2>
+              <p>Trace line-by-line authorship, stage individual diff hunks cleanly, and generate SemVer tags &amp; changelogs from Conventional Commits.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnResetPatch" class="btn btn-ghost btn-sm">Reset Hunks</button>
+              <button id="btnCalcRelease" class="btn btn-run btn-sm">Preview Release</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Interactive <code>git blame auth.js</code> (Click any line to inspect commit)</span><span class="tag">Line Forensics</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table" id="blameTable">
+                <thead><tr><th>SHA</th><th>AUTHOR</th><th>DATE</th><th>LN</th><th>CODE</th></tr></thead>
+                <tbody id="blameBody"></tbody>
+              </table>
+              <div id="blameInspector" class="callout mt-12">Click any blamed line above to inspect the commit message, PR context, and why it was changed.</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Interactive Hunk Staging (<code>git add -p</code>)</span><span id="patchSummaryTag" class="tag ok">0 staged</span></div>
+              <div class="card-body" id="patchHunksWrap" style="display:flex;flex-direction:column;gap:10px"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>SemVer Release Tag &amp; Changelog Builder</span><span id="semverNextTag" class="tag indigo">v1.4.2</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-8">
+                  <label class="inline-lbl">Current Tag <input id="semverBase" type="text" value="v1.4.2" class="num-input" style="width:94px" /></label>
+                  <button id="btnLoadSampleCommits" class="btn btn-ghost btn-xs">Sample Commits</button>
+                </div>
+                <textarea id="semverCommits" rows="5" placeholder="One Conventional Commit per line...">feat(auth): add PKCE verifier check
+fix(api): guard against null cursor token
+perf(dag): memoize lane layout coordinates
+docs: clarify git reset safety matrix
+feat(cli)!: drop deprecated --legacy flag</textarea>
+                <div id="semverOut" class="box mt-8"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= TUTORIAL MODAL (18 LESSONS) ================= -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <span class="tag">GIT ACADEMY</span>
+          <h2>Git Internals &amp; Workflows (18 Lessons)</h2>
+        </div>
+        <div class="tut-head-right">
+          <span id="tutProgress" class="tab-meta">1 / 18</span>
+          <button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button>
+        </div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+            <button id="btnTutOpenLab" class="btn btn-run btn-sm">Open Live Lab</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SEARCHABLE REFERENCE MODAL ================= -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <span class="tag accent">REFERENCE</span>
+          <h2>Git Cheat Sheet, Revisions &amp; <code>.git/</code> Map</h2>
+        </div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" class="ref-search" type="search" placeholder="Search commands, flags, HEAD~2, reflog, .git/index..." />
+        <div class="btn-group" id="refTierBtns">
+          <button class="btn btn-xs btn-seg active" data-tier="All">All</button>
+          <button class="btn btn-xs btn-seg" data-tier="Beginner">Beginner</button>
+          <button class="btn btn-xs btn-seg" data-tier="Intermediate">Intermediate</button>
+          <button class="btn btn-xs btn-seg" data-tier="Advanced">Advanced</button>
+          <button class="btn btn-xs btn-seg" data-tier="Expert">Expert</button>
+        </div>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ================= QUICK JUMP COMMAND PALETTE (Ctrl+K) ================= -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" class="pal-input" type="text" placeholder="Jump to lab, lesson, command, or action... (Esc to close)" />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

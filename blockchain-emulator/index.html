@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blockchain &amp; Web3 Internals Studio — Cryptography, Consensus &amp; Protocol Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Blockchain Studio compact helpers */
+    .kbd {
+      font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px;
+      border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted);
+    }
+    .chain-strip {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; align-items: stretch;
+    }
+    .block-card {
+      background: #0b1019; border: 1.5px solid rgba(52, 211, 153, 0.55); border-radius: 8px;
+      display: flex; flex-direction: column; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .block-card.invalid {
+      border-color: rgba(251, 113, 133, 0.85);
+      box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.2), inset 0 0 24px rgba(251, 113, 133, 0.05);
+    }
+    .block-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 11px; background: rgba(52, 211, 153, 0.08); border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+    }
+    .block-card.invalid .block-head { background: rgba(251, 113, 133, 0.12); }
+    .block-body { padding: 10px 11px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+    .hash-pill {
+      font-family: var(--font-mono); font-size: 11px; padding: 4px 7px; border-radius: 4px;
+      background: #070a0f; border: 1px solid var(--border); word-break: break-all; color: #cbd5e1;
+    }
+    .hash-pill.ok { border-color: rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+    .hash-pill.err { border-color: rgba(251, 113, 133, 0.65); color: #fda4af; }
+    .tx-btn {
+      width: 100%; text-align: left; padding: 6px 9px; border-radius: 5px;
+      border: 1px solid var(--border); background: #0b0f17; color: var(--text-secondary);
+      cursor: pointer; font-family: var(--font-mono); font-size: 11.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .tx-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .tx-btn.active { background: var(--accent-dim); border-color: var(--accent); color: #f8fafc; }
+    .utxo-pill {
+      display: inline-flex; flex-direction: column; gap: 2px; padding: 6px 9px;
+      border-radius: 6px; border: 1px solid rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.08);
+      font-family: var(--font-mono); font-size: 11px; min-width: 110px;
+    }
+    .utxo-pill.spent {
+      border-color: var(--border); background: #090d14; opacity: 0.55; text-decoration: line-through;
+    }
+    .trace-row {
+      display: grid; grid-template-columns: 42px 1fr; gap: 8px; padding: 7px 10px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.6); font-family: var(--font-mono); font-size: 11.8px;
+    }
+    .trace-row.err { background: rgba(251, 113, 133, 0.08); }
+    .trace-row.ok { background: rgba(52, 211, 153, 0.06); }
+    .trace-row.warn { background: rgba(251, 191, 36, 0.06); }
+    .pipe-step {
+      padding: 10px 12px; border-radius: 7px; border: 1px solid var(--border-strong); background: #0a0f18;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .pipe-arrow { display: flex; align-items: center; justify-content: center; color: var(--accent); font-weight: 800; font-size: 16px; }
+    .val-btn {
+      padding: 4px 8px; border-radius: 4px; font-family: var(--font-mono); font-size: 11px;
+      border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-secondary); cursor: pointer;
+    }
+    .val-btn.active.honest { border-color: var(--green); background: var(--green-dim); color: #6ee7b7; }
+    .val-btn.active.offline { border-color: var(--amber); background: var(--amber-dim); color: #fde68a; }
+    .val-btn.active.doubleSign { border-color: var(--rose); background: var(--rose-dim); color: #fda4af; }
+    .bar-mini { height: 8px; background: #0b0f17; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .bar-mini > div { height: 100%; border-radius: 999px; }
+    .tut-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; color: var(--text-secondary); }
+    .tut-check input { accent-color: var(--green); width: 15px; height: 15px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">0x</div>
+          <div class="brand-text">
+            <span class="brand-title">Blockchain &amp; Web3 Internals Studio</span>
+            <span class="brand-sub">Cryptography, Consensus, State Models &amp; Protocol Internals</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span id="chainEngineBadge" class="tag ok">SHA-256 + secp256k1</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8981; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Core Data Structures</div>
+        <button class="nav-item active" data-view="chain">
+          <span class="nav-icon">⛓</span>
+          <div><div class="nav-label">Hash-Linked Chain</div><div class="nav-sub">SHA-256, Tamper &amp; PoW</div></div>
+          <span class="nav-lvl">1</span>
+        </button>
+        <button class="nav-item" data-view="merkle">
+          <span class="nav-icon">MT</span>
+          <div><div class="nav-label">Merkle Tree &amp; SPV</div><div class="nav-sub">Binary Proof &amp; Odd-Leaf</div></div>
+          <span class="nav-lvl">2</span>
+        </button>
+        <button class="nav-item" data-view="utxo">
+          <span class="nav-icon">UX</span>
+          <div><div class="nav-label">UTXO vs Account</div><div class="nav-sub">Coins, Change &amp; Nonces</div></div>
+          <span class="nav-lvl">3</span>
+        </button>
+
+        <div class="sidebar-group-title">Network &amp; Economics</div>
+        <button class="nav-item" data-view="p2p">
+          <span class="nav-icon">P2P</span>
+          <div><div class="nav-label">Gossip &amp; Fork Lab</div><div class="nav-sub">Partitions &amp; Reorgs</div></div>
+          <span class="nav-lvl">4</span>
+        </button>
+        <button class="nav-item" data-view="mempool">
+          <span class="nav-icon">MP</span>
+          <div><div class="nav-label">Mempool &amp; Fees</div><div class="nav-sub">Greedy vs FIFO Builder</div></div>
+          <span class="nav-lvl">5</span>
+        </button>
+
+        <div class="sidebar-group-title">Contracts, Consensus &amp; Keys</div>
+        <button class="nav-item" data-view="contract">
+          <span class="nav-icon">EVM</span>
+          <div><div class="nav-label">Gas &amp; Reentrancy</div><div class="nav-sub">CEI Guard &amp; EIP-1559</div></div>
+          <span class="nav-lvl">6</span>
+        </button>
+        <button class="nav-item" data-view="consensus">
+          <span class="nav-icon">BFT</span>
+          <div><div class="nav-label">Consensus &amp; Finality</div><div class="nav-sub">PoW Curve &amp; PoS Slashing</div></div>
+          <span class="nav-lvl">7</span>
+        </button>
+        <button class="nav-item" data-view="keys">
+          <span class="nav-icon">EC</span>
+          <div><div class="nav-label">ECDSA Keys &amp; Sign</div><div class="nav-sub">secp256k1 BigInt Flow</div></div>
+          <span class="nav-lvl">8</span>
+        </button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">Esc</span> closes modals.</p>
+          <p class="mt-8">Pure JS FIPS 180-4 SHA-256 &amp; <strong>100% offline</strong>. Zero external URLs, zero hype.</p>
+        </div>
+      </aside>
+
+      <!-- Main Stage -->
+      <section class="stage" id="stage">
+
+        <!-- ── LAB 1: Hash-Linked Blockchain & Tamper Lab ─────────────────── -->
+        <div class="view active" id="view-chain">
+          <div class="view-head">
+            <div>
+              <h2>Hash-Linked Blockchain &amp; Tamper Lab</h2>
+              <p>Pure-JS FIPS 180-4 <code>SHA-256</code> linked blocks. Edit any block's data and watch every downstream block turn <strong>INVALID</strong> until re-mined under Proof-of-Work.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">PoW Difficulty:
+                <select id="chainDiff">
+                  <option value="1">1 leading zero (~16 tries)</option>
+                  <option value="2" selected>2 leading zeros (~256 tries)</option>
+                  <option value="3">3 leading zeros (~4,096 tries)</option>
+                  <option value="4">4 leading zeros (~65,536 tries)</option>
+                </select>
+              </label>
+              <button id="btnAddBlock" class="btn btn-run btn-sm">+ Mine New Block</button>
+              <button id="btnRemineAll" class="btn btn-accent btn-sm">&#9874; Re-Mine Broken</button>
+              <button id="btnResetChain" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Chain Status</span><span class="kpi-value ok" id="chainKpiStatus">VALID</span><span class="kpi-sub" id="chainKpiSub">All links &amp; PoW targets intact</span></div>
+            <div class="kpi-card"><span class="kpi-label">Blocks</span><span class="kpi-value accent" id="chainKpiCount">4</span><span class="kpi-sub">Genesis #0 to tip</span></div>
+            <div class="kpi-card"><span class="kpi-label">Target Prefix</span><span class="kpi-value" id="chainKpiTarget">00…</span><span class="kpi-sub">Hex leading zeros</span></div>
+            <div class="kpi-card"><span class="kpi-label">Total Nonce Tries</span><span class="kpi-value" id="chainKpiAttempts">0</span><span class="kpi-sub" id="chainKpiTime">0.0 ms mined</span></div>
+          </div>
+
+          <div id="chainContainer" class="chain-strip"></div>
+
+          <div class="card">
+            <div class="card-head"><span>How to Experiment</span><span class="tag">FIFO Tamper Cascade</span></div>
+            <div class="card-body small muted">
+              Edit a single character inside <strong>Block #1</strong>: its stored hash no longer matches <code>SHA-256(index|timestamp|data|prevHash|nonce)</code>. Even if you re-mine Block #1 alone, <strong>Block #2..#N</strong> stay invalid because their <code>prevHash</code> still points to the old Block #1 hash. Use <strong>Re-Mine Broken</strong> to observe the exponential work penalty when difficulty rises from 1 to 4 zeros.
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 2: Merkle Tree & SPV Inclusion Proof Verifier ──────────── -->
+        <div class="view" id="view-merkle">
+          <div class="view-head">
+            <div>
+              <h2>Merkle Tree &amp; SPV Inclusion Proof Verifier</h2>
+              <p>Real SHA-256 binary Merkle tree with Bitcoin's <strong>odd-leaf duplication rule</strong>. Click any transaction to generate its minimal <code>O(log n)</code> inclusion proof, step-verify, or tamper 1 tx.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">Tx Count:
+                <select id="merklePreset">
+                  <option value="4">4 txs (balanced)</option>
+                  <option value="5" selected>5 txs (odd duplication)</option>
+                  <option value="6">6 txs</option>
+                  <option value="7">7 txs (odd duplication)</option>
+                  <option value="8">8 txs (balanced)</option>
+                </select>
+              </label>
+              <button id="btnMerkleBuild" class="btn btn-accent btn-sm">Rebuild Tree</button>
+              <button id="btnMerkleReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Transactions</span><span class="kpi-value accent" id="merkleKpiN">5</span><span class="kpi-sub">Leaf hashes at level 0</span></div>
+            <div class="kpi-card"><span class="kpi-label">Tree Height</span><span class="kpi-value" id="merkleKpiH">3</span><span class="kpi-sub">ceil(log₂ n)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Proof Size</span><span class="kpi-value" id="merkleKpiProofLen">3 hashes</span><span class="kpi-sub">vs downloading all txs</span></div>
+            <div class="kpi-card"><span class="kpi-label">SPV Verification</span><span class="kpi-value ok" id="merkleKpiVerify">MATCH</span><span class="kpi-sub" id="merkleKpiRootShort">—</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Binary Merkle Tree SVG</span>
+              <div class="row-gap small">
+                <span class="tag ok">Selected Path</span>
+                <span class="tag warn">Proof Sibling</span>
+                <span class="tag purple">Duplicated Odd Node</span>
+              </div>
+            </div>
+            <div class="card-body tight">
+              <svg id="merkleSvg" class="svg-box" viewBox="0 0 860 320" aria-label="Binary Merkle Tree"></svg>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Transactions (Click to Generate Proof)</span>
+                <span class="small muted">Edit text below to tamper</span>
+              </div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+                <div id="merkleTxList" style="display:flex;flex-direction:column;gap:5px"></div>
+                <div class="divider-v" style="width:100%;height:1px"></div>
+                <label class="small muted" for="merkleVerifyInput"><strong>SPV Verifier Input</strong> — alter 1 character to make proof fail:</label>
+                <div class="row-gap">
+                  <input id="merkleVerifyInput" type="text" class="full-input" style="flex:1" />
+                  <button id="btnMerkleTamper" class="btn btn-danger btn-sm">Tamper 1 Char</button>
+                  <button id="btnMerkleRestoreTx" class="btn btn-ghost btn-sm">Restore</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>O(log n) Inclusion Proof Steps</span>
+                <span id="merkleProofBadge" class="tag ok">VERIFIED</span>
+              </div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+                <div class="row-gap">
+                  <button id="btnMerkleStep" class="btn btn-accent btn-xs">Step Verify</button>
+                  <button id="btnMerkleShowAll" class="btn btn-ghost btn-xs">Show All Steps</button>
+                </div>
+                <div id="merkleProofSteps" class="box scroll-y" style="max-height:240px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 3: UTXO vs Account State Model ─────────────────────────── -->
+        <div class="view" id="view-utxo">
+          <div class="view-head">
+            <div>
+              <h2>UTXO vs Account State Model</h2>
+              <p>Side-by-side ledger comparing Bitcoin's <strong>unspent outputs &amp; change coins</strong> against Ethereum's <strong>account balances &amp; monotonic nonces</strong>. Supply conservation invariant: <code>Σinputs == Σoutputs + fee</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnResetLedger" class="btn btn-ghost btn-sm">Reset Both Ledgers</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Dispatch Synchronized Transfer</span><span id="ledgerInvariantTag" class="tag ok">SUPPLY CONSERVED: 115</span></div>
+            <div class="card-body">
+              <div class="grid-form" style="align-items:end">
+                <div class="field"><label for="txSender">Sender</label><select id="txSender"><option>Alice</option><option>Bob</option><option>Carol</option></select></div>
+                <div class="field"><label for="txRecipient">Recipient</label><select id="txRecipient"><option>Bob</option><option>Carol</option><option>Alice</option></select></div>
+                <div class="field"><label for="txAmount">Amount</label><input id="txAmount" type="number" min="1" step="1" value="18" /></div>
+                <div class="field"><label for="txFee">Fee</label><input id="txFee" type="number" min="0" step="1" value="1" /></div>
+                <div class="row-gap">
+                  <button id="btnSendBoth" class="btn btn-run btn-sm">Send Tx (Both)</button>
+                  <button id="btnDoubleSpend" class="btn btn-danger btn-sm">Try Double-Spend (UTXO)</button>
+                  <button id="btnReplayNonce" class="btn btn-warn btn-sm">Try Replay (Nonce)</button>
+                </div>
+              </div>
+              <div id="ledgerAlert" class="callout mt-12">Ready. Try sending <strong>18</strong> from Alice to Bob (fee 1): Alice has <code>[50]</code> and <code>[20]</code> UTXOs, so coin selection picks <code>[20]</code>, emits <code>18 → Bob</code> and <code>1 → Alice (change)</code>.</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Bitcoin UTXO Set (Unspent + Spent History)</span><span id="utxoSupplyTag" class="tag">Supply: 115</span></div>
+              <div class="card-body">
+                <div id="utxoBalances" class="chip-row mb-12"></div>
+                <div id="utxoPool" class="chip-row mb-12"></div>
+                <div class="small muted mb-8"><strong>Last Transaction Breakdown:</strong></div>
+                <div id="utxoLastTx" class="box scroll-y" style="max-height:175px"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Ethereum Account State (Balance + Nonce)</span><span id="acctSupplyTag" class="tag">Supply: 115</span></div>
+              <div class="card-body">
+                <div class="table-wrap mb-12">
+                  <table class="mono-table">
+                    <thead><tr><th>Account</th><th class="num">Balance</th><th class="num">Next Nonce</th></tr></thead>
+                    <tbody id="acctTableBody"></tbody>
+                  </table>
+                </div>
+                <div class="small muted mb-8"><strong>Account Transaction Log:</strong></div>
+                <div id="acctTxLog" class="box scroll-y" style="max-height:175px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 4: P2P Gossip & Longest-Chain Fork Resolution ──────────── -->
+        <div class="view" id="view-p2p">
+          <div class="view-head">
+            <div>
+              <h2>P2P Gossip &amp; Longest-Chain Fork Resolution</h2>
+              <p>6-node P2P network. Split into a <strong>network partition</strong>, mine competing forks on each side, gossip hops, then <strong>heal the partition</strong> to watch nodes converge and orphan the losing branch.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnP2PPartition" class="btn btn-danger btn-sm">Toggle Partition</button>
+              <button id="btnP2PMineA" class="btn btn-accent btn-sm">Mine on N0 (Cluster A)</button>
+              <button id="btnP2PMineB" class="btn btn-warn btn-sm">Mine on N5 (Cluster B)</button>
+              <button id="btnP2PGossip" class="btn btn-sm">Gossip 1 Hop</button>
+              <button id="btnP2PHeal" class="btn btn-run btn-sm">Heal &amp; Converge</button>
+              <button id="btnP2PReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Topology</span><span class="kpi-value ok" id="p2pKpiTopo">CONNECTED</span><span class="kpi-sub">9 bidirectional peer edges</span></div>
+            <div class="kpi-card"><span class="kpi-label">Consensus</span><span class="kpi-value ok" id="p2pKpiConv">CONVERGED</span><span class="kpi-sub" id="p2pKpiTips">Tip: b0</span></div>
+            <div class="kpi-card"><span class="kpi-label">Max Height</span><span class="kpi-value accent" id="p2pKpiHeight">0</span><span class="kpi-sub">Blocks above genesis</span></div>
+            <div class="kpi-card"><span class="kpi-label">Gossip Hops</span><span class="kpi-value" id="p2pKpiHops">0</span><span class="kpi-sub" id="p2pKpiOrphans">0 orphan refs</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>6-Node Gossip Graph SVG</span><span class="small muted">Cluster A: {N0,N1,N2} · Cluster B: {N3,N4,N5}</span></div>
+              <div class="card-body tight">
+                <svg id="p2pSvg" class="svg-box" viewBox="0 0 660 340" aria-label="P2P Gossip Network"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Node Chain State &amp; Mempool</span></div>
+              <div class="card-body table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>Node</th><th>Tip</th><th>Chain</th><th>Orphans</th><th>Mempool</th></tr></thead>
+                  <tbody id="p2pNodeTable"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Gossip &amp; Reorganization Event Log</span></div>
+            <div class="card-body"><div id="p2pEvents" class="box scroll-y" style="max-height:140px"></div></div>
+          </div>
+        </div>
+
+        <!-- ── LAB 5: Mempool, Fees & Block Builder ───────────────────────── -->
+        <div class="view" id="view-mempool">
+          <div class="view-head">
+            <div>
+              <h2>Mempool, Fees &amp; Block Builder</h2>
+              <p>Compare <strong>Greedy Highest-Fee-Rate (<code>sat/vB</code>)</strong> vs <strong>FIFO</strong> block packing under a fixed virtual-byte limit. Inspect fees earned, utilization %, and confirmation ETA.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">Strategy:
+                <select id="mpStrategy">
+                  <option value="feeRate" selected>Greedy Highest Fee-Rate (sat/vB)</option>
+                  <option value="fifo">FIFO (Arrival Order)</option>
+                </select>
+              </label>
+              <label class="inline-lbl">Block Limit (vB):
+                <input id="mpLimit" type="range" min="500" max="2500" step="100" value="1000" />
+                <span id="mpLimitLbl" class="mono small">1000 vB</span>
+              </label>
+              <button id="btnMpAddTx" class="btn btn-run btn-sm">+ Random Pending Tx</button>
+              <button id="btnMpReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Selected Fees</span><span class="kpi-value ok" id="mpKpiFees">0 sats</span><span class="kpi-sub" id="mpKpiDelta">vs other strategy</span></div>
+            <div class="kpi-card"><span class="kpi-label">Block Utilization</span><span class="kpi-value accent" id="mpKpiUtil">0%</span><span class="kpi-sub" id="mpKpiVsize">0 / 1000 vB</span></div>
+            <div class="kpi-card"><span class="kpi-label">Included Txs</span><span class="kpi-value" id="mpKpiInc">0</span><span class="kpi-sub">Confirm in 1 block (~10m)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Deferred Txs</span><span class="kpi-value warn" id="mpKpiDef">0</span><span class="kpi-sub">Wait in mempool</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Side-by-Side Strategy Comparison</span><span class="small muted">Why rational block producers sort by sat/vB</span></div>
+            <div class="card-body">
+              <div class="bar-row"><span class="bar-label">Greedy feeRate</span><div class="bar-track"><div id="mpBarGreedy" class="bar-fill ok" style="width:0%"></div></div><span id="mpValGreedy" class="bar-val">0 sats</span></div>
+              <div class="bar-row"><span class="bar-label">FIFO order</span><div class="bar-track"><div id="mpBarFifo" class="bar-fill warn" style="width:0%"></div></div><span id="mpValFifo" class="bar-val">0 sats</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Mempool Transactions &amp; Inclusion Status</span><span class="small muted">Block capacity visually packed</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>TxID</th><th>Sender</th><th class="num">Order</th><th class="num">vSize</th><th class="num">Fee (sats)</th><th class="num">Fee Rate</th><th>Status</th><th>ETA</th></tr></thead>
+                <tbody id="mpTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 6: Smart Contract Gas & Reentrancy Bug Sandbox ─────────── -->
+        <div class="view" id="view-contract">
+          <div class="view-head">
+            <div>
+              <h2>Smart Contract Gas &amp; Reentrancy Bug Sandbox</h2>
+              <p>Safe educational EVM trace comparing <strong>Vulnerable External-Call-Before-Effect</strong> (DAO-style drain!) against <strong>Checks-Effects-Interactions (CEI) + ReentrancyGuard</strong>, plus an <strong>EIP-1559</strong> gas calculator.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button id="btnReentVuln" class="btn btn-seg active">Vulnerable (Drain)</button>
+                <button id="btnReentFixed" class="btn btn-seg">Fixed (CEI + Guard)</button>
+              </div>
+              <button id="btnReentStep" class="btn btn-accent btn-sm">Step Trace</button>
+              <button id="btnReentAll" class="btn btn-run btn-sm">Run All</button>
+              <button id="btnReentReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Vault Balance</span><span class="kpi-value" id="reKpiBank">10 ETH</span><span class="kpi-sub">Started with 10 ETH</span></div>
+            <div class="kpi-card"><span class="kpi-label">Attacker Wallet</span><span class="kpi-value warn" id="reKpiAtk">0 ETH</span><span class="kpi-sub">Deposited only 2 ETH</span></div>
+            <div class="kpi-card"><span class="kpi-label">Stolen Excess</span><span class="kpi-value err" id="reKpiStolen">0 ETH</span><span class="kpi-sub" id="reKpiStatus">Pending trace</span></div>
+            <div class="kpi-card"><span class="kpi-label">Trace Progress</span><span class="kpi-value accent" id="reKpiStep">0 / 0</span><span class="kpi-sub">Call stack frames</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Execution Trace &amp; Call Stack</span><span id="reModeBadge" class="tag err">VULNERABLE</span></div>
+              <div class="card-body tight"><div id="reTraceBox" style="max-height:290px;overflow-y:auto"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Contract Pseudocode Comparison</span></div>
+              <div class="card-body">
+                <pre id="reCodeBox" class="code-block"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>EIP-1559 Base Fee + Priority Tip Gas Calculator</span><span class="tag">Max ±12.5% Elasticity</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label for="eipBase">Base Fee (Gwei)</label><input id="eipBase" type="number" min="1" step="1" value="25" /></div>
+                <div class="field"><label for="eipTip">Priority Tip (Gwei)</label><input id="eipTip" type="number" min="0" step="0.5" value="2" /></div>
+                <div class="field"><label for="eipMax">Max Fee Cap (Gwei)</label><input id="eipMax" type="number" min="1" step="1" value="40" /></div>
+                <div class="field"><label for="eipGas">Tx Gas Used</label><input id="eipGas" type="number" min="21000" step="1000" value="65000" /></div>
+                <div class="field"><label for="eipParent">Parent Block Gas Used (M)</label><input id="eipParent" type="number" min="0" max="30" step="1" value="24" /></div>
+              </div>
+              <div class="kpi-row mt-12" id="eipResultRow"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 7: Consensus Mechanisms Comparator ─────────────────────── -->
+        <div class="view" id="view-consensus">
+          <div class="view-head">
+            <div>
+              <h2>Consensus Mechanisms Comparator (PoW / PoS / BFT)</h2>
+              <p>Compare energy, finality, throughput, and fault tolerance. Explore the <strong>Nakamoto 6-confirmation risk curve</strong> (<code>q^z</code> Poisson formula) and simulate <strong>PoS 2/3 finality &amp; slashing</strong>.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Protocol Trade-Off Matrix</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>Mechanism</th><th>Sybil Resistance</th><th>Finality</th><th>Fault Tolerance</th><th>Throughput</th><th>Relative Profile</th></tr></thead>
+                <tbody id="consTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>PoW Probabilistic Finality Curve (Bitcoin Whitepaper §11)</span><span id="powRiskTag" class="tag ok">P = 0.024%</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field">
+                    <label for="powQ">Attacker Hashrate q: <span id="powQLbl" class="mono">0.10</span></label>
+                    <input id="powQ" type="range" min="0.05" max="0.45" step="0.05" value="0.10" />
+                  </div>
+                  <div class="field">
+                    <label for="powZ">Confirmations z: <span id="powZLbl" class="mono">6</span></label>
+                    <input id="powZ" type="range" min="1" max="12" step="1" value="6" />
+                  </div>
+                </div>
+                <svg id="powSvg" class="svg-box" viewBox="0 0 480 210" aria-label="PoW Double-Spend Probability Curve"></svg>
+                <div id="powNote" class="small muted mt-8"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>PoS Validator Finality &amp; Slashing Simulator</span><span id="posFinalTag" class="tag ok">FINALIZED</span></div>
+              <div class="card-body">
+                <div class="kpi-row mb-12">
+                  <div class="kpi-card"><span class="kpi-label">Attesting Stake</span><span class="kpi-value ok" id="posPct">100%</span><span class="kpi-sub">Needs ≥ 66.67% (2/3)</span></div>
+                  <div class="kpi-card"><span class="kpi-label">Slashed / Leak Penalty</span><span class="kpi-value err" id="posPenalty">0 ETH</span><span class="kpi-sub" id="posSafety">Safety intact</span></div>
+                </div>
+                <div id="posValidators" style="display:flex;flex-direction:column;gap:6px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 8: ECDSA Keys, Addresses & Signature Flow ──────────────── -->
+        <div class="view" id="view-keys">
+          <div class="view-head">
+            <div>
+              <h2>ECDSA Keys, Addresses &amp; Signature Flow (Educational)</h2>
+              <p>Real <code>BigInt</code> elliptic-curve math on <strong>secp256k1</strong> (<code>y² = x³ + 7 mod p</code>). One-way derivation pipeline, deterministic nonce signing, and verification failing if 1 character changes.</p>
+            </div>
+            <div class="view-actions">
+              <span class="tag warn">EDU DEMO — NOT FOR REAL FUNDS</span>
+              <button id="btnGenRandomKey" class="btn btn-accent btn-sm">Random Seed</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>One-Way Key &amp; Address Derivation Pipeline</span><span class="small muted">secp256k1 + SHA-256 (educational address hash; ETH uses Keccak-256)</span></div>
+            <div class="card-body">
+              <div class="row-gap mb-12">
+                <label class="inline-lbl" for="keySeed" style="flex:1">Seed or 64-hex Private Key:
+                  <input id="keySeed" type="text" class="full-input" style="flex:1" value="computer-concepts-edu-demo-2026" />
+                </label>
+                <button id="btnDeriveKey" class="btn btn-run btn-sm">Derive Keypair</button>
+              </div>
+              <div class="grid-4" id="keyPipeline"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Sign Transaction Digest (Deterministic Nonce)</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+                <div class="field"><label for="sigMsg">Original Transaction Payload</label><textarea id="sigMsg" rows="2">from:Alice|to:Bob|amount:1.500|nonce:0|chainId:1</textarea></div>
+                <button id="btnSignTx" class="btn btn-accent btn-sm" style="align-self:flex-start">Sign with Private Key d</button>
+                <div id="sigOut" class="box small"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Verify Signature with Public Key Q</span><span id="verifyBadge" class="tag ok">VALID</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px">
+                <div class="field"><label for="verifyMsg">Received Payload (edit 1 char to tamper!)</label><textarea id="verifyMsg" rows="2">from:Alice|to:Bob|amount:1.500|nonce:0|chainId:1</textarea></div>
+                <div class="row-gap">
+                  <button id="btnVerifyTx" class="btn btn-run btn-sm">Verify ECDSA</button>
+                  <button id="btnTamperTx" class="btn btn-danger btn-sm">Tamper Amount</button>
+                  <button id="btnRestoreTx" class="btn btn-ghost btn-sm">Restore</button>
+                </div>
+                <div id="verifyOut" class="box small"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <!-- Tutorial Modal -->
+  <div id="tutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Blockchain Academy Tutorial">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">BLOCKCHAIN ACADEMY</span><h2>Internals &amp; Consensus (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0% complete</span><button id="btnResetTut" class="btn-link">Reset</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+            <button id="btnTutOpenLab" class="btn btn-run btn-sm">Open Live Lab</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reference Modal -->
+  <div id="refModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Blockchain Reference">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">QUICK REF</span><h2>Consensus, Crypto, EVM Gas &amp; Glossary</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter consensus, opcodes, cryptography, glossary..." />
+        <span id="refCount" class="tab-meta"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- Command Palette -->
+  <div id="palModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Jump Palette">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab or tutorial lesson... (Esc to close)" />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

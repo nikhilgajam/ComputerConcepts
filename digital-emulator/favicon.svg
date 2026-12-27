@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0b0f17"/>
+  <!-- Outer frame glow -->
+  <rect x="4" y="4" width="56" height="56" rx="11" fill="none" stroke="#1e293b" stroke-width="1.5"/>
+  <!-- Clock square wave -->
+  <path d="M10 24h7v-10h11v10h11v-10h11v10h4" fill="none" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Rising edge highlight marker -->
+  <circle cx="17" cy="19" r="2.2" fill="#fbbf24"/>
+  <!-- D Flip-Flop mini chip -->
+  <rect x="19" y="33" width="26" height="22" rx="4" fill="#141b27" stroke="#818cf8" stroke-width="2.5"/>
+  <path d="M10 40h9M10 49h9M45 40h9M45 49h9" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M19 46l5 3-5 3" fill="none" stroke="#34d399" stroke-width="2" stroke-linejoin="round"/>
+  <text x="32" y="46.5" font-family="monospace" font-size="11" font-weight="800" fill="#f8fafc" text-anchor="middle">Q</text>
+  <circle cx="46.5" cy="49" r="2" fill="#0b0f17" stroke="#fb7185" stroke-width="1.6"/>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="aiBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#090c11"/>
+    </linearGradient>
+    <linearGradient id="aiAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#aiBg)" stroke="#1e293b" stroke-width="2"/>
+  <g stroke="url(#aiAccent)" stroke-width="2.2" fill="none" stroke-linecap="round">
+    <path d="M16 44 C22 30, 26 26, 32 32 S42 36, 48 20"/>
+    <line x1="16" y1="20" x2="29" y2="29" stroke-opacity="0.55"/>
+    <line x1="35" y1="35" x2="48" y2="44" stroke-opacity="0.55"/>
+  </g>
+  <path d="M32 14 L34.6 22.4 L43 25 L34.6 27.6 L32 36 L29.4 27.6 L21 25 L29.4 22.4 Z" fill="url(#aiAccent)" opacity="0.95"/>
+  <circle cx="16" cy="44" r="4.5" fill="#0b1220" stroke="#38bdf8" stroke-width="2.2"/>
+  <circle cx="16" cy="20" r="3.8" fill="#0b1220" stroke="#818cf8" stroke-width="2"/>
+  <circle cx="48" cy="20" r="4.5" fill="#0b1220" stroke="#34d399" stroke-width="2.2"/>
+  <circle cx="48" cy="44" r="3.8" fill="#0b1220" stroke="#fbbf24" stroke-width="2"/>
+</svg>

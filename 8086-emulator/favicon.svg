@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="chipGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="64" height="64" rx="14" fill="#0b0f17" />
+  <!-- IC Pins (Top & Bottom) -->
+  <g fill="#64748b">
+    <rect x="17" y="4" width="4" height="8" rx="1" />
+    <rect x="25" y="4" width="4" height="8" rx="1" />
+    <rect x="35" y="4" width="4" height="8" rx="1" />
+    <rect x="43" y="4" width="4" height="8" rx="1" />
+    <rect x="17" y="52" width="4" height="8" rx="1" />
+    <rect x="25" y="52" width="4" height="8" rx="1" />
+    <rect x="35" y="52" width="4" height="8" rx="1" />
+    <rect x="43" y="52" width="4" height="8" rx="1" />
+    <!-- Left & Right -->
+    <rect x="4" y="17" width="8" height="4" rx="1" />
+    <rect x="4" y="25" width="8" height="4" rx="1" />
+    <rect x="4" y="35" width="8" height="4" rx="1" />
+    <rect x="4" y="43" width="8" height="4" rx="1" />
+    <rect x="52" y="17" width="8" height="4" rx="1" />
+    <rect x="52" y="25" width="8" height="4" rx="1" />
+    <rect x="52" y="35" width="8" height="4" rx="1" />
+    <rect x="52" y="43" width="8" height="4" rx="1" />
+  </g>
+  <!-- Chip Body -->
+  <rect x="11" y="11" width="42" height="42" rx="7" fill="url(#chipGrad)" />
+  <rect x="15" y="15" width="34" height="34" rx="4" fill="#0f141d" />
+  <!-- Label -->
+  <text x="32" y="39" text-anchor="middle" font-family="Consolas, 'JetBrains Mono', monospace" font-size="21" font-weight="800" fill="#38bdf8" letter-spacing="-0.5">86</text>
+</svg>

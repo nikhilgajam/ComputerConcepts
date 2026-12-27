@@ -1,0 +1,148 @@
+/* ============================================================================
+   Linux & DevOps Studio — Searchable Reference Cheat Sheet
+   Commands, Exit Codes, Nginx Precedence, Terraform/IaC & SRE Formulas
+   ============================================================================ */
+(function (global) {
+  'use strict';
+
+  const SECTIONS = [
+    {
+      id: 'linux',
+      title: 'Essential Linux & Shell Commands',
+      columns: ['Command', 'Purpose', 'Tier'],
+      rows: [
+        ['ls -lahtr', 'List all files (incl. hidden), human sizes, sorted oldest→newest.', 'Beginner'],
+        ['df -h / du -sh *', 'Check filesystem free space / summarize directory disk usage.', 'Beginner'],
+        ['free -h / uptime', 'Inspect RAM, swap, cache/buffers & 1/5/15m load averages.', 'Beginner'],
+        ['ps aux --sort=-%mem | head', 'Find top memory-consuming processes across all users.', 'Beginner'],
+        ['ss -tulpn', 'List listening TCP/UDP sockets with owning PID & program.', 'Intermediate'],
+        ['chmod 0755 script.sh', 'Set rwxr-xr-x permissions (owner full, group/other rx).', 'Beginner'],
+        ['chown -R www-data:www-data /var/www', 'Recursively update file owner and group.', 'Beginner'],
+        ['umask 0027', 'Mask default new permissions: files 640, directories 750.', 'Intermediate'],
+        ['find /var/log -name "*.log" -mtime +7 -delete', 'Prune log files older than 7 days.', 'Intermediate'],
+        ['grep -rnE "ERROR|FATAL" /var/log/', 'Recursive extended-regex search with line numbers.', 'Beginner'],
+        ['tar -czvf backup.tar.gz /etc/nginx', 'Create gzip-compressed tarball archive.', 'Beginner'],
+        ['curl -sS -o /dev/null -w "%{http_code} %{time_total}s\\n" URL', 'Print HTTP status code and total latency cleanly.', 'Intermediate'],
+        ['lsof -i :8080', 'Identify which process holds TCP port 8080 open.', 'Advanced'],
+        ['strace -f -e trace=openat,connect -p <pid>', 'Trace live syscalls for files & network connections.', 'Expert'],
+      ],
+    },
+    {
+      id: 'docker',
+      title: 'Docker & Docker Compose',
+      columns: ['Command', 'Purpose', 'Tier'],
+      rows: [
+        ['docker ps -a', 'List running and exited containers with ports & status.', 'Beginner'],
+        ['docker build -t myapp:1.2.0 .', 'Build image from Dockerfile using local build context.', 'Beginner'],
+        ['docker run -d --name api -p 8080:3000 myapp:1.2.0', 'Run detached container mapping host 8080 → container 3000.', 'Beginner'],
+        ['docker logs -f --tail 100 api', 'Follow live stdout/stderr logs starting at last 100 lines.', 'Beginner'],
+        ['docker exec -it api sh', 'Open interactive shell inside a running container.', 'Beginner'],
+        ['docker stats --no-stream', 'Snapshot CPU, RAM, Net I/O & PIDs per container.', 'Intermediate'],
+        ['docker inspect --format "{{.State.Health.Status}}" api', 'Query container healthcheck status or JSON fields.', 'Intermediate'],
+        ['docker image prune -a --filter "until=168h"', 'Reclaim disk space from unused images older than 7d.', 'Intermediate'],
+        ['docker compose up -d --build', 'Rebuild changed images and start multi-service stack.', 'Beginner'],
+        ['docker compose logs -f web db', 'Multiplex live logs for selected Compose services.', 'Beginner'],
+        ['docker buildx build --platform linux/amd64,linux/arm64 --push .', 'Build & push multi-architecture container images.', 'Expert'],
+      ],
+    },
+    {
+      id: 'k8s',
+      title: 'Kubernetes (kubectl) Cheat Sheet',
+      columns: ['Command', 'Purpose', 'Tier'],
+      rows: [
+        ['kubectl get pods -A -o wide', 'List all pods across namespaces with node & IP details.', 'Beginner'],
+        ['kubectl describe pod <name>', 'Inspect events, probes, image pull errors & scheduling.', 'Beginner'],
+        ['kubectl logs -f deploy/api --previous', 'Stream logs (or crash logs from previous container restart).', 'Intermediate'],
+        ['kubectl exec -it <pod> -c app -- sh', 'Shell into a specific container inside a pod.', 'Beginner'],
+        ['kubectl apply -f manifest.yaml --dry-run=server', 'Validate YAML against API server without persisting.', 'Intermediate'],
+        ['kubectl scale deploy/api --replicas=5', 'Scale Deployment replica count imperatively.', 'Beginner'],
+        ['kubectl rollout status deploy/api', 'Block until rolling update completes or times out.', 'Intermediate'],
+        ['kubectl rollout undo deploy/api', 'Roll back Deployment to previous healthy ReplicaSet.', 'Intermediate'],
+        ['kubectl port-forward svc/api 8080:80', 'Tunnel local port 8080 securely to cluster Service.', 'Intermediate'],
+        ['kubectl top pods --sort-by=memory', 'View live memory/CPU via Metrics Server.', 'Intermediate'],
+        ['kubectl cordon <node> && kubectl drain <node> --ignore-daemonsets', 'Safely evacuate workloads for node maintenance.', 'Advanced'],
+        ['kubectl auth can-i create secrets --as=system:serviceaccount:default:app', 'Test RBAC permissions for a ServiceAccount.', 'Expert'],
+      ],
+    },
+    {
+      id: 'systemd',
+      title: 'systemd & journalctl',
+      columns: ['Command', 'Purpose', 'Tier'],
+      rows: [
+        ['systemctl status nginx', 'Show service state, PID, memory & recent journal lines.', 'Beginner'],
+        ['systemctl start|stop|restart|reload nginx', 'Control unit lifecycle (reload re-reads config w/o drop).', 'Beginner'],
+        ['systemctl enable --now docker', 'Start service immediately and enable on boot.', 'Beginner'],
+        ['systemctl list-units --type=service --failed', 'Spot any failed systemd services quickly.', 'Intermediate'],
+        ['systemctl daemon-reload', 'Reload unit files after editing /etc/systemd/system/*.service.', 'Intermediate'],
+        ['journalctl -u nginx -f --since "10 min ago"', 'Tail structured logs for a single unit.', 'Beginner'],
+        ['journalctl -p err -b', 'Show error-level (and worse) logs from current boot.', 'Intermediate'],
+        ['systemd-analyze blame', 'Find slow units impacting boot time.', 'Advanced'],
+      ],
+    },
+    {
+      id: 'nginx',
+      title: 'HTTP Status & Nginx Location Precedence',
+      columns: ['Rule / Status', 'Meaning / Priority', 'Tier'],
+      rows: [
+        ['1. location = /health', 'Exact string match — highest priority, stops search immediately.', 'Intermediate'],
+        ['2. location ^~ /static/', 'Longest prefix w/ ^~ modifier — skips regex evaluation.', 'Intermediate'],
+        ['3. location ~ \\.php$ / ~* \\.jpg$', 'First matching regex (~ case-sensitive, ~* insensitive) in file order.', 'Intermediate'],
+        ['4. location /api/', 'Longest plain prefix match — fallback if no regex matched.', 'Intermediate'],
+        ['nginx -t && nginx -s reload', 'Syntax-check config before graceful zero-downtime reload.', 'Beginner'],
+        ['301 / 302 / 304', 'Permanent redirect / Temp redirect / Not Modified (cache hit).', 'Beginner'],
+        ['401 vs 403', '401 Unauthorized (missing/bad auth) vs 403 Forbidden (denied).', 'Beginner'],
+        ['429 Too Many Requests', 'Rate limit exceeded (check Retry-After header).', 'Intermediate'],
+        ['502 Bad Gateway', 'Upstream crashed, refused connection, or sent invalid HTTP.', 'Intermediate'],
+        ['503 / 504', '503 Unavailable (no healthy backend) / 504 Gateway Timeout.', 'Intermediate'],
+      ],
+    },
+    {
+      id: 'exitcodes',
+      title: 'Common Unix & Container Exit Codes',
+      columns: ['Code', 'Signal / Meaning', 'Typical Cause'],
+      rows: [
+        ['0', 'Success', 'Process exited cleanly without error.'],
+        ['1', 'General Error', 'Unhandled exception, failed assertion, bad runtime logic.'],
+        ['2', 'Misuse of Shell Builtin', 'Invalid CLI flags, missing args, syntax error in script.'],
+        ['126', 'Permission Denied / Not Exec', 'Missing +x execute bit or wrong binary architecture.'],
+        ['127', 'Command Not Found', 'Binary missing from $PATH or typo in entrypoint.'],
+        ['130', 'SIGINT (128 + 2)', 'Terminated via Ctrl+C interrupt.'],
+        ['137', 'SIGKILL (128 + 9)', 'Force-killed — very commonly Linux OOMKiller (OOMKilled).'],
+        ['143', 'SIGTERM (128 + 15)', 'Graceful shutdown request (docker stop / K8s pod eviction).'],
+        ['255', 'Exit Status Out of Range', 'Often returned by SSH when remote connection/auth fails.'],
+      ],
+    },
+    {
+      id: 'iac',
+      title: 'IaC (Terraform / OpenTofu & Ansible)',
+      columns: ['Command', 'Purpose', 'Tier'],
+      rows: [
+        ['terraform init', 'Download providers, modules, and initialize remote state backend.', 'Beginner'],
+        ['terraform fmt -check -recursive && terraform validate', 'Check canonical formatting & HCL syntax in CI.', 'Beginner'],
+        ['terraform plan -out=tfplan', 'Preview exact create/update/destroy diff before applying.', 'Beginner'],
+        ['terraform apply tfplan', 'Execute reviewed plan idempotently against cloud APIs.', 'Beginner'],
+        ['terraform state list / show <addr>', 'Inspect managed resources tracked inside state file.', 'Intermediate'],
+        ['terraform import aws_s3_bucket.logs my-logs', 'Bring existing cloud resource under Terraform management.', 'Advanced'],
+        ['ansible-playbook -i prod.ini site.yml --check --diff', 'Dry-run Ansible playbook showing proposed config diffs.', 'Intermediate'],
+        ['ansible-vault encrypt group_vars/prod/secrets.yml', 'Encrypt sensitive variables at rest in Git.', 'Intermediate'],
+      ],
+    },
+    {
+      id: 'sre',
+      title: 'SRE Reliability Formulas & Error Budgets',
+      columns: ['Formula / Rule', 'Definition & Target', 'Example'],
+      rows: [
+        ['SLI (Indicator)', 'Good Events / Total Valid Events × 100%', '200–499 w/ <250ms / all reqs'],
+        ['Error Budget', '100% − SLO Target', '99.9% SLO ⇒ 0.1% budget'],
+        ['Allowed Downtime (30d)', '30 × 24 × 60 × (1 − SLO)', '99.9% ⇒ 43.2m · 99.99% ⇒ 4.32m'],
+        ['Allowed Downtime (365d)', '365 × 24 × 60 × (1 − SLO)', '99.95% ⇒ 4.38h · 99.999% ⇒ 5.26m'],
+        ['Burn Rate', 'Observed Error Rate / (1 − SLO)', '1.44% err on 99.9% SLO ⇒ 14.4×'],
+        ['Multi-Window Fast Page', '14.4× burn in 1h AND 5m (2% budget)', 'Prevents alert flapping & wakes fast'],
+        ['Multi-Window Slow Page', '6× burn in 6h AND 30m (5% budget)', 'Catches steady chronic degradation'],
+        ['Availability (MTBF/MTTR)', 'MTBF / (MTBF + MTTR)', '720h / (720h + 0.5h) = 99.93%'],
+      ],
+    },
+  ];
+
+  global.DEVOPS_REFERENCE = { SECTIONS };
+})(window);

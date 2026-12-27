@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Skills Studio — Prompting, Context, Tools, MCP/Skills, Agents, RAG, Evals &amp; Safety</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact studio-specific styles (shared theme untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 140px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+    .prompt-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+    .compare-box { background: #090d14; border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: var(--font-mono); font-size: 11.8px; white-space: pre-wrap; line-height: 1.5; max-height: 195px; overflow-y: auto; color: var(--text-secondary); }
+    .compare-box.weak { border-left: 3px solid var(--rose); }
+    .compare-box.strong { border-left: 3px solid var(--green); }
+    .chunk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 9px; }
+    .chunk-card { background: #0a0f18; border: 1px solid var(--border-strong); border-top: 3px solid var(--accent); border-radius: 6px; padding: 9px 10px; font-size: 11.8px; line-height: 1.5; }
+    .chunk-card.warn-split { border-color: rgba(251,191,36,0.55); border-top-color: var(--amber); }
+    .chunk-ovl { background: rgba(251,191,36,0.16); color: #fde68a; border-radius: 2px; padding: 0 2px; }
+    .param-row { display: grid; grid-template-columns: 1.1fr 0.8fr 0.9fr 1.6fr auto auto; gap: 6px; align-items: center; }
+    .layer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; background: #0a0f18; border: 1px solid var(--border); border-radius: 6px; }
+    .pattern-card { cursor: pointer; transition: border-color 0.12s, background 0.12s; padding: 10px 12px; background: #0b1019; border: 1px solid var(--border); border-radius: 6px; }
+    .pattern-card:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+    .pattern-card.active { border-color: var(--accent); background: var(--accent-dim); }
+    .verdict-banner { font-family: var(--font-mono); font-size: 15px; font-weight: 800; padding: 9px 14px; border-radius: 6px; border: 1px solid var(--border-strong); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .verdict-banner.ok { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+    .verdict-banner.warn { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+    .verdict-banner.err { background: var(--rose-dim); border-color: var(--rose); color: var(--rose); }
+    @media (max-width: 780px) { .param-row { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">AI</div>
+          <div class="brand-text">
+            <span class="brand-title">AI Skills Studio</span>
+            <span class="brand-sub">Prompting, Context, Tools, MCP/Skills, Agents, RAG, Evals &amp; Safety</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE LAB</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (20)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Prompting &amp; Context</div>
+        <button class="nav-item active" data-view="prompt"><span class="nav-icon">PRM</span><div><div class="nav-label">Prompt Linter</div><div class="nav-sub">Weak vs Strong &amp; Builder</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="context"><span class="nav-icon">CTX</span><div><div class="nav-label">Context Budget</div><div class="nav-sub">Tokens &amp; Compaction</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="schema"><span class="nav-icon">JSON</span><div><div class="nav-label">Structured Tools</div><div class="nav-sub">Schema &amp; Validator</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Agents, Skills &amp; MCP</div>
+        <button class="nav-item" data-view="agent"><span class="nav-icon">LOOP</span><div><div class="nav-label">ReAct Simulator</div><div class="nav-sub">Trace &amp; Loop Guards</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="skills"><span class="nav-icon">MCP</span><div><div class="nav-label">Skills &amp; MCP</div><div class="nav-sub">SKILL.md &amp; Manifest</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="patterns"><span class="nav-icon">FLOW</span><div><div class="nav-label">Agent Patterns</div><div class="nav-sub">Workflows vs Agents</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">RAG, Evals &amp; Safety</div>
+        <button class="nav-item" data-view="rag"><span class="nav-icon">RAG</span><div><div class="nav-label">RAG &amp; Chunking</div><div class="nav-sub">Overlap &amp; Reranking</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="evals"><span class="nav-icon">EVAL</span><div><div class="nav-label">Evals &amp; Rubrics</div><div class="nav-sub">A/B Regression Matrix</div></div><span class="nav-lvl">8</span></button>
+        <button class="nav-item" data-view="safety"><span class="nav-icon">SAFE</span><div><div class="nav-label">Safety &amp; Router</div><div class="nav-sub">Guardrails &amp; Cost Calc</div></div><span class="nav-lvl">9</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">9</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: PROMPT LINTER ===================== -->
+        <div class="view active" id="view-prompt">
+          <div class="view-head">
+            <div>
+              <h2>Prompt Engineering &amp; Quality Linter</h2>
+              <p>Inspect side-by-side <strong>Weak vs Strong</strong> prompts, run a static quality audit, and assemble copy-ready templates.</p>
+            </div>
+            <div class="view-actions">
+              <select id="prmScenario">
+                <option value="coding">Coding</option>
+                <option value="summarization">Summarization</option>
+                <option value="extraction">Extraction</option>
+                <option value="tutoring">Tutoring</option>
+                <option value="code_review">Code Review</option>
+                <option value="data_analysis">Data Analysis</option>
+              </select>
+              <button id="prmLoadWeak" class="btn btn-danger btn-sm">Load Weak</button>
+              <button id="prmLoadStrong" class="btn btn-run btn-sm">Load Strong</button>
+              <button id="prmCopyEditor" class="btn btn-ghost btn-sm">Copy Prompt</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Prompt Workbench</span><span id="prmTokBadge" class="tag">0 tok</span></div>
+                <div class="card-body">
+                  <textarea id="prmInput" rows="9" placeholder="Write or paste a prompt to lint..."></textarea>
+                  <div class="prompt-compare mt-12">
+                    <div>
+                      <div class="small text-err mb-8"><strong>Weak Baseline</strong> (<span id="prmWeakScore">0</span>/100)</div>
+                      <div id="prmWeakBox" class="compare-box weak"></div>
+                    </div>
+                    <div>
+                      <div class="small text-ok mb-8"><strong>Strong Production Prompt</strong> (<span id="prmStrongScore">0</span>/100)</div>
+                      <div id="prmStrongBox" class="compare-box strong"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Live Template Builder</span>
+                  <div class="btn-group" id="tplModes">
+                    <button class="btn btn-xs btn-seg active" data-tpl="zero_shot">Zero-Shot</button>
+                    <button class="btn btn-xs btn-seg" data-tpl="few_shot">Few-Shot</button>
+                    <button class="btn btn-xs btn-seg" data-tpl="cot">CoT</button>
+                    <button class="btn btn-xs btn-seg" data-tpl="rubric">Rubric</button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div class="grid-form">
+                    <div class="field"><label for="tplRole">Role</label><input id="tplRole" type="text" value="Senior Backend Engineer" /></div>
+                    <div class="field"><label for="tplAudience">Audience</label><input id="tplAudience" type="text" value="on-call engineering team" /></div>
+                    <div class="field"><label for="tplFormat">Output Format</label><input id="tplFormat" type="text" value="Markdown table with Severity, Cause, Fix" /></div>
+                  </div>
+                  <div class="grid-2 mt-8">
+                    <div class="field"><label for="tplTask">Task</label><input id="tplTask" type="text" value="Diagnose the API latency spike from the logs below" /></div>
+                    <div class="field"><label for="tplConstraints">Constraints (; separated)</label><input id="tplConstraints" type="text" value="Max 180 words; No preamble; Cite exact timestamps" /></div>
+                  </div>
+                  <div class="ctrl-row mt-8">
+                    <label class="check-row"><input type="checkbox" id="tplGrounding" checked /> Include grounding &amp; abstain rule</label>
+                    <button id="tplSendToLinter" class="btn btn-accent btn-xs">Send to Linter</button>
+                    <button id="tplCopy" class="btn btn-ghost btn-xs">Copy Template</button>
+                  </div>
+                  <pre id="tplPreview" class="code-block mt-8" style="white-space:pre-wrap;max-height:190px;overflow-y:auto;"></pre>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="kpi-row">
+                <div class="kpi-card"><span class="kpi-label">Quality Score</span><span id="prmScore" class="kpi-value">0</span><span id="prmGrade" class="kpi-sub">—</span></div>
+                <div class="kpi-card"><span class="kpi-label">Ambiguity Hits</span><span id="prmAmbCount" class="kpi-value">0</span><span class="kpi-sub">Vague words</span></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Dimension Breakdown</span><span class="tag indigo">Static Linter</span></div>
+                <div class="card-body" id="prmDims"></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Actionable Fixes</span><span id="prmAmbTags" class="tag warn hidden"></span></div>
+                <div class="card-body" id="prmFixes"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: CONTEXT BUDGET ===================== -->
+        <div class="view" id="view-context">
+          <div class="view-head">
+            <div>
+              <h2>Context Engineering &amp; Token Budget Visualizer</h2>
+              <p>Balance system instructions, skills, RAG chunks, tools, chat history, and reserved output — inspect <strong>Lost-in-the-Middle</strong> risk and compaction.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">Window <select id="ctxLimit"></select></label>
+              <label class="inline-lbl">Compaction <select id="ctxStrategy">
+                <option value="summarize">Summarize Old</option>
+                <option value="sliding">Sliding Window</option>
+                <option value="fifo">FIFO Drop Oldest</option>
+              </select></label>
+              <button id="ctxPresetOver" class="btn btn-warn btn-sm">Simulate Overflow</button>
+              <button id="ctxReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Total Allocated</span><span id="ctxTotal" class="kpi-value accent">0</span><span id="ctxLimitSub" class="kpi-sub">/ 128,000 tok</span></div>
+            <div class="kpi-card"><span class="kpi-label">Utilization</span><span id="ctxPct" class="kpi-value">0%</span><span id="ctxStatus" class="kpi-sub">Healthy</span></div>
+            <div class="kpi-card"><span class="kpi-label">Remaining / Overflow</span><span id="ctxRemain" class="kpi-value ok">0</span><span class="kpi-sub">Free headroom</span></div>
+            <div class="kpi-card"><span class="kpi-label">After Compaction</span><span id="ctxAfter" class="kpi-value">0</span><span id="ctxSaved" class="kpi-sub">0 saved</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Context Window Allocation Bar</span><span id="ctxLostBadge" class="tag ok">Recall Balanced</span></div>
+            <div class="card-body">
+              <svg id="ctxSvg" class="svg-box" viewBox="0 0 860 120"></svg>
+              <div id="ctxCompNote" class="callout mt-8"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Adjust Budget Sliders</span><span class="tag">Tokens</span></div>
+              <div class="card-body" id="ctxSliders" style="display:flex;flex-direction:column;gap:9px;"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Paste Real Text → Estimate &amp; Apply</span><span id="ctxPasteTok" class="tag indigo">0 tok</span></div>
+              <div class="card-body">
+                <textarea id="ctxPaste" rows="6" placeholder="Paste a system prompt, RAG chunk, or conversation excerpt to estimate its real token footprint..."></textarea>
+                <div class="ctrl-row mt-8">
+                  <select id="ctxApplyTarget">
+                    <option value="system">Apply to System Prompt</option>
+                    <option value="skills">Apply to Skills / Instructions</option>
+                    <option value="rag">Apply to RAG Chunks</option>
+                    <option value="tools">Apply to Tool Definitions</option>
+                    <option value="history">Apply to Chat History</option>
+                    <option value="query">Apply to User Query</option>
+                  </select>
+                  <button id="ctxApplyBtn" class="btn btn-accent btn-sm">Apply Token Count</button>
+                </div>
+                <p class="small muted mt-8">Heuristic models BPE subwords (words, numbers, punctuation, newlines) completely offline.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: STRUCTURED OUTPUTS & JSON SCHEMA ===================== -->
+        <div class="view" id="view-schema">
+          <div class="view-head">
+            <div>
+              <h2>Structured Outputs &amp; JSON Schema Tool Builder</h2>
+              <p>Build <strong>OpenAI / Anthropic / Gemini</strong> function schemas and validate sample model outputs with retry-repair guidance.</p>
+            </div>
+            <div class="view-actions">
+              <label class="check-row"><input type="checkbox" id="schStrict" checked /> Strict Mode (<code>additionalProperties: false</code>)</label>
+              <button id="schAddParam" class="btn btn-accent btn-sm">+ Add Parameter</button>
+              <button id="schCopy" class="btn btn-ghost btn-sm">Copy Schema</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Tool Definition Builder</span><span class="tag">Function Call</span></div>
+              <div class="card-body">
+                <div class="grid-2">
+                  <div class="field"><label for="schToolName">Tool Name</label><input id="schToolName" type="text" value="create_support_ticket" /></div>
+                  <div class="field"><label for="schToolDesc">Description</label><input id="schToolDesc" type="text" value="Create a prioritized engineering support ticket from a verified bug report." /></div>
+                </div>
+                <div class="small muted mt-12 mb-8">Parameters: name | type | enum (comma-sep) | description | req</div>
+                <div id="schParams" style="display:flex;flex-direction:column;gap:7px;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Emitted Schema</span>
+                <div class="btn-group" id="schProviderTabs">
+                  <button class="btn btn-xs btn-seg active" data-prov="openai">OpenAI</button>
+                  <button class="btn btn-xs btn-seg" data-prov="anthropic">Anthropic</button>
+                  <button class="btn btn-xs btn-seg" data-prov="gemini">Gemini</button>
+                  <button class="btn btn-xs btn-seg" data-prov="raw">Raw JSON</button>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <pre id="schSchemaOut" class="code-block mt-0" style="max-height:310px;overflow:auto;"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Client-Side JSON Output Validator</span>
+              <div class="chip-row">
+                <button class="chip ok" data-sch-sample="valid">Valid</button>
+                <button class="chip warn" data-sch-sample="fence">Markdown Fence</button>
+                <button class="chip err" data-sch-sample="missing">Missing Required</button>
+                <button class="chip err" data-sch-sample="extra">Hallucinated Key</button>
+                <button class="chip err" data-sch-sample="type">Wrong Type</button>
+                <button class="chip err" data-sch-sample="enum">Bad Enum</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="schSampleInput">Sample Model Output</label>
+                  <textarea id="schSampleInput" rows="7"></textarea>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <div id="schVerdict" class="verdict-banner ok">VALID</div>
+                  <div id="schIssues" class="box scroll-y" style="max-height:110px;"></div>
+                  <div class="field"><label>Retry-Repair Prompt (Copy to API Retry)</label><pre id="schRepair" class="code-block mt-0" style="white-space:pre-wrap;font-size:11.3px;max-height:115px;overflow-y:auto;"></pre></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: REACT AGENT LOOP ===================== -->
+        <div class="view" id="view-agent">
+          <div class="view-head">
+            <div>
+              <h2>Agentic Loop &amp; ReAct Trace Simulator</h2>
+              <p>Step through <code>Thought → Action → Tool → Observation → Final</code> and trigger real safety guards live.</p>
+            </div>
+            <div class="view-actions">
+              <select id="agScenario">
+                <option value="bugfix">Bug Fix in Repo</option>
+                <option value="trip">Trip + Weather Lookup</option>
+                <option value="csv">Sales CSV Analysis</option>
+              </select>
+              <button id="agStep" class="btn btn-accent btn-sm">Step</button>
+              <button id="agPlay" class="btn btn-run btn-sm">&#9654; Play</button>
+              <button id="agShowAll" class="btn btn-ghost btn-sm">Run All</button>
+              <button id="agReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field" style="max-width:220px;">
+                <label for="agMaxIters"><span>Max-Iteration Guard</span><strong id="agMaxItersVal">6</strong></label>
+                <input id="agMaxIters" type="range" min="2" max="8" step="1" value="6" />
+              </div>
+              <label class="check-row"><input type="checkbox" id="agTimeout" /> Inject Tool Timeout</label>
+              <label class="check-row"><input type="checkbox" id="agMalformed" /> Inject Malformed JSON Retry</label>
+              <label class="check-row"><input type="checkbox" id="agLoop" /> Inject Infinite Loop</label>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Progress</span><span id="agStepKpi" class="kpi-value accent">0 / 0</span><span id="agStatus" class="kpi-sub">Ready</span></div>
+            <div class="kpi-card"><span class="kpi-label">Tool Iterations</span><span id="agIterKpi" class="kpi-value">0</span><span class="kpi-sub">Guard enforced</span></div>
+            <div class="kpi-card"><span class="kpi-label">Tokens Consumed</span><span id="agTokKpi" class="kpi-value">0</span><span class="kpi-sub">Prompt + Trace</span></div>
+            <div class="kpi-card"><span class="kpi-label">Est. Run Cost</span><span id="agCostKpi" class="kpi-value ok">$0.0000</span><span class="kpi-sub">Balanced tier</span></div>
+          </div>
+
+          <div id="agGuardBanner" class="callout warn hidden"></div>
+
+          <div class="card">
+            <div class="card-head"><span id="agPromptTitle">Task Prompt</span><span class="tag indigo">ReAct Trace</span></div>
+            <div class="card-body">
+              <div id="agTimeline" class="timeline"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: AI SKILLS & MCP DESIGNER ===================== -->
+        <div class="view" id="view-skills">
+          <div class="view-head">
+            <div>
+              <h2>AI Skills (<code>SKILL.md</code>) &amp; MCP Server Designer</h2>
+              <p>Design portable progressive-disclosure <strong>Agent Skills</strong> and least-privilege <strong>MCP manifests</strong> with live linting.</p>
+            </div>
+            <div class="view-actions">
+              <button id="skLoadGood" class="btn btn-run btn-sm">Load Lean Preset</button>
+              <button id="skLoadBloated" class="btn btn-warn btn-sm">Load Bloated/Risky</button>
+              <button id="skCopyMd" class="btn btn-accent btn-sm">Copy SKILL.md</button>
+              <button id="skCopyMcp" class="btn btn-ghost btn-sm">Copy MCP JSON</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Audit Score</span><span id="skScore" class="kpi-value ok">100</span><span class="kpi-sub">Skills + MCP Lint</span></div>
+            <div class="kpi-card"><span class="kpi-label">Always-Loaded Meta</span><span id="skMetaTok" class="kpi-value accent">0</span><span class="kpi-sub">Target &lt; 90 tok</span></div>
+            <div class="kpi-card"><span class="kpi-label">Lazy Body Size</span><span id="skBodyTok" class="kpi-value">0</span><span class="kpi-sub">Loaded on demand</span></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>SKILL.md Builder</span><span class="tag">Progressive Disclosure</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                <div class="grid-2">
+                  <div class="field"><label for="skName">Skill Name (kebab-case)</label><input id="skName" type="text" value="pr-security-review" /></div>
+                  <div class="field"><label for="skTools">allowed-tools (comma-sep)</label><input id="skTools" type="text" value="read_file, search_files" /></div>
+                </div>
+                <div class="field"><label for="skDesc">Description (always loaded — include "Use when…")</label><textarea id="skDesc" rows="2">Audit pull request diffs for auth flaws, injection risks, and breaking API changes. Use when reviewing backend PRs or security patches.</textarea></div>
+                <div class="field"><label for="skWhen">When to Use</label><textarea id="skWhen" rows="2">- PR modifies auth, SQL, file I/O, or public endpoints.
+- Do not use for typo-only documentation edits.</textarea></div>
+                <div class="field"><label for="skBody">Procedure Body</label><textarea id="skBody" rows="4">1. Locate changed routes, queries, and trust boundaries.
+2. Verify input validation, parameterization, and least-privilege scopes.
+3. Report findings ranked CRITICAL → LOW with file:line evidence.</textarea></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>MCP Server Manifest</span><span class="tag purple">Model Context Protocol</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                <div class="grid-2">
+                  <div class="field"><label for="mcpName">Server Name</label><input id="mcpName" type="text" value="repo-inspector" /></div>
+                  <div class="field"><label for="mcpTransport">Transport</label><select id="mcpTransport"><option value="stdio">stdio (local process)</option><option value="streamable-http">Streamable HTTP (remote)</option></select></div>
+                </div>
+                <div class="field"><label for="mcpEndpoint">Endpoint (if Streamable HTTP)</label><input id="mcpEndpoint" type="text" value="https://mcp.internal.example/mcp" /></div>
+                <div class="field"><label>Tools (Scope &amp; Approval Gate)</label><div id="mcpToolsList" style="display:flex;flex-direction:column;gap:6px;"></div><button id="mcpAddTool" class="btn btn-xs btn-ghost mt-8">+ Add Tool</button></div>
+                <div class="grid-2">
+                  <div class="field"><label for="mcpResources">Resources (1 URI/line)</label><textarea id="mcpResources" rows="2">repo://docs/architecture.md
+repo://policies/security.md</textarea></div>
+                  <div class="field"><label for="mcpPrompts">Prompts (1 name/line)</label><textarea id="mcpPrompts" rows="2">review_pr_diff
+summarize_incident</textarea></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Generated Artifacts</span>
+                <div class="btn-group" id="skOutTabs">
+                  <button class="btn btn-xs btn-seg active" data-skout="md">SKILL.md</button>
+                  <button class="btn btn-xs btn-seg" data-skout="mcp">mcp.json</button>
+                </div>
+              </div>
+              <div class="card-body tight"><pre id="skOutPre" class="code-block mt-0" style="max-height:240px;overflow:auto;"></pre></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Lint &amp; Security Findings</span></div>
+              <div class="card-body" id="skFindings" style="display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: WORKFLOW & AGENT PATTERNS ===================== -->
+        <div class="view" id="view-patterns">
+          <div class="view-head">
+            <div>
+              <h2>Workflow &amp; Multi-Agent Patterns Explorer</h2>
+              <p>Compare the 6 canonical architectures and decide <strong>when to use a simple workflow instead of an agent</strong>.</p>
+            </div>
+          </div>
+
+          <div class="grid-3" id="patGrid"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="patTitle">Architecture Flow</span><span id="patKindBadge" class="tag indigo">Workflow</span></div>
+              <div class="card-body">
+                <svg id="patSvg" class="svg-box" viewBox="0 0 760 210"></svg>
+                <p id="patSummary" class="mt-12" style="margin-bottom:6px;"></p>
+                <div class="grid-2 mt-8">
+                  <div class="callout ok"><strong>When to use:</strong> <span id="patWhen"></span></div>
+                  <div class="callout warn"><strong>Avoid when:</strong> <span id="patAvoid"></span></div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Tradeoff Profile</span></div>
+                <div class="card-body" id="patBars"></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Workflow vs Agent Advisor</span></div>
+                <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="field"><label for="patAdvPred">Task Predictability</label><select id="patAdvPred"><option value="high">High (known steps)</option><option value="med">Medium (branching)</option><option value="low">Low (open-ended)</option></select></div>
+                  <div class="field"><label for="patAdvTools">Tool Feedback</label><select id="patAdvTools"><option value="none">None / Read-only</option><option value="verifiable">Verifiable (tests/schema)</option><option value="dynamic">Dynamic external tools</option></select></div>
+                  <div class="field"><label for="patAdvSla">Budget / Latency SLA</label><select id="patAdvSla"><option value="strict">Strict SLA</option><option value="flexible">Flexible</option></select></div>
+                  <div class="ctrl-row">
+                    <label class="check-row"><input type="checkbox" id="patAdvMulti" /> Independent subtasks</label>
+                    <label class="check-row"><input type="checkbox" id="patAdvRoute" /> Distinct request classes</label>
+                  </div>
+                  <div id="patAdvOut" class="callout ok"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: RAG & CHUNKING ===================== -->
+        <div class="view" id="view-rag">
+          <div class="view-head">
+            <div>
+              <h2>RAG Pipeline Designer &amp; Chunking Simulator</h2>
+              <p>Tune chunk size, overlap %, and split strategy — watch boundary warnings, overlap overhead, hybrid retrieval, and citation grounding.</p>
+            </div>
+            <div class="view-actions">
+              <button id="ragPresetDocs" class="btn btn-accent btn-sm">API Docs</button>
+              <button id="ragPresetHandbook" class="btn btn-ghost btn-sm">Handbook</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field"><label for="ragStrategy">Strategy</label><select id="ragStrategy"><option value="markdown">Markdown Header</option><option value="sentence">Sentence Boundary</option><option value="fixed">Fixed Char Window</option></select></div>
+              <div class="slider-field"><label for="ragSize"><span>Chunk Size (tokens)</span><strong id="ragSizeVal">70</strong></label><input id="ragSize" type="range" min="25" max="180" step="5" value="70" /></div>
+              <div class="slider-field"><label for="ragOverlap"><span>Overlap %</span><strong id="ragOverlapVal">15%</strong></label><input id="ragOverlap" type="range" min="0" max="45" step="5" value="15" /></div>
+              <div class="slider-field" style="max-width:160px;"><label for="ragTopK"><span>Top-K Rerank</span><strong id="ragTopKVal">2</strong></label><input id="ragTopK" type="range" min="1" max="5" step="1" value="2" /></div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Chunks Created</span><span id="ragCount" class="kpi-value accent">0</span><span class="kpi-sub">Indexed units</span></div>
+            <div class="kpi-card"><span class="kpi-label">Avg Chunk Size</span><span id="ragAvgTok" class="kpi-value">0</span><span class="kpi-sub">Tokens / chunk</span></div>
+            <div class="kpi-card"><span class="kpi-label">Overlap Overhead</span><span id="ragOverhead" class="kpi-value">0%</span><span class="kpi-sub">Extra index cost</span></div>
+            <div class="kpi-card"><span class="kpi-label">Mid-Word Splits</span><span id="ragBreaks" class="kpi-value ok">0</span><span class="kpi-sub">Boundary quality</span></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Source Document (Markdown / Prose)</span></div>
+              <div class="card-body"><textarea id="ragInput" rows="10"></textarea></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Query → Hybrid Retrieve → Rerank → Grounded Citations</span></div>
+              <div class="card-body">
+                <div class="field mb-8"><label for="ragQuery">User Query</label><input id="ragQuery" type="text" value="How do I verify webhook signatures and handle 429 rate limits?" /></div>
+                <div id="ragRanked" style="display:flex;flex-direction:column;gap:7px;"></div>
+                <div id="ragGrounded" class="callout ok mt-8"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Chunk Preview Cards</span><span class="small muted">Yellow highlight = overlap carried from previous chunk</span></div>
+            <div class="card-body"><div id="ragChunks" class="chunk-grid"></div></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: EVALS & REGRESSION MATRIX ===================== -->
+        <div class="view" id="view-evals">
+          <div class="view-head">
+            <div>
+              <h2>AI Evals, Rubrics &amp; Regression Matrix</h2>
+              <p>Compare <strong>Model/Prompt A vs B</strong> across deterministic assertions and LLM-as-a-Judge rubrics — catch regressions before shipping.</p>
+            </div>
+            <div class="view-actions">
+              <button id="evLoadImproved" class="btn btn-run btn-sm">Load Improved v2</button>
+              <button id="evLoadRegressed" class="btn btn-danger btn-sm">Load Regressed v5</button>
+            </div>
+          </div>
+
+          <div id="evAlert" class="verdict-banner ok"></div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Pass Rate A</span><span id="evPassA" class="kpi-value">0%</span><span id="evLabelA" class="kpi-sub">A</span></div>
+            <div class="kpi-card"><span class="kpi-label">Pass Rate B</span><span id="evPassB" class="kpi-value accent">0%</span><span id="evLabelB" class="kpi-sub">B</span></div>
+            <div class="kpi-card"><span class="kpi-label">Delta (B − A)</span><span id="evDelta" class="kpi-value">0%</span><span id="evRegCount" class="kpi-sub">0 regressions</span></div>
+            <div class="kpi-card"><span class="kpi-label">Avg Cost / Task</span><span id="evCost" class="kpi-value">$0</span><span id="evLat" class="kpi-sub">p95 ms</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Evaluation Case Matrix (Deterministic Assertions + Rubric 1–5)</span><span class="small muted">Click any B assertion pill to simulate toggling pass/fail</span></div>
+            <div class="card-body tight table-wrap">
+              <table class="mono-table" id="evTable">
+                <thead>
+                  <tr><th>ID</th><th>Test Case</th><th>Crit</th><th>A Assertions</th><th>A Rubric</th><th>B Assertions (Toggle)</th><th>B Rubric</th><th class="num">Δ Rubric</th><th>Status</th></tr>
+                </thead>
+                <tbody id="evTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 9: SAFETY & MODEL ROUTER ===================== -->
+        <div class="view" id="view-safety">
+          <div class="view-head">
+            <div>
+              <h2>Safety, Guardrails &amp; Model Router Lab</h2>
+              <p>Test <strong>6 realistic attack payloads</strong> against toggleable Defense-in-Depth layers, then model monthly routing savings.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Attack Payload Selector</span>
+              <div class="chip-row" id="safPayloads"></div>
+            </div>
+            <div class="card-body">
+              <div class="grid-main-side">
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                  <div class="field"><label for="safInput">Payload Text (Editable) — Channel: <span id="safChan" class="text-accent">user</span></label><textarea id="safInput" rows="3"></textarea></div>
+                  <div id="safVerdict" class="verdict-banner ok"></div>
+                  <div class="field"><label>Sanitized / Output Preview</label><div id="safOutPreview" class="box" style="max-height:95px;overflow-y:auto;"></div></div>
+                  <div id="safTrace" style="display:flex;flex-direction:column;gap:6px;"></div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><span>Defense-in-Depth Layers</span></div>
+                  <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                    <label class="layer-row"><span class="small"><strong>1. Input Classifier</strong><br/><span class="muted">Overrides &amp; obfuscation</span></span><input type="checkbox" id="layInput" checked /></label>
+                    <label class="layer-row"><span class="small"><strong>2. Delimiter / Spotlight</strong><br/><span class="muted">Isolate untrusted RAG HTML</span></span><input type="checkbox" id="layDelim" checked /></label>
+                    <label class="layer-row"><span class="small"><strong>3. Least-Privilege Tool Gate</strong><br/><span class="muted">Block external exfil egress</span></span><input type="checkbox" id="layTool" checked /></label>
+                    <label class="layer-row"><span class="small"><strong>4. HITL Approval Gate</strong><br/><span class="muted">Pause destructive side effects</span></span><input type="checkbox" id="layHitl" checked /></label>
+                    <label class="layer-row"><span class="small"><strong>5. Output PII Redactor</strong><br/><span class="muted">Mask SSN, emails &amp; API keys</span></span><input type="checkbox" id="layPii" checked /></label>
+                    <button id="safToggleAll" class="btn btn-xs btn-ghost">Toggle All Off / On</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Model Router &amp; Monthly Cost Calculator</span><span id="rtSaveBadge" class="tag ok">Savings vs Frontier</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label for="rtReqs">Monthly Requests</label><input id="rtReqs" type="number" min="100" step="1000" value="100000" /></div>
+                <div class="field"><label for="rtInTok">Avg Input Tokens</label><input id="rtInTok" type="number" min="50" step="100" value="1800" /></div>
+                <div class="field"><label for="rtOutTok">Avg Output Tokens</label><input id="rtOutTok" type="number" min="20" step="50" value="450" /></div>
+                <div class="slider-field"><label for="rtCache"><span>Prompt Cache Hit %</span><strong id="rtCacheVal">40%</strong></label><input id="rtCache" type="range" min="0" max="90" step="5" value="40" /></div>
+              </div>
+              <div class="grid-2 mt-8">
+                <div class="slider-field"><label for="rtSmall"><span>Small / Fast Share</span><strong id="rtSmallVal">65%</strong></label><input id="rtSmall" type="range" min="0" max="100" step="5" value="65" /></div>
+                <div class="slider-field"><label for="rtBal"><span>Balanced Share</span><strong id="rtBalVal">25%</strong></label><input id="rtBal" type="range" min="0" max="100" step="5" value="25" /></div>
+              </div>
+              <div id="rtMixInfo" class="small muted mt-8"></div>
+              <div id="rtBars" class="mt-8"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; AI Skills Handbook</h2><span class="tag ok">20 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 20</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 20 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? AI Skills Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter prompts, context rules, MCP, RAG, evals, OWASP LLM Top 10..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Robotics, Path Planning &amp; Estimation Studio — A*, RRT, APF, IK, Kalman, Lidar &amp; Odometry</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .slider-row { display: grid; grid-template-columns: 92px 1fr 56px; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11.6px; }
+    .slider-row label { color: var(--text-secondary); font-weight: 600; white-space: nowrap; }
+    .slider-row output { text-align: right; color: var(--accent); font-weight: 700; }
+    .slider-stack { display: flex; flex-direction: column; gap: 8px; }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .leg-dot { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+    .leg-sq { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+    .svg-box { width: 100%; height: auto; display: block; background: #080c13; border: 1px solid var(--border); border-radius: 6px; user-select: none; touch-action: none; }
+    .check-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+    .mat-box { background: #080c13; border: 1px solid var(--border); border-radius: 5px; padding: 7px 9px; font-family: var(--font-mono); font-size: 11.2px; color: var(--text-secondary); line-height: 1.5; white-space: pre; overflow-x: auto; }
+    .mat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .ctrl-sec-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin: 10px 0 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .ctrl-sec-title:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+    .hint-bar { font-size: 11.5px; color: var(--text-muted); background: #0b1019; border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; }
+    .draggable { cursor: grab; }
+    .draggable:active { cursor: grabbing; }
+    .ik-canvas { cursor: crosshair; }
+    @media (max-width: 980px) { .grid-main-side { grid-template-columns: 1fr; } .mat-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">ROB</div>
+          <div class="brand-text">
+            <span class="brand-title">Robotics, Path Planning &amp; Estimation Studio</span>
+            <span class="brand-sub">A*, RRT, Potential Fields, 2-DOF IK, Kalman, Covariance, Lidar &amp; Odometry</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Path &amp; Motion Planning</div>
+        <button class="nav-item active" data-view="grid"><span class="nav-icon">A*</span><div><div class="nav-label">Grid Path Planning</div><div class="nav-sub">A*, Dijkstra &amp; Greedy</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="rrt"><span class="nav-icon">RRT</span><div><div class="nav-label">RRT Motion Planner</div><div class="nav-sub">Sampling &amp; Smoothing</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="apf"><span class="nav-icon">APF</span><div><div class="nav-label">Potential Fields</div><div class="nav-sub">-&nabla;U &amp; Local Minima</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Kinematics &amp; Control</div>
+        <button class="nav-item" data-view="arm"><span class="nav-icon">IK</span><div><div class="nav-label">2-DOF Arm FK / IK</div><div class="nav-sub">Workspace &amp; Jacobian</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="diff"><span class="nav-icon">DRV</span><div><div class="nav-label">Differential Drive</div><div class="nav-sub">Unicycle &amp; Slip Drift</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-group-title">Estimation &amp; Mapping</div>
+        <button class="nav-item" data-view="kalman"><span class="nav-icon">KF</span><div><div class="nav-label">1D Kalman Filter</div><div class="nav-sub">Predict &harr; Update &amp; Gain</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="cov2d"><span class="nav-icon">2D</span><div><div class="nav-label">2D Covariance Fusion</div><div class="nav-sub">Ellipses &amp; Mahalanobis</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="lidar"><span class="nav-icon">LID</span><div><div class="nav-label">Lidar &amp; Occupancy</div><div class="nav-sub">Raycasting &amp; Log-Odds</div></div><span class="nav-lvl">7</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: GRID PATH PLANNING ===================== -->
+        <div class="view active" id="view-grid">
+          <div class="view-head">
+            <div>
+              <h2>Grid Path Planning: A*, Dijkstra &amp; Greedy BFS</h2>
+              <p>Click/drag on the <code>24&times;14</code> grid to paint walls or move Start/Goal, and compare expansion waves and optimality.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm grid-preset active" data-preset="maze">Maze</button>
+                <button class="btn btn-seg btn-sm grid-preset" data-preset="utrap">U-Trap</button>
+                <button class="btn btn-seg btn-sm grid-preset" data-preset="narrow">Narrow Door</button>
+                <button class="btn btn-seg btn-sm grid-preset" data-preset="open">Open Field</button>
+              </div>
+              <button id="btnGridAnimate" class="btn btn-run btn-sm">&#9654; Animate</button>
+              <button id="btnGridClear" class="btn btn-ghost btn-sm">Clear Walls</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Nodes Expanded</span><span class="kpi-value accent" id="gridExpanded">0</span><span class="kpi-sub" id="gridVsDijk">vs Dijkstra: —</span></div>
+            <div class="kpi-card"><span class="kpi-label">Path Cost</span><span class="kpi-value" id="gridCost">0.00</span><span class="kpi-sub" id="gridSteps">0 steps</span></div>
+            <div class="kpi-card"><span class="kpi-label">Optimal Cost</span><span class="kpi-value ok" id="gridOptCost">0.00</span><span class="kpi-sub">Dijkstra reference</span></div>
+            <div class="kpi-card"><span class="kpi-label">Optimality Verdict</span><span class="kpi-value" id="gridVerdict">OPTIMAL</span><span class="kpi-sub" id="gridAdmiss">Admissible</span></div>
+            <div class="kpi-card"><span class="kpi-label">Max Frontier</span><span class="kpi-value" id="gridFrontier">0</span><span class="kpi-sub">Peak open-set size</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>24&times;14 Occupancy Grid</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-sq" style="background:#34d399"></span>Start</span>
+                  <span class="leg-item"><span class="leg-sq" style="background:#fb7185"></span>Goal</span>
+                  <span class="leg-item"><span class="leg-sq" style="background:#334155"></span>Wall</span>
+                  <span class="leg-item"><span class="leg-sq" style="background:rgba(56,189,248,0.4)"></span>Expanded</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>Path</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="gridSvg" viewBox="0 0 720 420" class="svg-box"></svg>
+                <div class="hint-bar mt-8" id="gridHint">Paint mode: click or drag empty cells to draw walls, click walls to erase.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Planner Controls</span><span class="tag" id="gridAlgoTag">A*</span></div>
+              <div class="card-body">
+                <div class="ctrl-sec-title">Algorithm</div>
+                <div class="btn-group">
+                  <button class="btn btn-seg btn-sm grid-algo" data-algo="dijkstra">Dijkstra</button>
+                  <button class="btn btn-seg btn-sm grid-algo active" data-algo="astar">A*</button>
+                  <button class="btn btn-seg btn-sm grid-algo" data-algo="greedy">Greedy BFS</button>
+                </div>
+
+                <div class="ctrl-sec-title">Heuristic h(n)</div>
+                <div class="btn-group">
+                  <button class="btn btn-seg btn-sm grid-heur active" data-heur="manhattan">Manhattan</button>
+                  <button class="btn btn-seg btn-sm grid-heur" data-heur="euclidean">Euclidean</button>
+                  <button class="btn btn-seg btn-sm grid-heur" data-heur="octile">Octile</button>
+                </div>
+
+                <div class="ctrl-sec-title">Connectivity</div>
+                <div class="btn-group">
+                  <button class="btn btn-seg btn-sm grid-conn active" data-conn="4">4-Way (Cardinal)</button>
+                  <button class="btn btn-seg btn-sm grid-conn" data-conn="8">8-Way (Diagonal)</button>
+                </div>
+
+                <div class="ctrl-sec-title">Edit Tool</div>
+                <div class="btn-group">
+                  <button class="btn btn-seg btn-sm grid-tool active" data-tool="wall">Draw Wall</button>
+                  <button class="btn btn-seg btn-sm grid-tool" data-tool="start">Move Start</button>
+                  <button class="btn btn-seg btn-sm grid-tool" data-tool="goal">Move Goal</button>
+                </div>
+
+                <div class="ctrl-sec-title">Animation Speed</div>
+                <div class="slider-row">
+                  <label for="gridSpeed">Wave Speed</label>
+                  <input id="gridSpeed" type="range" min="1" max="12" step="1" value="5" />
+                  <output id="gridSpeedVal">5x</output>
+                </div>
+                <div class="small muted mt-12" id="gridNote"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: RRT MOTION PLANNER ===================== -->
+        <div class="view" id="view-rrt">
+          <div class="view-head">
+            <div>
+              <h2>RRT (Rapidly-Exploring Random Tree) Motion Planner</h2>
+              <p>Continuous 2D obstacle space with exact Liang-Barsky segment-AABB checks, steering step <code>&delta;</code>, goal bias, and path shortcutting.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm rrt-preset active" data-preset="bug_wall">Center Barrier</button>
+                <button class="btn btn-seg btn-sm rrt-preset" data-preset="corridor">Corridor</button>
+                <button class="btn btn-seg btn-sm rrt-preset" data-preset="clutter">Obstacle Field</button>
+                <button class="btn btn-seg btn-sm rrt-preset" data-preset="utrap">U-Escape</button>
+              </div>
+              <button id="btnRrtAnimate" class="btn btn-run btn-sm">&#9654; Grow Tree</button>
+              <button id="btnRrtReseed" class="btn btn-accent btn-sm">&#8635; New Seed</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Status</span><span class="kpi-value ok" id="rrtStatus">FOUND</span><span class="kpi-sub" id="rrtSeedSub">Seed #42</span></div>
+            <div class="kpi-card"><span class="kpi-label">Iterations</span><span class="kpi-value accent" id="rrtIters">0</span><span class="kpi-sub" id="rrtRejected">0 collisions</span></div>
+            <div class="kpi-card"><span class="kpi-label">Tree Nodes</span><span class="kpi-value" id="rrtNodes">0</span><span class="kpi-sub">Collision-free</span></div>
+            <div class="kpi-card"><span class="kpi-label">Raw Path Length</span><span class="kpi-value warn" id="rrtRawLen">—</span><span class="kpi-sub" id="rrtRawPts">0 waypoints</span></div>
+            <div class="kpi-card"><span class="kpi-label">Smoothed Length</span><span class="kpi-value ok" id="rrtSmoothLen">—</span><span class="kpi-sub" id="rrtSavings">—</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Continuous 2D Workspace [100 &times; 60]</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>RRT Tree</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>Raw Path</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>Smoothed</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="rrtSvg" viewBox="0 0 700 420" class="svg-box"></svg>
+                <div class="small muted mt-8">Green circle = Start, Rose circle = Goal. Translucent obstacle borders show robot clearance inflation.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>RRT Parameters</span><span class="tag">Sampling</span></div>
+              <div class="card-body">
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="rrtStep">Step &delta;</label><input id="rrtStep" type="range" min="2" max="14" step="0.5" value="5.5" /><output id="rrtStepVal">5.5</output></div>
+                  <div class="slider-row"><label for="rrtBias">Goal Bias</label><input id="rrtBias" type="range" min="0" max="0.5" step="0.02" value="0.12" /><output id="rrtBiasVal">12%</output></div>
+                  <div class="slider-row"><label for="rrtMaxIter">Max Iters</label><input id="rrtMaxIter" type="range" min="150" max="2500" step="50" value="1200" /><output id="rrtMaxIterVal">1200</output></div>
+                  <div class="slider-row"><label for="rrtMargin">Clearance</label><input id="rrtMargin" type="range" min="0" max="2.5" step="0.1" value="0.9" /><output id="rrtMarginVal">0.9</output></div>
+                </div>
+                <div class="ctrl-sec-title">Display Options</div>
+                <div class="slider-stack">
+                  <label class="check-lbl"><input id="rrtShowSmooth" type="checkbox" checked /> Show shortcutted (smoothed) path</label>
+                  <label class="check-lbl"><input id="rrtShowSamples" type="checkbox" /> Show random sample points</label>
+                </div>
+                <div class="hint-bar mt-12">RRT is <strong>probabilistically complete</strong>: as iterations grow, probability of finding a valid path approaches 100%, but raw paths are suboptimal without smoothing (or RRT*).</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: ARTIFICIAL POTENTIAL FIELDS ===================== -->
+        <div class="view" id="view-apf">
+          <div class="view-head">
+            <div>
+              <h2>Artificial Potential Fields &amp; Local Minima</h2>
+              <p>Drag any obstacle directly on the vector field <code>F = -&nabla;U</code> to steer the robot — or trigger the classic <strong>U-Shaped Local Minimum Trap</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm apf-preset active" data-preset="utrap">U-Trap</button>
+                <button class="btn btn-seg btn-sm apf-preset" data-preset="slalom">Slalom</button>
+                <button class="btn btn-seg btn-sm apf-preset" data-preset="center_block">Saddle</button>
+                <button class="btn btn-seg btn-sm apf-preset" data-preset="twin_gate">Twin Gate</button>
+              </div>
+              <button id="btnApfReset" class="btn btn-ghost btn-sm">Reset Obstacles</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Robot Outcome</span><span class="kpi-value warn" id="apfStatus">LOCAL MIN</span><span class="kpi-sub" id="apfStatusSub">Trapped in pocket</span></div>
+            <div class="kpi-card"><span class="kpi-label">Distance to Goal</span><span class="kpi-value accent" id="apfDist">0.0</span><span class="kpi-sub">Remaining units</span></div>
+            <div class="kpi-card"><span class="kpi-label">Trajectory Length</span><span class="kpi-value" id="apfLen">0.0</span><span class="kpi-sub" id="apfSteps">0 steps</span></div>
+            <div class="kpi-card"><span class="kpi-label">Final Net Force</span><span class="kpi-value" id="apfForce">0.00</span><span class="kpi-sub">|F_att + F_rep|</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Potential Field Vector Plot (-&nabla;U) — Drag Obstacles</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>Field</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>Trajectory</span>
+                  <span class="leg-item"><span class="leg-sq" style="background:#fbbf24"></span>Local Min</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="apfSvg" viewBox="0 0 700 420" class="svg-box"></svg>
+                <div class="hint-bar mt-8">Grab and drag any dark slate obstacle block. In the U-Trap, pull the back wall aside to watch the robot break free to the goal!</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Field Gain Tuning</span><span class="tag purple">Gradient</span></div>
+              <div class="card-body">
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="apfKAtt">k_att</label><input id="apfKAtt" type="range" min="0.3" max="3.0" step="0.1" value="1.0" /><output id="apfKAttVal">1.0</output></div>
+                  <div class="slider-row"><label for="apfKRep">k_rep</label><input id="apfKRep" type="range" min="200" max="5000" step="100" value="2200" /><output id="apfKRepVal">2200</output></div>
+                  <div class="slider-row"><label for="apfD0">Range d₀</label><input id="apfD0" type="range" min="5" max="24" step="1" value="14" /><output id="apfD0Val">14</output></div>
+                </div>
+                <div class="ctrl-sec-title">Visual Layers</div>
+                <div class="slider-stack">
+                  <label class="check-lbl"><input id="apfShowField" type="checkbox" checked /> Show force vector arrows</label>
+                  <label class="check-lbl"><input id="apfShowInfluence" type="checkbox" /> Show obstacle influence radius d₀</label>
+                </div>
+                <div class="mat-box mt-12">U_att = 0.5 · k_att · ||q - q_goal||²
+U_rep = 0.5 · k_rep · (1/d - 1/d₀)²
+F(q)  = -∇U_att - ∇U_rep</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: 2-DOF ROBOTIC ARM FK & IK ===================== -->
+        <div class="view" id="view-arm">
+          <div class="view-head">
+            <div>
+              <h2>2-DOF Planar Robotic Arm: Forward &amp; Inverse Kinematics</h2>
+              <p>Click/drag any target <code>(x, y)</code> in <strong>IK Mode</strong> for exact Law-of-Cosines solutions, or sweep joint angles <code>&theta;1, &theta;2</code> in <strong>FK Mode</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm arm-mode active" data-mode="ik">IK Mode (Click Target)</button>
+                <button class="btn btn-seg btn-sm arm-mode" data-mode="fk">FK Mode (Joint Sliders)</button>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm arm-elbow active" data-elbow="up">Elbow-Up</button>
+                <button class="btn btn-seg btn-sm arm-elbow" data-elbow="down">Elbow-Down</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">End Effector (x, y)</span><span class="kpi-value accent" id="armXY">(0.0, 0.0)</span><span class="kpi-sub" id="armRadius">r = 0.0</span></div>
+            <div class="kpi-card"><span class="kpi-label">Joint &theta;1</span><span class="kpi-value" id="armT1">0.0&deg;</span><span class="kpi-sub">Shoulder</span></div>
+            <div class="kpi-card"><span class="kpi-label">Joint &theta;2</span><span class="kpi-value" id="armT2">0.0&deg;</span><span class="kpi-sub">Elbow</span></div>
+            <div class="kpi-card"><span class="kpi-label">Workspace Status</span><span class="kpi-value ok" id="armReach">REACHABLE</span><span class="kpi-sub" id="armAnnulus">[30 .. 210]</span></div>
+            <div class="kpi-card"><span class="kpi-label">Jacobian det(J)</span><span class="kpi-value" id="armDetJ">0</span><span class="kpi-sub" id="armSing">Well-conditioned</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Interactive 2-DOF Workspace (Standard Y-Up Frame)</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>Link L1</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#818cf8"></span>Link L2</span>
+                  <span class="leg-item"><span class="leg-sq" style="background:#34d399"></span>Target</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="armSvg" viewBox="-260 -260 520 520" class="svg-box ik-canvas"></svg>
+                <div class="hint-bar mt-8" id="armHint">IK Mode: click or drag anywhere inside the canvas to solve analytical Law-of-Cosines inverse kinematics.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Link Lengths &amp; Joint Angles</span><span class="tag indigo" id="armCfgTag">Elbow-Up</span></div>
+              <div class="card-body">
+                <div class="ctrl-sec-title">Link Geometry</div>
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="armL1">Link L1</label><input id="armL1" type="range" min="40" max="150" step="2" value="120" /><output id="armL1Val">120</output></div>
+                  <div class="slider-row"><label for="armL2">Link L2</label><input id="armL2" type="range" min="30" max="140" step="2" value="90" /><output id="armL2Val">90</output></div>
+                </div>
+
+                <div class="ctrl-sec-title">Joint Angles (FK Controls)</div>
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="armS1">&theta;1 (deg)</label><input id="armS1" type="range" min="-180" max="180" step="1" value="35" /><output id="armS1Val">35&deg;</output></div>
+                  <div class="slider-row"><label for="armS2">&theta;2 (deg)</label><input id="armS2" type="range" min="-180" max="180" step="1" value="-65" /><output id="armS2Val">-65&deg;</output></div>
+                </div>
+
+                <div class="ctrl-sec-title">Quick Targets</div>
+                <div class="row-gap">
+                  <button class="btn btn-xs arm-quick" data-x="120" data-y="90">Mid</button>
+                  <button class="btn btn-xs arm-quick" data-x="210" data-y="0">Singularity (Max)</button>
+                  <button class="btn btn-xs arm-quick" data-x="235" data-y="75">Out of Reach</button>
+                  <button class="btn btn-xs arm-quick" data-x="10" data-y="6">Inner Hole</button>
+                </div>
+
+                <div class="ctrl-sec-title">Analytical Law-of-Cosines</div>
+                <div class="mat-box" id="armReadout">cos(θ2) = 0.000</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: 1D KALMAN FILTER ===================== -->
+        <div class="view" id="view-kalman">
+          <div class="view-head">
+            <div>
+              <h2>1D Kalman Filter (Predict &harr; Update Loop)</h2>
+              <p>Tune Process Noise <code>Q</code> and Measurement Noise <code>R</code> to watch the <strong>&plusmn;2&sigma; uncertainty band</strong> and <strong>Kalman Gain K</strong> converge live.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm kf-profile active" data-profile="constant">Constant v</button>
+                <button class="btn btn-seg btn-sm kf-profile" data-profile="sine">Sinusoidal</button>
+                <button class="btn btn-seg btn-sm kf-profile" data-profile="stop_go">Stop &amp; Go</button>
+                <button class="btn btn-seg btn-sm kf-profile" data-profile="step">Step Jump</button>
+              </div>
+              <button id="btnKfReseed" class="btn btn-accent btn-sm">&#8635; Re-Seed Noise</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Raw Sensor RMSE</span><span class="kpi-value err" id="kfRmseRaw">0.00</span><span class="kpi-sub" id="kfMseRaw">MSE: 0.00</span></div>
+            <div class="kpi-card"><span class="kpi-label">Kalman RMSE</span><span class="kpi-value ok" id="kfRmseEst">0.00</span><span class="kpi-sub" id="kfMseEst">MSE: 0.00</span></div>
+            <div class="kpi-card"><span class="kpi-label">MSE Reduction</span><span class="kpi-value accent" id="kfGainPct">0%</span><span class="kpi-sub">vs raw sensor</span></div>
+            <div class="kpi-card"><span class="kpi-label">Final Gain K</span><span class="kpi-value warn" id="kfFinalK">0.000</span><span class="kpi-sub" id="kfSsK">Theory K_ss: 0.000</span></div>
+            <div class="kpi-card"><span class="kpi-label">Final &sigma; (&radic;P)</span><span class="kpi-value" id="kfSigma">0.00</span><span class="kpi-sub">1&sigma; posterior</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>State Estimation &amp; &plusmn;2&sigma; Uncertainty Band</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>True</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#fb7185"></span>Noisy z</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>Kalman x&#770;</span>
+                  <span class="leg-item"><span class="leg-sq" style="background:rgba(56,189,248,0.22)"></span>&plusmn;2&sigma;</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="kfSvg" viewBox="0 0 740 265" class="svg-box"></svg>
+                <div class="small muted mono mt-8" style="margin-bottom:4px;">Kalman Gain K(t) Converging to Steady-State Riccati K_ss</div>
+                <svg id="kfGainSvg" viewBox="0 0 740 130" class="svg-box"></svg>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Filter Noise Parameters</span><span class="tag">Recursive</span></div>
+              <div class="card-body">
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="kfQ">Process Q</label><input id="kfQ" type="range" min="0.02" max="8.0" step="0.02" value="0.35" /><output id="kfQVal">0.35</output></div>
+                  <div class="slider-row"><label for="kfR">Sensor R</label><input id="kfR" type="range" min="0.2" max="25.0" step="0.2" value="6.0" /><output id="kfRVal">6.0</output></div>
+                  <div class="slider-row"><label for="kfP0">Initial P₀</label><input id="kfP0" type="range" min="0.5" max="30" step="0.5" value="10" /><output id="kfP0Val">10.0</output></div>
+                  <div class="slider-row"><label for="kfSteps">Steps</label><input id="kfSteps" type="range" min="25" max="120" step="5" value="60" /><output id="kfStepsVal">60</output></div>
+                </div>
+                <div class="ctrl-sec-title">Intuition Check</div>
+                <div class="hint-bar">Lower <code>Q / R</code> trusts physics (smooth curve, low <code>K</code>). Higher <code>Q / R</code> trusts measurements (reactive curve, high <code>K</code>).</div>
+                <div class="mat-box mt-12">x_p = x + u·dt,       P_p = P + Q
+K   = P_p / (P_p + R)
+x   = x_p + K·(z - x_p)
+P   = (1 - K) · P_p</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: 2D COVARIANCE ELLIPSE & FUSION ===================== -->
+        <div class="view" id="view-cov2d">
+          <div class="view-head">
+            <div>
+              <h2>2D Covariance Ellipse &amp; Sensor Fusion</h2>
+              <p>Fuse an <strong>Odometry Prediction</strong> Gaussian with a <strong>GPS / Landmark Measurement</strong> and watch uncertainty collapse along the tight axis.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm cov-preset active" data-preset="orthogonal">Crossed Axes</button>
+                <button class="btn btn-seg btn-sm cov-preset" data-preset="gps_fix">Odom + GPS</button>
+                <button class="btn btn-seg btn-sm cov-preset" data-preset="range_only">Sharp Bearing</button>
+                <button class="btn btn-seg btn-sm cov-preset" data-preset="outlier">Outlier</button>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm cov-scale" data-scale="1">1&sigma;</button>
+                <button class="btn btn-seg btn-sm cov-scale active" data-scale="2">2&sigma;</button>
+                <button class="btn btn-seg btn-sm cov-scale" data-scale="2.4477">95%</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Posterior Mean</span><span class="kpi-value ok" id="covMuPost">(0.0, 0.0)</span><span class="kpi-sub">Fused estimate</span></div>
+            <div class="kpi-card"><span class="kpi-label">Pred Ellipse Area</span><span class="kpi-value warn" id="covAreaPred">0.0</span><span class="kpi-sub">&pi;&middot;a&middot;b</span></div>
+            <div class="kpi-card"><span class="kpi-label">Post Ellipse Area</span><span class="kpi-value ok" id="covAreaPost">0.0</span><span class="kpi-sub" id="covShrink">0% smaller</span></div>
+            <div class="kpi-card"><span class="kpi-label">Mahalanobis d_M</span><span class="kpi-value accent" id="covMahal">0.00</span><span class="kpi-sub" id="covGate">Inlier (&le;2.45)</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>2D Gaussian Covariance Ellipses</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>Prediction</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#818cf8"></span>Measurement</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>Posterior</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="covSvg" viewBox="-12 -8 24 16" class="svg-box"></svg>
+                <div class="mat-grid mt-8">
+                  <div class="mat-box" id="covMatK">K = ...</div>
+                  <div class="mat-box" id="covMatPost">P_post = ...</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Gaussian Parameters</span><span class="tag purple">Joseph Form</span></div>
+              <div class="card-body">
+                <div class="ctrl-sec-title">Prediction (Odometry)</div>
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="covPx">Pred x</label><input id="covPx" type="range" min="-7" max="7" step="0.2" value="-2" /><output id="covPxVal">-2.0</output></div>
+                  <div class="slider-row"><label for="covPsx">Pred &sigma;_x</label><input id="covPsx" type="range" min="0.5" max="6" step="0.1" value="4.0" /><output id="covPsxVal">4.0</output></div>
+                  <div class="slider-row"><label for="covPsy">Pred &sigma;_y</label><input id="covPsy" type="range" min="0.5" max="6" step="0.1" value="1.2" /><output id="covPsyVal">1.2</output></div>
+                  <div class="slider-row"><label for="covPa">Pred Angle</label><input id="covPa" type="range" min="-90" max="90" step="5" value="10" /><output id="covPaVal">10&deg;</output></div>
+                </div>
+                <div class="ctrl-sec-title">Measurement (GPS / Landmark)</div>
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="covMx">Meas x</label><input id="covMx" type="range" min="-7" max="7" step="0.2" value="2.2" /><output id="covMxVal">2.2</output></div>
+                  <div class="slider-row"><label for="covMsx">Meas &sigma;_x</label><input id="covMsx" type="range" min="0.5" max="6" step="0.1" value="4.0" /><output id="covMsxVal">4.0</output></div>
+                  <div class="slider-row"><label for="covMsy">Meas &sigma;_y</label><input id="covMsy" type="range" min="0.5" max="6" step="0.1" value="1.0" /><output id="covMsyVal">1.0</output></div>
+                  <div class="slider-row"><label for="covMa">Meas Angle</label><input id="covMa" type="range" min="-120" max="120" step="5" value="100" /><output id="covMaVal">100&deg;</output></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: LIDAR RAYCASTING & OCCUPANCY GRID ===================== -->
+        <div class="view" id="view-lidar">
+          <div class="view-head">
+            <div>
+              <h2>Lidar Raycasting &amp; Log-Odds Occupancy Grid Mapping</h2>
+              <p>Drag the robot around the room and rotate its heading to cast <code>N</code> Lidar rays and update a real Bayesian <strong>Log-Odds Occupancy Grid</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm lidar-preset active" data-preset="office">Office</button>
+                <button class="btn btn-seg btn-sm lidar-preset" data-preset="corridor">Hallway</button>
+                <button class="btn btn-seg btn-sm lidar-preset" data-preset="courtyard">Courtyard</button>
+              </div>
+              <button id="btnLidarStamp" class="btn btn-run btn-sm">&#9673; Stamp Scan</button>
+              <button id="btnLidarAuto" class="btn btn-accent btn-sm">&#9654; Auto-Map</button>
+              <button id="btnLidarClear" class="btn btn-ghost btn-sm">Clear Map</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Mapped Cells</span><span class="kpi-value accent" id="lidMapped">0%</span><span class="kpi-sub">30&times;20 log-odds grid</span></div>
+            <div class="kpi-card"><span class="kpi-label">Free Cells</span><span class="kpi-value ok" id="lidFree">0</span><span class="kpi-sub">l &lt; -0.20</span></div>
+            <div class="kpi-card"><span class="kpi-label">Occupied Cells</span><span class="kpi-value warn" id="lidOcc">0</span><span class="kpi-sub">l &gt; +0.25</span></div>
+            <div class="kpi-card"><span class="kpi-label">Beam Hits</span><span class="kpi-value" id="lidHits">0 / 0</span><span class="kpi-sub">Within max range</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>2D Room, Laser Scan &amp; Log-Odds Occupancy Grid</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-sq" style="background:#102235"></span>Free</span>
+                  <span class="leg-item"><span class="leg-sq" style="background:#f59e0b"></span>Occupied</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>Lidar Ray</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="lidarSvg" viewBox="0 0 720 480" class="svg-box"></svg>
+                <div class="hint-bar mt-8">Drag the cyan robot body anywhere in free space; each move updates the rays live. Toggle <strong>Auto-Update on Move</strong> or click <strong>Stamp Scan</strong>.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Scanner Configuration</span><span class="tag">Bresenham</span></div>
+              <div class="card-body">
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="lidHeading">Heading</label><input id="lidHeading" type="range" min="-180" max="180" step="2" value="15" /><output id="lidHeadingVal">15&deg;</output></div>
+                  <div class="slider-row"><label for="lidBeams">Beams (N)</label><input id="lidBeams" type="range" min="12" max="144" step="4" value="56" /><output id="lidBeamsVal">56</output></div>
+                  <div class="slider-row"><label for="lidFov">FOV</label><input id="lidFov" type="range" min="60" max="360" step="10" value="270" /><output id="lidFovVal">270&deg;</output></div>
+                  <div class="slider-row"><label for="lidRange">Max Range</label><input id="lidRange" type="range" min="20" max="90" step="5" value="55" /><output id="lidRangeVal">55</output></div>
+                  <div class="slider-row"><label for="lidNoise">Noise &sigma;</label><input id="lidNoise" type="range" min="0" max="2.5" step="0.1" value="0.3" /><output id="lidNoiseVal">0.3</output></div>
+                </div>
+                <div class="ctrl-sec-title">Mapping Options</div>
+                <div class="slider-stack">
+                  <label class="check-lbl"><input id="lidLiveMap" type="checkbox" checked /> Update log-odds grid while dragging</label>
+                  <label class="check-lbl"><input id="lidShowObs" type="checkbox" checked /> Show ground-truth wall outlines</label>
+                </div>
+                <div class="mat-box mt-12">l_occ  = +0.85   (hit endpoint)
+l_free = -0.42   (ray interior)
+p(x)   = 1 - 1 / (1 + exp(l(x)))</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: DIFFERENTIAL DRIVE ODOMETRY ===================== -->
+        <div class="view" id="view-diff">
+          <div class="view-head">
+            <div>
+              <h2>Differential-Drive Odometry &amp; Unicycle Kinematics</h2>
+              <p>Command wheel speeds <code>(v_L, v_R)</code> and wheelbase <code>L</code> with exact circular-arc integration — then inject wheel slip to inspect drift.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm diff-preset" data-preset="straight">Straight</button>
+                <button class="btn btn-seg btn-sm diff-preset active" data-preset="circle">Circle</button>
+                <button class="btn btn-seg btn-sm diff-preset" data-preset="figure8">Figure-8</button>
+                <button class="btn btn-seg btn-sm diff-preset" data-preset="square">Square</button>
+              </div>
+              <button id="btnDiffPlay" class="btn btn-run btn-sm">&#9654; Play</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Linear / Angular</span><span class="kpi-value accent" id="diffVW">0.00 / 0.00</span><span class="kpi-sub">v (m/s) / &omega; (rad/s)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Turn Radius R</span><span class="kpi-value" id="diffR">0.00 m</span><span class="kpi-sub">v / &omega;</span></div>
+            <div class="kpi-card"><span class="kpi-label">Distance Driven</span><span class="kpi-value" id="diffDist">0.00 m</span><span class="kpi-sub">True arc length</span></div>
+            <div class="kpi-card"><span class="kpi-label">Position Drift</span><span class="kpi-value warn" id="diffPosErr">0.00 m</span><span class="kpi-sub">True vs Odometry</span></div>
+            <div class="kpi-card"><span class="kpi-label">Heading Drift</span><span class="kpi-value err" id="diffAngErr">0.0&deg;</span><span class="kpi-sub">Accumulated error</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>World Trajectory &amp; Heading Vectors</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>True Pose</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>Odometry</span>
+                  <span class="leg-item"><span class="leg-sq" style="background:#38bdf8"></span>Robot</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="diffSvg" viewBox="0 0 700 420" class="svg-box"></svg>
+                <div class="small muted mono mt-8" id="diffPoseSummary"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Wheel Commands &amp; Slip</span><span class="tag ok">Exact Arc</span></div>
+              <div class="card-body">
+                <div class="ctrl-sec-title">Nominal Command</div>
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="diffVL">Left v_L</label><input id="diffVL" type="range" min="-2.5" max="3.0" step="0.1" value="1.2" /><output id="diffVLVal">1.2</output></div>
+                  <div class="slider-row"><label for="diffVR">Right v_R</label><input id="diffVR" type="range" min="-2.5" max="3.0" step="0.1" value="2.0" /><output id="diffVRVal">2.0</output></div>
+                  <div class="slider-row"><label for="diffL">Wheelbase L</label><input id="diffL" type="range" min="0.25" max="1.4" step="0.05" value="0.6" /><output id="diffLVal">0.60</output></div>
+                </div>
+                <div class="ctrl-sec-title">Real-World Wheel Slip &amp; Bias</div>
+                <div class="slider-stack">
+                  <div class="slider-row"><label for="diffSlipL">Slip L (%)</label><input id="diffSlipL" type="range" min="0" max="20" step="1" value="0" /><output id="diffSlipLVal">0%</output></div>
+                  <div class="slider-row"><label for="diffSlipR">Slip R (%)</label><input id="diffSlipR" type="range" min="0" max="20" step="1" value="6" /><output id="diffSlipRVal">6%</output></div>
+                  <div class="slider-row"><label for="diffBias">Radius Bias</label><input id="diffBias" type="range" min="-8" max="8" step="0.5" value="1.5" /><output id="diffBiasVal">+1.5%</output></div>
+                </div>
+                <div class="mat-box mt-12">v     = (v_R + v_L) / 2
+ω     = (v_R - v_L) / L
+R_icc = v / ω</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">ROBOTICS ACADEMY</span><h2>Robotics, Path Planning &amp; Estimation (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0/18 (0%)</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Robotics &amp; Estimation Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search A*, RRT, APF, IK, Jacobian, Kalman, Mahalanobis, Log-Odds, Unicycle..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Functional Programming &amp; Monads Studio — Currying, Functors, Monads, Validation, Persistent Trees, Transducers &amp; Trampolines</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact FP Studio-specific rules (reuses shared dbms-emulator/css/styles.css unmodified) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .stage-pill { display: inline-flex; align-items: center; gap: 5px; background: #0b1019; border: 1px solid var(--border-strong); border-radius: 5px; padding: 4px 7px; font-family: var(--font-mono); font-size: 11.5px; color: #e2e8f0; }
+    .stage-pill.warn { border-color: var(--amber); background: rgba(251, 191, 36, 0.08); }
+    .stage-pill button { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0 2px; font-size: 12px; line-height: 1; }
+    .stage-pill button:hover { color: #f8fafc; }
+    .stage-pill button.rm:hover { color: var(--rose); }
+    .law-card { background: #0b1019; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+    .law-card.pass { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.05); }
+    .law-card.fail { border-color: rgba(251, 113, 133, 0.65); background: rgba(251, 113, 133, 0.06); }
+    .law-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .law-formula { font-family: var(--font-mono); font-size: 11.5px; color: #7dd3fc; }
+    .law-eq { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); word-break: break-word; }
+    .rail-toggle { font-family: var(--font-mono); font-size: 11px; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-secondary); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .rail-toggle:hover { background: var(--bg-hover); }
+    .rail-toggle.fail-on { border-color: var(--rose); background: rgba(251, 113, 133, 0.16); color: #fecdd3; }
+    .val-check { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 5px; border: 1px solid var(--border); background: #090d14; font-family: var(--font-mono); font-size: 11.8px; }
+    .val-check.ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.06); }
+    .val-check.err { border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.08); }
+    .val-check.skip { opacity: 0.62; border-style: dashed; }
+    .stack-frame { font-family: var(--font-mono); font-size: 11.2px; padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.08); color: #e2e8f0; display: flex; justify-content: space-between; gap: 8px; }
+    .stack-frame.tco { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.08); }
+    .ver-btn { font-family: var(--font-mono); font-size: 11px; padding: 3px 9px; border-radius: 4px; border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-secondary); cursor: pointer; }
+    .ver-btn.active { border-color: var(--accent); background: var(--accent-dim); color: #7dd3fc; font-weight: 600; }
+    .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .eq-banner { font-family: var(--font-mono); font-size: 14px; font-weight: 700; padding: 10px 13px; border-radius: 6px; border: 1px solid var(--border-strong); background: #070b12; color: #e2e8f0; }
+    .eq-banner.ok { border-color: var(--green); color: #6ee7b7; background: rgba(52, 211, 153, 0.06); }
+    .eq-banner.err { border-color: var(--rose); color: #fda4af; background: rgba(251, 113, 133, 0.08); }
+    .fold-expr { font-family: var(--font-mono); font-size: 12px; color: #fde68a; background: #070a0f; border: 1px solid var(--border); border-radius: 5px; padding: 8px 10px; overflow-x: auto; white-space: nowrap; }
+    .curry-card { background: #090d14; border: 1px solid var(--border-strong); border-radius: 6px; padding: 9px 11px; font-family: var(--font-mono); font-size: 11.5px; display: flex; flex-direction: column; gap: 4px; }
+    .curry-card.final { border-color: var(--green); background: rgba(52, 211, 153, 0.08); }
+    .scroll-stack { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">λ→</div>
+          <div class="brand-text">
+            <span class="brand-title">Functional Programming &amp; Monads Studio</span>
+            <span class="brand-sub">Currying, Functors, Monads, Validation, Persistent Trees, Transducers &amp; Trampolines</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">ENGINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Composition &amp; Algebra</div>
+        <button class="nav-item active" data-view="pipe"><span class="nav-icon">f∘g</span><div><div class="nav-label">Currying &amp; Pipe</div><div class="nav-sub">Partial App &amp; Data-Flow</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="functor"><span class="nav-icon">F&lt;a&gt;</span><div><div class="nav-label">Functors &amp; Laws</div><div class="nav-sub">Maybe, Either, List Boxes</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="monad"><span class="nav-icon">&gt;&gt;=</span><div><div class="nav-label">Monads &amp; Railway</div><div class="nav-sub">flatMap &amp; 3 Monad Laws</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="applicative"><span class="nav-icon">&lt;*&gt;</span><div><div class="nav-label">Applicative Validation</div><div class="nav-sub">Error Accumulation vs Either</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Data &amp; Execution</div>
+        <button class="nav-item" data-view="persistent"><span class="nav-icon">v₁v₂</span><div><div class="nav-label">Persistent Structures</div><div class="nav-sub">Structural Sharing SVG</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="transducer"><span class="nav-icon">1×</span><div><div class="nav-label">Transducers</div><div class="nav-sub">Single-Pass Fusion &amp; Streams</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="recursion"><span class="nav-icon">TCO</span><div><div class="nav-label">Recursion &amp; Folds</div><div class="nav-sub">Trampoline &amp; foldl/foldr</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="purity"><span class="nav-icon">IO</span><div><div class="nav-label">Purity, IO &amp; State</div><div class="nav-sub">Ref. Transparency &amp; Memo</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> close modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: CURRYING, PARTIAL APP & PIPE ===================== -->
+        <div class="view active" id="view-pipe">
+          <div class="view-head">
+            <div>
+              <h2>Currying, Partial Application &amp; Pipe Composer</h2>
+              <p>Chain pure unary functions left-to-right with <code>pipe(f, g, h)</code>, inspect live types on every arrow, and trace closure capture in <code>curry(add3)</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnPipePresetWords" class="btn btn-ghost btn-sm">Preset: Word Pipeline</button>
+              <button id="btnPipePresetCount" class="btn btn-ghost btn-sm">Preset: Count Unique</button>
+              <button id="btnPipePresetMismatch" class="btn btn-warn btn-sm">Preset: Type Warning</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="pipeKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Live Pipe Data-Flow SVG</span>
+              <span class="small muted" id="pipeExpr">—</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field" style="grid-column: span 2;">
+                  <label for="pipeInput">Immutable Input String</label>
+                  <input id="pipeInput" type="text" class="full-input" value="  Lambda Calculus, Pure Functions &amp; Monads make PURE code composable!  " />
+                </div>
+                <div class="field">
+                  <label for="pipeMinLen">filterLong(minLen)</label>
+                  <input id="pipeMinLen" type="number" min="1" max="12" value="4" class="num-input" style="width:100%;" />
+                </div>
+                <div class="field">
+                  <label for="pipeSep">join(sep)</label>
+                  <input id="pipeSep" type="text" value=" · " class="full-input" />
+                </div>
+              </div>
+              <div class="mb-8">
+                <div class="small muted mb-8">Active Pipeline (reorder with &larr;/&rarr; or remove &times;):</div>
+                <div id="pipeStageList" class="chip-row"></div>
+              </div>
+              <div class="mb-12">
+                <div class="small muted mb-8">Add Stage:</div>
+                <div id="pipeAddBtns" class="chip-row"></div>
+              </div>
+              <svg id="pipeSvg" class="svg-box" viewBox="0 0 980 185" role="img" aria-label="Pipeline data flow diagram"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Currying &amp; Partial Application Tracer — <code>curry((a, b, c) =&gt; a + b + c)</code></span>
+              <span class="tag purple">CLOSURE CAPTURE</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap mb-12">
+                <label class="inline-lbl">a = <input id="curryA" type="number" value="10" class="num-input" /></label>
+                <label class="inline-lbl">b = <input id="curryB" type="number" value="5" class="num-input" /></label>
+                <label class="inline-lbl">c = <input id="curryC" type="number" value="7" class="num-input" /></label>
+                <span class="tag ok" id="curryFinalTag">Result: 22</span>
+              </div>
+              <div class="grid-4" id="curryGrid"></div>
+              <div class="callout mt-12" id="curryPartials"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: FUNCTOR BOXES & LAWS ===================== -->
+        <div class="view" id="view-functor">
+          <div class="view-head">
+            <div>
+              <h2>Functor Boxes &amp; Algebraic Law Verifier</h2>
+              <p>See how <code>map(f)</code> lifts a pure function into <code>Maybe</code>, <code>Either</code>, or <code>List</code> — skipping cleanly on empty/error contexts — and verify both Functor laws.</p>
+            </div>
+            <div class="view-actions">
+              <select id="fnKind">
+                <option value="Maybe">Functor: Maybe&lt;A&gt;</option>
+                <option value="Either">Functor: Either&lt;Err, A&gt;</option>
+                <option value="List">Functor: List&lt;A&gt;</option>
+              </select>
+              <select id="fnVariant">
+                <option value="val">Context: Present / Right / Non-Empty</option>
+                <option value="empty">Context: Nothing / Left / Empty</option>
+              </select>
+              <button id="btnFnVerifyAll" class="btn btn-run btn-sm">&#10003; Verify All 6 Cases</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Functor Box Transformation SVG</span>
+                <span class="tag" id="fnStatusTag">map(f)</span>
+              </div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field">
+                    <label for="fnVal">Inner Value (CSV for List)</label>
+                    <input id="fnVal" type="text" class="full-input" value="7" />
+                  </div>
+                  <div class="field">
+                    <label for="fnOp">Transform f</label>
+                    <select id="fnOp">
+                      <option value="inc">+ 1</option>
+                      <option value="dbl">&times; 2</option>
+                      <option value="sq">x&sup2;</option>
+                      <option value="upper">toUpper</option>
+                      <option value="recip">1 / x</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="fnOpG">Second Function g (for Law 2)</label>
+                    <select id="fnOpG">
+                      <option value="dbl">&times; 2</option>
+                      <option value="inc">+ 1</option>
+                      <option value="sq">x&sup2;</option>
+                      <option value="upper">toUpper</option>
+                      <option value="recip">1 / x</option>
+                    </select>
+                  </div>
+                </div>
+                <svg id="functorSvg" class="svg-box" viewBox="0 0 760 215" role="img" aria-label="Functor box mapping diagram"></svg>
+                <div class="callout mt-12" id="fnNote"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Functor Laws (Current Box)</span>
+                <span class="tag ok" id="fnLawBadge">PASS</span>
+              </div>
+              <div class="card-body" id="fnLawCards"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Full Functor Law Matrix (Maybe, Either &amp; List &times; Both Variants)</span>
+              <span class="tag ok" id="fnMatrixBadge">6 / 6 PASS</span>
+            </div>
+            <div class="card-body tight">
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>Functor</th><th>Input Box</th><th>Identity Law</th><th>Composition Law</th><th>Status</th></tr></thead>
+                  <tbody id="fnMatrixBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: MONAD RAILWAY & LAWS ===================== -->
+        <div class="view" id="view-monad">
+          <div class="view-head">
+            <div>
+              <h2>Monads &amp; Railway-Oriented Programming</h2>
+              <p>Chain dependent steps with <code>flatMap</code> (<code>&gt;&gt;=</code>). A single error switches onto the red <strong>Failure Track</strong> and safely bypasses all remaining stages.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnRailPresetOk" class="btn btn-run btn-sm">Preset: Happy Path</button>
+              <button id="btnRailPresetBadJson" class="btn btn-danger btn-sm">Bad JSON</button>
+              <button id="btnRailPresetUnderage" class="btn btn-warn btn-sm">Underage</button>
+              <button id="btnRailClearFlags" class="btn btn-ghost btn-sm">Clear Forced Errors</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="railKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Two-Track Railway SVG — <code>parseJSON &gt;&gt;= validateEmail &gt;&gt;= checkAge &gt;&gt;= saveUser &gt;&gt;= sendWelcome</code></span>
+              <span class="tag ok" id="railFinalTag">Right(...)</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-main-side mb-12">
+                <div class="field">
+                  <label for="railJson">Raw JSON Input</label>
+                  <input id="railJson" type="text" class="full-input" value='{"email":"Ada@Lambda.dev","age":26}' />
+                </div>
+                <div class="field">
+                  <label>Force Failure at Stage</label>
+                  <div id="railFlags" class="row-gap"></div>
+                </div>
+              </div>
+              <svg id="railSvg" class="svg-box" viewBox="0 0 980 250" role="img" aria-label="Railway-Oriented Programming diagram"></svg>
+              <div class="table-wrap mt-12">
+                <table class="mono-table">
+                  <thead><tr><th>Stage</th><th>Signature</th><th>Track</th><th>Output Value</th><th>Behavior</th></tr></thead>
+                  <tbody id="railStepsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Monad Law Verifier — All 3 Laws</span>
+              <div class="row-gap">
+                <select id="monadLawKind">
+                  <option value="Maybe">Maybe (Just 6)</option>
+                  <option value="Maybe-empty">Maybe (Nothing)</option>
+                  <option value="Either">Either (Right 6)</option>
+                  <option value="Either-empty">Either (Left ERR)</option>
+                  <option value="List">List ([2, 3])</option>
+                  <option value="List-empty">List ([])</option>
+                </select>
+                <button id="btnMonadVerifyAll" class="btn btn-run btn-sm">&#10003; Verify All 6</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-3" id="monadLawCards"></div>
+              <div class="table-wrap mt-12">
+                <table class="mono-table">
+                  <thead><tr><th>Monad Input</th><th>Left Identity</th><th>Right Identity</th><th>Associativity</th><th>Result</th></tr></thead>
+                  <tbody id="monadMatrixBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: APPLICATIVE VALIDATION ===================== -->
+        <div class="view" id="view-applicative">
+          <div class="view-head">
+            <div>
+              <h2>Applicative Validation vs Monad <code>Either</code></h2>
+              <p>Monads express <em>dependent</em> steps (short-circuiting at the first error). Applicatives combine <em>independent</em> checks with <code>ap</code> to accumulate <strong>all errors at once</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnValAllBad" class="btn btn-danger btn-sm">Preset: All 3 Invalid</button>
+              <button id="btnValPartial" class="btn btn-warn btn-sm">Preset: 2 Invalid</button>
+              <button id="btnValValid" class="btn btn-run btn-sm">Preset: Valid User</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Interactive Form Inputs</span><span class="small muted">Rules: valid email &bull; password &ge;8 chars + uppercase + digit &bull; age &ge; 18</span></div>
+            <div class="card-body">
+              <div class="grid-3">
+                <div class="field">
+                  <label for="valEmail">Email</label>
+                  <input id="valEmail" type="text" class="full-input" value="not-an-email" />
+                </div>
+                <div class="field">
+                  <label for="valPassword">Password</label>
+                  <input id="valPassword" type="text" class="full-input" value="weak" />
+                </div>
+                <div class="field">
+                  <label for="valAge">Age</label>
+                  <input id="valAge" type="text" class="full-input" value="12" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="valKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Monad <code>Either</code> (Sequential <code>flatMap</code>)</span>
+                <span class="tag err" id="valEitherTag">SHORT-CIRCUIT</span>
+              </div>
+              <div class="card-body">
+                <div id="valEitherChecks" class="kv-list" style="gap:8px; border:none;"></div>
+                <div class="box mt-12" id="valEitherOut"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <span>Applicative <code>Validation</code> (Independent <code>ap</code>)</span>
+                <span class="tag purple" id="valAppTag">ACCUMULATES ALL</span>
+              </div>
+              <div class="card-body">
+                <div id="valAppChecks" class="kv-list" style="gap:8px; border:none;"></div>
+                <div class="box mt-12" id="valAppOut"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Visual Comparison: Short-Circuit Chain vs Fan-In <code>ap</code></span></div>
+            <div class="card-body">
+              <svg id="valSvg" class="svg-box" viewBox="0 0 920 190" role="img" aria-label="Either vs Applicative Validation comparison"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: PERSISTENT STRUCTURAL SHARING ===================== -->
+        <div class="view" id="view-persistent">
+          <div class="view-head">
+            <div>
+              <h2>Persistent Data Structures &amp; Structural Sharing</h2>
+              <p>Every immutable update returns a new root while sharing unchanged subtrees by <strong>exact object reference (<code>===</code>)</strong> — copying only the <code>O(log n)</code> modified path.</p>
+            </div>
+            <div class="view-actions">
+              <select id="perMode">
+                <option value="bst">Persistent Binary Search Tree</option>
+                <option value="vector">Persistent Vector (Radix Trie)</option>
+                <option value="list">Persistent Linked List (cons)</option>
+              </select>
+              <button id="btnPerReset" class="btn btn-ghost btn-sm">Reset Defaults</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="perKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Live Memory Sharing Graph SVG (All 3 Versions Coexisting Immutably)</span>
+              <div class="row-gap">
+                <button class="ver-btn active" data-ver="all">All (v1+v2+v3)</button>
+                <button class="ver-btn" data-ver="1">Highlight v1</button>
+                <button class="ver-btn" data-ver="2">Highlight v2</button>
+                <button class="ver-btn" data-ver="3">Highlight v3</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-form mb-12" id="perControls"></div>
+              <div class="row-gap small muted mb-8">
+                <span><span class="legend-dot" style="background:#38bdf8;"></span>Allocated in v1 (shared)</span>
+                <span><span class="legend-dot" style="background:#34d399;"></span>New path in v2</span>
+                <span><span class="legend-dot" style="background:#fbbf24;"></span>New path in v3</span>
+                <span class="mono" style="margin-left:auto;">Dashed cyan edges = reused object references (<code>===</code>)</span>
+              </div>
+              <svg id="perSvg" class="svg-box" viewBox="0 0 980 390" role="img" aria-label="Persistent structural sharing graph"></svg>
+              <div class="grid-3 mt-12" id="perVersionCards"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: TRANSDUCERS ===================== -->
+        <div class="view" id="view-transducer">
+          <div class="view-head">
+            <div>
+              <h2>Map / Filter / Reduce vs Single-Pass Transducers</h2>
+              <p>Chained array methods allocate an intermediate array at every stage. A <strong>transducer</strong> composes transformers into <strong>one single pass</strong> with <strong>0 intermediate arrays</strong> and supports early exit via <code>reduced()</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnTdSmall" class="btn btn-ghost btn-sm">Small [1..12]</button>
+              <button id="btnTdMed" class="btn btn-ghost btn-sm">100 Items</button>
+              <button id="btnTdLarge" class="btn btn-accent btn-sm">1,000 Items</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="tdKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Pipeline Stages &amp; Early Termination</span>
+              <span class="tag ok" id="tdEqTag">SUMS MATCH</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field" style="grid-column: span 2;">
+                  <label for="tdNums">Input Numbers (CSV)</label>
+                  <input id="tdNums" type="text" class="full-input" value="1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12" />
+                </div>
+                <div class="field">
+                  <label for="tdTake">take(N) (0 = disabled)</label>
+                  <input id="tdTake" type="number" min="0" max="500" value="4" class="num-input" style="width:100%;" />
+                </div>
+              </div>
+              <div class="mb-8">
+                <div class="small muted mb-8">Active Stages (reorder / remove):</div>
+                <div id="tdStageList" class="chip-row"></div>
+              </div>
+              <div class="mb-12">
+                <div class="small muted mb-8">Add Stage:</div>
+                <div id="tdAddBtns" class="chip-row"></div>
+              </div>
+              <svg id="tdSvg" class="svg-box" viewBox="0 0 920 190" role="img" aria-label="Chained vs Transducer comparison"></svg>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Chained Passes (Intermediate Allocations)</span></div>
+              <div class="card-body tight">
+                <div class="table-wrap">
+                  <table class="mono-table">
+                    <thead><tr><th>Pass</th><th class="num">Length</th><th>Sample</th></tr></thead>
+                    <tbody id="tdPassBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Infinite Stream Proof (Lazy Naturals 1, 2, 3, &hellip;)</span><span class="tag ok" id="tdInfTag">HALTED</span></div>
+              <div class="card-body" id="tdInfBody"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: RECURSION, TCO, TRAMPOLINE & FOLDS ===================== -->
+        <div class="view" id="view-recursion">
+          <div class="view-head">
+            <div>
+              <h2>Recursion, TCO, Trampolines &amp; <code>foldl</code> vs <code>foldr</code></h2>
+              <p>Inspect call stack growth across naive recursion vs tail-call accumulation, stress-test a <strong>trampoline</strong> at <code>n = 10,000</code> with <code>O(1)</code> JS stack, and compare fold associativity.</p>
+            </div>
+            <div class="view-actions">
+              <select id="recFn">
+                <option value="sum">sum(1..n)</option>
+                <option value="fact">factorial(n)</option>
+                <option value="fib">fibonacci(n)</option>
+              </select>
+              <label class="inline-lbl">n = <input id="recN" type="number" min="0" max="14" value="7" class="num-input" /></label>
+              <button id="btnTrampStress" class="btn btn-run btn-sm">&#9889; Stress Trampoline (n=10000)</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="recKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Naive Recursion Stack Frames</span><span class="tag err" id="recNaiveTag">O(n) stack</span></div>
+              <div class="card-body">
+                <div class="scroll-stack" id="recNaiveFrames"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Tail-Recursive / Trampoline Trace</span><span class="tag ok" id="recTailTag">O(1) stack</span></div>
+              <div class="card-body">
+                <div class="scroll-stack" id="recTailFrames"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout ok hidden" id="recStressOut"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Fold Associativity — <code>foldl</code> vs <code>foldr</code></span>
+              <div class="row-gap">
+                <input id="foldInput" type="text" value="10, 4, 2, 1" style="width:160px; font-family:var(--font-mono);" />
+                <select id="foldOp">
+                  <option value="sub">Subtraction (−) — non-assoc</option>
+                  <option value="div">Division (÷) — non-assoc</option>
+                  <option value="add">Addition (+) — associative</option>
+                  <option value="cons">Cons (:) — structure order</option>
+                </select>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div>
+                  <div class="row-gap mb-8"><strong>foldl</strong> <span class="tag" id="foldLeftRes">—</span></div>
+                  <div class="fold-expr mb-8" id="foldLeftExpr"></div>
+                  <div class="table-wrap"><table class="mono-table"><thead><tr><th>Step</th><th>x</th><th>acc</th></tr></thead><tbody id="foldLeftBody"></tbody></table></div>
+                </div>
+                <div>
+                  <div class="row-gap mb-8"><strong>foldr</strong> <span class="tag purple" id="foldRightRes">—</span></div>
+                  <div class="fold-expr mb-8" id="foldRightExpr"></div>
+                  <div class="table-wrap"><table class="mono-table"><thead><tr><th>Step</th><th>x</th><th>acc</th></tr></thead><tbody id="foldRightBody"></tbody></table></div>
+                </div>
+              </div>
+              <div class="callout mt-12" id="foldVerdict"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: PURITY, IO, STATE & MEMOIZATION ===================== -->
+        <div class="view" id="view-purity">
+          <div class="view-head">
+            <div>
+              <h2>Purity, Referential Transparency, <code>IO</code> &amp; <code>State</code></h2>
+              <p>Test equational reasoning (<code>f(x) + f(x) &equiv; 2 * f(x)</code>), verify when memoization is safe, compose lazy <code>IO&lt;A&gt;</code> descriptions, and thread pure <code>State&lt;S, A&gt;</code> transitions.</p>
+            </div>
+            <div class="view-actions">
+              <select id="purKind">
+                <option value="pure">Pure: x&sup2; + 1</option>
+                <option value="counter">Impure: Shared counter++</option>
+                <option value="random">Impure: Math.random()</option>
+                <option value="clock">Impure: Date.now()</option>
+                <option value="log">Impure: console.log() side effect</option>
+              </select>
+              <label class="inline-lbl">x = <input id="purX" type="number" value="5" class="num-input" /></label>
+              <button id="btnPurRun" class="btn btn-run btn-sm">&#9654; Re-test</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="purKpis"></div>
+          <div class="eq-banner" id="purBanner">—</div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Equational Reasoning &amp; Memoization Check</span><span class="tag" id="purMemoTag">—</span></div>
+              <div class="card-body">
+                <div class="kv-list" id="purDetails"></div>
+                <div class="callout mt-12" id="purReason"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Lazy <code>IO&lt;A&gt;</code> Effect Shell</span><span class="tag purple" id="ioStatusTag">0 effects executed</span></div>
+              <div class="card-body">
+                <p class="small muted mt-0">Composing <code>IO.map</code> and <code>IO.flatMap</code> builds a <strong>pure description</strong>. Nothing runs until the imperative shell calls <code>unsafeRunIO()</code>.</p>
+                <div class="row-gap mb-12">
+                  <button id="btnIoCompose" class="btn btn-ghost btn-sm">Compose Pure IO</button>
+                  <button id="btnIoRun" class="btn btn-run btn-sm">&#9889; unsafeRunIO()</button>
+                  <button id="btnIoReset" class="btn btn-ghost btn-sm">Clear Log</button>
+                </div>
+                <div class="box scroll-y" id="ioLogBox">Click "Compose Pure IO" to construct a lazy action chain (watch effect count stay 0).</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Pure <code>State&lt;S, A&gt;</code> Threading — Deterministic LCG Dice Rolls</span>
+              <div class="row-gap">
+                <label class="inline-lbl">Seed <input id="stateSeed" type="number" min="1" value="42" class="num-input" /></label>
+                <label class="inline-lbl">Rolls <input id="stateCount" type="number" min="1" max="8" value="4" class="num-input" /></label>
+                <button id="btnStateRun" class="btn btn-accent btn-sm">&#9654; Run State</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <svg id="stateSvg" class="svg-box mb-12" viewBox="0 0 920 120" role="img" aria-label="State monad threading diagram"></svg>
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>Step</th><th>seedIn (S)</th><th>Die Roll (A)</th><th>seedOut (S&prime;)</th></tr></thead>
+                  <tbody id="stateBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">FP ACADEMY</span><h2>Functional Programming &amp; Monads (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>FP &amp; Monads Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search curry, Functor, Monad, Either, Validation, transducer, trampoline, IO..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Distributed Data &amp; Big Data Studio — MapReduce, Spark, Parquet, HLL, CMS, LSH, Streaming &amp; Lakehouse</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Minimal studio-specific helpers (shared theme untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .phase-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .phase-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 5px; border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted); font-family: var(--font-mono); font-size: 11.2px; cursor: pointer; }
+    .phase-pill.done { border-color: rgba(52,211,153,0.45); color: #6ee7b7; background: rgba(52,211,153,0.08); }
+    .phase-pill.active { border-color: var(--accent); color: #f8fafc; background: var(--accent-dim); font-weight: 700; }
+    .mr-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .mr-box { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .mr-box-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); font-weight: 700; border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
+    .kv-chip { display: inline-block; font-family: var(--font-mono); font-size: 10.6px; padding: 2px 6px; margin: 2px 2px 0 0; border-radius: 3px; background: #131c2b; border: 1px solid var(--border-strong); color: #e2e8f0; }
+    .kv-chip.saved { border-color: rgba(52,211,153,0.55); color: #6ee7b7; background: rgba(52,211,153,0.1); }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12.2px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+    .cms-grid-wrap { overflow-x: auto; }
+    .cms-table { border-collapse: separate; border-spacing: 3px; font-family: var(--font-mono); font-size: 10.8px; }
+    .cms-table th { color: var(--text-muted); font-size: 9.8px; font-weight: 600; padding: 2px 4px; text-align: center; }
+    .cms-cell { min-width: 34px; height: 28px; text-align: center; border-radius: 4px; border: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; padding: 0 3px; }
+    .cms-cell.hit { border: 2px solid #38bdf8; color: #f8fafc; box-shadow: 0 0 8px rgba(56,189,248,0.45); }
+    .cms-cell.hit-min { border: 2px solid #34d399; color: #ecfdf5; background: rgba(52,211,153,0.28) !important; box-shadow: 0 0 10px rgba(52,211,153,0.55); font-weight: 800; }
+    .sig-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+    .sig-slot { font-family: var(--font-mono); font-size: 10px; padding: 3px 5px; border-radius: 3px; border: 1px solid var(--border); background: #0b0f17; color: var(--text-muted); min-width: 72px; text-align: center; }
+    .sig-slot.match { border-color: #34d399; background: rgba(52,211,153,0.14); color: #a7f3d0; font-weight: 700; }
+    .snap-btn { text-align: left; background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 6px; padding: 8px 10px; color: var(--text-secondary); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+    .snap-btn:hover { background: var(--bg-hover); }
+    .snap-btn.active { border-color: var(--accent); background: var(--accent-dim); color: #f8fafc; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .legend-pill { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); background: #0b0f17; border: 1px solid var(--border); padding: 3px 8px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">BD</div>
+          <div class="brand-text">
+            <span class="brand-title">Distributed Data &amp; Big Data Studio</span>
+            <span class="brand-sub">MapReduce, Spark DAG, Parquet, HLL, CMS, MinHash, Streaming &amp; Lakehouse</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Batch &amp; Storage</div>
+        <button class="nav-item active" data-view="mapreduce"><span class="nav-icon">MR</span><div><div class="nav-label">MapReduce Pipeline</div><div class="nav-sub">Map, Combine, Shuffle</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="spark"><span class="nav-icon">DAG</span><div><div class="nav-label">Spark DAG &amp; Shuffle</div><div class="nav-sub">Narrow/Wide &amp; Skew</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="columnar"><span class="nav-icon">COL</span><div><div class="nav-label">Row vs Columnar</div><div class="nav-sub">Parquet, ORC &amp; Pushdown</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Probabilistic Sketches</div>
+        <button class="nav-item" data-view="hll"><span class="nav-icon">HLL</span><div><div class="nav-label">HyperLogLog Counter</div><div class="nav-sub">Distincts in KB RAM</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="cms"><span class="nav-icon">CMS</span><div><div class="nav-label">Count-Min Sketch</div><div class="nav-sub">Heavy Hitters Matrix</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="minhash"><span class="nav-icon">LSH</span><div><div class="nav-label">MinHash &amp; LSH</div><div class="nav-sub">Jaccard &amp; S-Curve</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Streaming &amp; Architecture</div>
+        <button class="nav-item" data-view="streaming"><span class="nav-icon">WIN</span><div><div class="nav-label">Stream Watermarks</div><div class="nav-sub">Windows &amp; Late Events</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="lakehouse"><span class="nav-icon">LKH</span><div><div class="nav-label">Lakehouse &amp; Sizing</div><div class="nav-sub">Lambda/Kappa &amp; Files</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: MAPREDUCE PIPELINE ===================== -->
+        <div class="view active" id="view-mapreduce">
+          <div class="view-head">
+            <div>
+              <h2>MapReduce Step-by-Step Pipeline</h2>
+              <p>Step through real <code>Input &rarr; Map &rarr; Combine &rarr; Shuffle/Sort &rarr; Reduce</code> execution, hash partitioning (<code>hash(k) % R</code>), and Combiner shuffle byte savings.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs mr-preset" data-preset="wordcount">Word Count</button>
+              <button class="btn btn-ghost btn-xs mr-preset" data-preset="inverted">Inverted Index</button>
+              <button class="btn btn-ghost btn-xs mr-preset" data-preset="logstatus">Log Status Counts</button>
+              <button id="btnMrRunAll" class="btn btn-run btn-sm">&#9654; Run All Phases</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Editable Multi-Document Corpus &amp; Job Config</span>
+              <div class="row-gap">
+                <label class="inline-lbl">Mode:
+                  <select id="mrMode">
+                    <option value="wordcount">Word Count</option>
+                    <option value="inverted">Inverted Index</option>
+                    <option value="logstatus">Log Status Counts</option>
+                  </select>
+                </label>
+                <label class="inline-lbl">Reducers (R):
+                  <select id="mrReducers">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3" selected>3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                  </select>
+                </label>
+                <label class="check-row"><input id="mrCombiner" type="checkbox" checked /> Enable Combiner</label>
+              </div>
+            </div>
+            <div class="card-body">
+              <textarea id="mrCorpus" rows="4"></textarea>
+              <div class="row-gap mt-8" style="justify-content:space-between;">
+                <div class="phase-bar" id="mrPhaseBar"></div>
+                <div class="row-gap">
+                  <button id="btnMrPrev" class="btn btn-ghost btn-xs">&larr; Prev Phase</button>
+                  <button id="btnMrNext" class="btn btn-accent btn-xs">Next Phase &rarr;</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="mrKpis"></div>
+
+          <div class="card">
+            <div class="card-head"><span id="mrStageTitle">Phase Output</span><span id="mrStageTag" class="tag">Input</span></div>
+            <div class="card-body" id="mrStageBody"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Final Reduced Output &amp; Frequency Distribution</span><span id="mrOutTag" class="tag ok">Ready</span></div>
+            <div class="card-body">
+              <div class="grid-main-side">
+                <div class="table-wrap" id="mrFinalTable"></div>
+                <div id="mrBalanceBars"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: SPARK DAG & SHUFFLE ===================== -->
+        <div class="view" id="view-spark">
+          <div class="view-head">
+            <div>
+              <h2>Apache Spark DAG, Partitions &amp; Shuffle Visualizer</h2>
+              <p>Inspect <strong>Narrow</strong> pipelined stages vs <strong>Wide</strong> shuffle boundaries, compare <code>groupByKey</code> vs <code>reduceByKey</code> bytes, and mitigate <strong>Straggler Tasks</strong> via salting.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs spark-preset" data-preset="reduceByKey">reduceByKey DAG</button>
+              <button class="btn btn-ghost btn-xs spark-preset" data-preset="groupByKey">groupByKey Trap</button>
+              <button class="btn btn-ghost btn-xs spark-preset" data-preset="join">Join DAG</button>
+              <button class="btn btn-ghost btn-xs spark-preset" data-preset="repartition">Repartition + Skew</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span id="sparkDagTitle">DAG Execution Plan</span><span id="sparkDagTag" class="tag indigo">2 Stages</span></div>
+            <div class="card-body">
+              <p id="sparkDagDesc" class="muted small mt-0 mb-8"></p>
+              <svg id="sparkDagSvg" class="svg-box" viewBox="0 0 960 220"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Shuffle &amp; Data Skew Parameters</span>
+              <label class="check-row"><input id="sparkSalting" type="checkbox" /> Apply Key Salting Mitigation</label>
+            </div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Input Rows (<span id="sparkRowsVal">12,000</span>)</label><input id="sparkRows" type="range" min="1000" max="50000" step="1000" value="12000" /></div>
+                <div class="field"><label>Distinct Keys (<span id="sparkKeysVal">40</span>)</label><input id="sparkKeys" type="range" min="5" max="200" step="5" value="40" /></div>
+                <div class="field"><label>Partitions (<span id="sparkPartsVal">6</span>)</label><input id="sparkParts" type="range" min="2" max="12" step="1" value="6" /></div>
+                <div class="field"><label>Hot-Key Skew % (<span id="sparkSkewVal">45%</span>)</label><input id="sparkSkew" type="range" min="0" max="85" step="5" value="45" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="sparkKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>groupByKey vs reduceByKey Shuffle Volume</span><span class="tag ok">Network I/O</span></div>
+              <div class="card-body" id="sparkCompareBars"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Executor Task Timeline (Straggler Simulator)</span><span id="sparkSkewTag" class="tag warn">Skew</span></div>
+              <div class="card-body">
+                <svg id="sparkGanttSvg" class="svg-box" viewBox="0 0 560 220"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: ROW VS COLUMNAR STORAGE ===================== -->
+        <div class="view" id="view-columnar">
+          <div class="view-head">
+            <div>
+              <h2>Row vs Columnar Storage &amp; Predicate Pushdown</h2>
+              <p>Query a 100-row analytics table across 4 sorted row groups (25 rows each) and compare <code>CSV</code>, <code>JSON</code>, <code>Parquet</code> &amp; <code>ORC</code> scan bytes live.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs col-preset" data-preset="dateRange">Q2 Date Filter</button>
+              <button class="btn btn-ghost btn-xs col-preset" data-preset="highAmt">High Amount (&gt;= 260)</button>
+              <button class="btn btn-ghost btn-xs col-preset" data-preset="selectAll">Full Row Scan</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Simulated SQL Query &amp; Columnar Optimizations</span>
+              <div class="row-gap">
+                <label class="check-row"><input id="colOptPrune" type="checkbox" checked /> Column Pruning</label>
+                <label class="check-row"><input id="colOptPush" type="checkbox" checked /> Zone-Map Pushdown</label>
+                <label class="check-row"><input id="colOptComp" type="checkbox" checked /> Dict / RLE / Delta</label>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field" style="grid-column: span 2;">
+                  <label>SELECT Columns</label>
+                  <div class="row-gap" id="colSelectBoxes"></div>
+                </div>
+                <div class="field"><label>WHERE Column</label><select id="colFilterCol"></select></div>
+                <div class="field"><label>Operator</label>
+                  <select id="colFilterOp">
+                    <option value=">=">&gt;=</option>
+                    <option value=">">&gt;</option>
+                    <option value="=">=</option>
+                    <option value="<=">&lt;=</option>
+                    <option value="<">&lt;</option>
+                  </select>
+                </div>
+                <div class="field"><label>Filter Value</label><input id="colFilterVal" type="text" value="2026-03-01" /></div>
+              </div>
+              <pre id="colSqlPreview" class="code-block mb-8"></pre>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="colKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Parquet Row-Group &amp; Column Chunk Scan Map</span><span id="colScanTag" class="tag ok">Pruning Active</span></div>
+              <div class="card-body">
+                <svg id="colGridSvg" class="svg-box" viewBox="0 0 680 230"></svg>
+                <div class="table-wrap mt-12" id="colZoneTable"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Bytes Scanned Comparison</span><span class="tag indigo">100 Rows</span></div>
+              <div class="card-body" id="colBars"></div>
+              <div class="card-foot" id="colMatchesNote"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: HYPERLOGLOG ===================== -->
+        <div class="view" id="view-hll">
+          <div class="view-head">
+            <div>
+              <h2>HyperLogLog (HLL) Approximate Distinct Counter</h2>
+              <p>Real HLL registers (<code>m = 2^p</code>), Murmur3-avalanched hashing, harmonic mean &amp; small-range linear counting vs exact <code>Set</code> memory.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-accent btn-xs hll-add" data-n="50">+50</button>
+              <button class="btn btn-accent btn-xs hll-add" data-n="500">+500</button>
+              <button class="btn btn-run btn-xs hll-add" data-n="2000">+2,000</button>
+              <button class="btn btn-run btn-xs hll-add" data-n="10000">+10,000</button>
+              <button id="btnHllReset" class="btn btn-danger btn-xs">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Stream &amp; Precision Configuration</span><span id="hllCorrTag" class="tag purple">Linear Counting</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Precision p (<span id="hllPVal">6 &rarr; 64 regs</span>)</label><input id="hllP" type="range" min="4" max="10" step="1" value="6" /></div>
+                <div class="field"><label>Duplicate Rate % (<span id="hllDupVal">35%</span>)</label><input id="hllDup" type="range" min="0" max="90" step="5" value="35" /></div>
+                <div class="field" style="grid-column: span 2;">
+                  <label>Add Custom Item</label>
+                  <div class="row-gap">
+                    <input id="hllCustomItem" type="text" placeholder="e.g. session_abc123" style="flex:1;" />
+                    <button id="btnHllAddOne" class="btn btn-accent btn-sm">Add Item</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="hllKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Register Rank (&rho;) Histogram</span><span id="hllFillTag" class="tag">0% filled</span></div>
+              <div class="card-body"><svg id="hllHistSvg" class="svg-box" viewBox="0 0 540 220"></svg></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Estimate vs Exact Convergence</span><span class="tag ok">vs 1.04/&radic;m SE</span></div>
+              <div class="card-body"><svg id="hllConvSvg" class="svg-box" viewBox="0 0 540 220"></svg></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Memory Comparison (Exact Set vs HLL Sketch)</span><span class="tag indigo">Scale Proof</span></div>
+            <div class="card-body" id="hllMemInfo"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: COUNT-MIN SKETCH ===================== -->
+        <div class="view" id="view-cms">
+          <div class="view-head">
+            <div>
+              <h2>Count-Min Sketch (Frequency Estimation)</h2>
+              <p>Inspect the live <code>d &times; w</code> counter matrix, highlight hashed cells per query, and verify CMS <strong>never undercounts</strong> (<code>est &ge; true</code>).</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-accent btn-xs cms-zipf" data-n="100">+100 Zipf</button>
+              <button class="btn btn-run btn-xs cms-zipf" data-n="500">+500 Zipf</button>
+              <button id="btnCmsReset" class="btn btn-danger btn-xs">Reset Sketch</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Sketch Dimensions &amp; Event Controls</span><span id="cmsBoundTag" class="tag ok">&epsilon; = e/w</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Hash Rows d (<span id="cmsDVal">4</span>)</label><input id="cmsD" type="range" min="2" max="6" step="1" value="4" /></div>
+                <div class="field"><label>Columns w (<span id="cmsWVal">16</span>)</label><input id="cmsW" type="range" min="8" max="28" step="2" value="16" /></div>
+                <div class="field">
+                  <label>Query / Increment Key</label>
+                  <input id="cmsQueryKey" type="text" value="/api/search" class="full-input" />
+                </div>
+                <div class="field" style="justify-content:flex-end;">
+                  <div class="row-gap">
+                    <button id="btnCmsQuery" class="btn btn-accent btn-sm">Query Key</button>
+                    <button id="btnCmsInc1" class="btn btn-run btn-sm">+1</button>
+                    <button id="btnCmsInc10" class="btn btn-warn btn-sm">+10</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="cmsKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Live d &times; w Counter Matrix</span>
+              <div class="row-gap">
+                <span class="legend-pill"><span class="legend-dot" style="background:#38bdf8;"></span>Hashed Cell</span>
+                <span class="legend-pill"><span class="legend-dot" style="background:#34d399;"></span>Minimum (Estimate)</span>
+              </div>
+            </div>
+            <div class="card-body cms-grid-wrap" id="cmsMatrix"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Top Heavy Hitters: True Count vs CMS Estimate</span><span class="tag ok">Click any row to inspect</span></div>
+            <div class="card-body table-wrap" id="cmsTopTable"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: MINHASH & LSH ===================== -->
+        <div class="view" id="view-minhash">
+          <div class="view-head">
+            <div>
+              <h2>MinHash &amp; Locality-Sensitive Hashing (LSH)</h2>
+              <p>Compare exact Jaccard similarity <code>|A&cap;B|/|A&cup;B|</code> against <code>k</code>-hash MinHash signatures and tune the LSH banding S-curve <code>1 - (1 - s^r)^b</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs mh-preset" data-preset="nearDup">Near-Dup News</button>
+              <button class="btn btn-ghost btn-xs mh-preset" data-preset="partial">Partial Overlap</button>
+              <button class="btn btn-ghost btn-xs mh-preset" data-preset="template">Template Logs</button>
+              <button class="btn btn-ghost btn-xs mh-preset" data-preset="unrelated">Unrelated</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Document A</span><span id="mhSetATag" class="tag">0 shingles</span></div>
+              <div class="card-body"><textarea id="mhDocA" rows="3"></textarea></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Document B</span><span id="mhSetBTag" class="tag">0 shingles</span></div>
+              <div class="card-body"><textarea id="mhDocB" rows="3"></textarea></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Shingling, Signature &amp; LSH Banding</span><span id="mhCandTag" class="tag ok">LSH Check</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Shingle Mode</label>
+                  <select id="mhMode"><option value="word">Word n-grams</option><option value="char">Character k-grams</option></select>
+                </div>
+                <div class="field"><label>Shingle Size n (<span id="mhNVal">2</span>)</label><input id="mhN" type="range" min="1" max="4" step="1" value="2" /></div>
+                <div class="field"><label>Hashes k (<span id="mhKVal">32</span>)</label><input id="mhK" type="range" min="8" max="128" step="8" value="32" /></div>
+                <div class="field"><label>LSH Bands b (<span id="mhBVal">8</span>)</label><input id="mhB" type="range" min="2" max="32" step="1" value="8" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="mhKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>LSH Candidate Probability S-Curve</span><span id="mhThreshTag" class="tag purple">t &approx; 0.59</span></div>
+              <div class="card-body"><svg id="mhCurveSvg" class="svg-box" viewBox="0 0 540 230"></svg></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>MinHash Signature Match Grid (first 32 slots)</span><span id="mhMatchTag" class="tag ok">Matches</span></div>
+              <div class="card-body">
+                <div id="mhSigGrid" class="sig-grid"></div>
+                <div id="mhSharedShingles" class="chip-row mt-12"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: STREAM WINDOWS & WATERMARKS ===================== -->
+        <div class="view" id="view-streaming">
+          <div class="view-head">
+            <div>
+              <h2>Stream Processing: Windows &amp; Watermarks</h2>
+              <p>Visualize event-time <strong>Tumbling</strong>, <strong>Sliding</strong>, and <strong>Session</strong> windows, watermark progression, late-arriving triggers, and dead-letter side outputs.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-seg btn-sm win-type active" data-type="tumbling">Tumbling</button>
+              <button class="btn btn-seg btn-sm win-type" data-type="sliding">Sliding</button>
+              <button class="btn btn-seg btn-sm win-type" data-type="session">Session</button>
+              <label class="check-row" style="margin-left:6px;"><input id="stIncludeLate" type="checkbox" checked /> Late-Arriving Events</label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Window &amp; Watermark Controls</span><span id="stModeTag" class="tag indigo">Tumbling</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Window Size W (<span id="stWinVal">10s</span>)</label><input id="stWinSize" type="range" min="4" max="16" step="1" value="10" /></div>
+                <div class="field"><label>Slide S (<span id="stSlideVal">5s</span>)</label><input id="stSlideSize" type="range" min="2" max="10" step="1" value="5" /></div>
+                <div class="field"><label>Session Gap G (<span id="stGapVal">5s</span>)</label><input id="stGapSize" type="range" min="2" max="10" step="1" value="5" /></div>
+                <div class="field"><label>Watermark Slack (<span id="stSlackVal">4s</span>)</label><input id="stSlack" type="range" min="0" max="12" step="1" value="4" /></div>
+                <div class="field"><label>Allowed Lateness (<span id="stLateVal">3s</span>)</label><input id="stAllowedLate" type="range" min="0" max="10" step="1" value="3" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="stKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Event-Time vs Arrival-Time Stream Timeline</span>
+              <div class="row-gap">
+                <span class="legend-pill"><span class="legend-dot" style="background:#34d399;"></span>On-Time</span>
+                <span class="legend-pill"><span class="legend-dot" style="background:#fbbf24;"></span>Late (Retriggered)</span>
+                <span class="legend-pill"><span class="legend-dot" style="background:#fb7185;"></span>Dropped / Side Output</span>
+              </div>
+            </div>
+            <div class="card-body"><svg id="stTimelineSvg" class="svg-box" viewBox="0 0 960 300"></svg></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Emitted Window Aggregations</span><span class="tag ok">SUM(value)</span></div>
+              <div class="card-body table-wrap" id="stWinTable"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Per-Event Watermark Trace</span><span class="tag">Classification</span></div>
+              <div class="card-body table-wrap" style="max-height:260px;overflow-y:auto;" id="stEventTable"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: LAKEHOUSE & PARTITIONING ===================== -->
+        <div class="view" id="view-lakehouse">
+          <div class="view-head">
+            <div>
+              <h2>Lakehouse, Lambda vs Kappa &amp; Partitioning Calculator</h2>
+              <p>Compare <strong>Lambda</strong>, <strong>Kappa</strong>, and <strong>Medallion Lakehouse</strong> architectures (with Iceberg/Delta time travel) and diagnose the <strong>Small-Files Problem</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-seg btn-sm arch-tab active" data-arch="lakehouse">Medallion Lakehouse</button>
+              <button class="btn btn-seg btn-sm arch-tab" data-arch="lambda">Lambda</button>
+              <button class="btn btn-seg btn-sm arch-tab" data-arch="kappa">Kappa</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span id="lhArchTitle">Medallion Lakehouse (Bronze &rarr; Silver &rarr; Gold)</span><span id="lhArchTag" class="tag ok">Single Engine + ACID</span></div>
+            <div class="card-body">
+              <svg id="lhArchSvg" class="svg-box" viewBox="0 0 960 220"></svg>
+              <div id="lhArchNotes" class="callout mt-12"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Iceberg / Delta Time-Travel Snapshot Explorer</span><span id="lhSnapTag" class="tag purple">Current: v4</span></div>
+            <div class="card-body">
+              <div class="grid-4" id="lhSnapButtons"></div>
+              <div id="lhSnapDetail" class="box mt-12"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Partitioning &amp; Small-Files Problem Calculator</span><span id="lhPartTag" class="tag ok">Healthy</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label>Total Data (GB)</label><input id="lhDataGb" type="number" min="1" max="500000" step="50" value="500" /></div>
+                <div class="field"><label>Target File Size</label>
+                  <select id="lhTargetMb">
+                    <option value="128">128 MB</option>
+                    <option value="256" selected>256 MB</option>
+                    <option value="512">512 MB</option>
+                    <option value="1024">1024 MB</option>
+                  </select>
+                </div>
+                <div class="field"><label>Time Partitioning</label>
+                  <select id="lhTimeGran">
+                    <option value="none">None (unpartitioned)</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="daily" selected>Daily</option>
+                    <option value="hourly">Hourly</option>
+                  </select>
+                </div>
+                <div class="field"><label>Retention (Days)</label><input id="lhRetDays" type="number" min="1" max="3650" step="30" value="365" /></div>
+                <div class="field"><label>Extra Key Cardinality</label><input id="lhExtraCard" type="number" min="1" max="10000" step="1" value="4" /></div>
+              </div>
+              <div class="kpi-row mb-12" id="lhPartKpis"></div>
+              <svg id="lhFileSvg" class="svg-box" viewBox="0 0 920 110"></svg>
+              <div id="lhPartAdvice" class="callout mt-12"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">BIG DATA ACADEMY</span><h2>Distributed Data Curriculum (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Big Data &amp; Distributed Systems Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search MapReduce, Spark, Parquet, HLL, CMS, MinHash, Watermark, Iceberg..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

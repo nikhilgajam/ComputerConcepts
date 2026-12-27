@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Computer Graphics &amp; Shaders Studio — 3D MVP, Rasterizer, Raytracer, PBR &amp; Shaders</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact graphics-specific styling (shared theme remains untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .canvas-wrap { position: relative; background: #06090f; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .gfx-canvas { width: 100%; height: auto; display: block; image-rendering: auto; }
+    .gfx-canvas.pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
+    .gfx-canvas.interactive { cursor: crosshair; }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 132px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+    .mat4-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; font-family: var(--font-mono); font-size: 11.2px; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; padding: 7px; }
+    .mat4-cell { text-align: right; padding: 3px 5px; background: #0e1522; border-radius: 3px; color: var(--text-secondary); }
+    .mat4-cell.diag { color: #7dd3fc; background: rgba(56, 189, 248, 0.12); font-weight: 600; }
+    .mat4-cell.trans { color: #fde68a; background: rgba(251, 191, 36, 0.09); }
+    .swatch-box { width: 100%; height: 64px; border-radius: 6px; border: 1px solid var(--border-strong); transition: background 0.08s; }
+    .grad-strip { width: 100%; height: 34px; border-radius: 5px; border: 1px solid var(--border-strong); overflow: hidden; display: flex; }
+    .grad-strip > div { flex: 1; height: 100%; }
+    .blend-stage { position: relative; height: 132px; border-radius: 6px; border: 1px solid var(--border-strong); overflow: hidden;
+      background-image: linear-gradient(45deg, #162032 25%, transparent 25%), linear-gradient(-45deg, #162032 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #162032 75%), linear-gradient(-45deg, transparent 75%, #162032 75%);
+      background-size: 20px 20px; background-position: 0 0, 0 10px, 10px -10px, -10px 0; background-color: #0b1019; display: flex; align-items: center; justify-content: center; gap: 18px; }
+    .blend-swatch { width: 78px; height: 78px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.9); }
+    .bez-svg { touch-action: none; user-select: none; cursor: default; }
+    .bez-handle { cursor: grab; }
+    .bez-handle:active { cursor: grabbing; }
+    .shader-ed { font-family: var(--font-mono); font-size: 12.4px; line-height: 1.5; min-height: 136px; background: #070a0f; color: #e2e8f0; border: 1px solid var(--border-strong); border-radius: 6px; padding: 10px 12px; }
+    .color-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">GFX</div>
+          <div class="brand-text">
+            <span class="brand-title">Computer Graphics &amp; Shaders Studio</span>
+            <span class="brand-sub">3D MVP, Rasterizer, Raytracer, PBR, Splines &amp; Shaders</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">REAL-TIME MATH</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">3D Pipeline &amp; Geometry</div>
+        <button class="nav-item active" data-view="mvp"><span class="nav-icon">MVP</span><div><div class="nav-label">3D MVP Pipeline</div><div class="nav-sub">4×4 Matrices &amp; Wireframe</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="raster"><span class="nav-icon">RAS</span><div><div class="nav-label">2D Rasterization</div><div class="nav-sub">Bresenham, Circle, Bary</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="depth"><span class="nav-icon">ZBF</span><div><div class="nav-label">Z-Buffer &amp; Blending</div><div class="nav-sub">Depth Test &amp; Porter–Duff</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="bezier"><span class="nav-icon">BEZ</span><div><div class="nav-label">Bézier &amp; Splines</div><div class="nav-sub">de Casteljau &amp; Bernstein</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Lighting, Color &amp; Shaders</div>
+        <button class="nav-item" data-view="raytracer"><span class="nav-icon">RAY</span><div><div class="nav-label">Mini CPU Raytracer</div><div class="nav-sub">Reflections &amp; Shadows</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="lighting"><span class="nav-icon">PBR</span><div><div class="nav-label">Phong &amp; PBR BRDF</div><div class="nav-sub">Blinn-Phong, GGX, F₀</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="color"><span class="nav-icon">CLR</span><div><div class="nav-label">Color &amp; Gamma</div><div class="nav-sub">sRGB, Linear &amp; OKLCH</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="shader"><span class="nav-icon">GLS</span><div><div class="nav-label">Shader Sandbox</div><div class="nav-sub">Live Pixel Shader Studio</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: 3D MVP PIPELINE ===================== -->
+        <div class="view active" id="view-mvp">
+          <div class="view-head">
+            <div>
+              <h2>3D MVP Pipeline &amp; Software Wireframe Renderer</h2>
+              <p>Real column-major 4×4 transforms (<code>v_clip = P · V · M · v_local</code>) with perspective divide to NDC and viewport mapping.</p>
+            </div>
+            <div class="view-actions">
+              <button id="mvpSpin" class="btn btn-run btn-sm">&#9654; Auto-Rotate</button>
+              <button id="mvpReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="mvpMesh">Mesh</label>
+                <select id="mvpMesh">
+                  <option value="cube">Unit Cube (8v / 12t)</option>
+                  <option value="pyramid">Square Pyramid (5v / 6t)</option>
+                  <option value="octahedron">Octahedron (6v / 8t)</option>
+                  <option value="torus">Torus (240v / 480t)</option>
+                  <option value="grid">Wave Grid (81v / 128t)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mvpProj">Projection</label>
+                <select id="mvpProj">
+                  <option value="perspective">Perspective Frustum</option>
+                  <option value="ortho">Orthographic Box</option>
+                </select>
+              </div>
+              <label class="check-row"><input type="checkbox" id="mvpCull" checked /> Back-Face Culling</label>
+              <label class="check-row"><input type="checkbox" id="mvpFill" checked /> Shaded Faces</label>
+              <label class="check-row"><input type="checkbox" id="mvpLabels" checked /> Vertex IDs</label>
+              <div class="slider-field"><label for="mvpFov"><span>FOV</span><strong id="mvpFovVal">55°</strong></label><input id="mvpFov" type="range" min="25" max="105" value="55" /></div>
+              <div class="slider-field"><label for="mvpCamDist"><span>Cam Dist</span><strong id="mvpCamDistVal">4.8</strong></label><input id="mvpCamDist" type="range" min="2.6" max="10.0" step="0.1" value="4.8" /></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Viewport Output (Software Renderer)</span><span id="mvpStatsTag" class="tag"></span></div>
+                <div class="card-body tight">
+                  <div class="canvas-wrap"><canvas id="mvpCanvas" class="gfx-canvas" width="660" height="400"></canvas></div>
+                </div>
+                <div class="card-foot">
+                  <div class="ctrl-row">
+                    <div class="slider-field"><label for="mvpRx"><span>Rot X</span><strong id="mvpRxVal">20°</strong></label><input id="mvpRx" type="range" min="-180" max="180" value="20" /></div>
+                    <div class="slider-field"><label for="mvpRy"><span>Rot Y</span><strong id="mvpRyVal">35°</strong></label><input id="mvpRy" type="range" min="-180" max="180" value="35" /></div>
+                    <div class="slider-field"><label for="mvpRz"><span>Rot Z</span><strong id="mvpRzVal">0°</strong></label><input id="mvpRz" type="range" min="-180" max="180" value="0" /></div>
+                    <div class="slider-field"><label for="mvpScale"><span>Scale</span><strong id="mvpScaleVal">1.00</strong></label><input id="mvpScale" type="range" min="0.4" max="1.6" step="0.05" value="1.0" /></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Vertex Transform Trace (Local → Clip → NDC → Viewport)</span><span class="tag indigo">First 6 Vertices</span></div>
+                <div class="card-body tight">
+                  <div class="table-wrap"><table class="mono-table" id="mvpTraceTable"></table></div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head">
+                  <span>Live 4×4 Matrix Readout</span>
+                  <div class="btn-group">
+                    <button class="btn btn-xs btn-seg active" data-mat="MVP">MVP</button>
+                    <button class="btn btn-xs btn-seg" data-mat="M">M</button>
+                    <button class="btn btn-xs btn-seg" data-mat="V">V</button>
+                    <button class="btn btn-xs btn-seg" data-mat="P">P</button>
+                  </div>
+                </div>
+                <div class="card-body tight">
+                  <div id="mvpMatrixGrid" class="mat4-grid"></div>
+                  <p class="small muted mt-8" style="margin-bottom:0">Displayed in <strong>row-major visual order</strong> (translation in the right column). Cyan cells = diagonal; amber = translation/projection terms.</p>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Camera Orbit &amp; Translation</span></div>
+                <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                  <div class="slider-field"><label for="mvpYaw"><span>Camera Yaw</span><strong id="mvpYawVal">0°</strong></label><input id="mvpYaw" type="range" min="-180" max="180" value="0" /></div>
+                  <div class="slider-field"><label for="mvpPitch"><span>Camera Pitch</span><strong id="mvpPitchVal">18°</strong></label><input id="mvpPitch" type="range" min="-70" max="70" value="18" /></div>
+                  <div class="slider-field"><label for="mvpTx"><span>Model Translate X</span><strong id="mvpTxVal">0.0</strong></label><input id="mvpTx" type="range" min="-1.5" max="1.5" step="0.1" value="0" /></div>
+                  <div class="slider-field"><label for="mvpTy"><span>Model Translate Y</span><strong id="mvpTyVal">0.0</strong></label><input id="mvpTy" type="range" min="-1.5" max="1.5" step="0.1" value="0" /></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: 2D RASTERIZATION ===================== -->
+        <div class="view" id="view-raster">
+          <div class="view-head">
+            <div>
+              <h2>2D Rasterization Lab</h2>
+              <p>Interactive <code>32×24</code> integer framebuffer. Drag endpoints/vertices directly on the grid to inspect <strong>Bresenham</strong> error terms, <strong>Midpoint Circle</strong> symmetry, and <strong>Barycentric</strong> interpolation.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-ras="line">Bresenham Line</button>
+                <button class="btn btn-sm btn-seg" data-ras="circle">Midpoint Circle</button>
+                <button class="btn btn-sm btn-seg" data-ras="tri">Barycentric Triangle</button>
+              </div>
+              <button id="rasReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="rasTitle">Bresenham Integer Line (32×24 Grid)</span><span id="rasCountTag" class="tag ok">0 px</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="rasCanvas" class="gfx-canvas interactive" width="640" height="480"></canvas></div>
+              </div>
+              <div class="card-foot" id="rasHint">Drag the cyan/rose handle pixels on the grid to move the line endpoints.</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card" id="rasCircleCard" style="display:none;">
+                <div class="card-head"><span>Circle Radius</span><span id="rasRadiusTag" class="tag">r = 8</span></div>
+                <div class="card-body">
+                  <div class="slider-field"><label for="rasRadius"><span>Radius (pixels)</span><strong id="rasRadiusVal">8</strong></label><input id="rasRadius" type="range" min="1" max="11" value="8" /></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span id="rasInspectorTitle">Step-by-Step Decision Table</span><span id="rasExtraTag" class="tag indigo"></span></div>
+                <div class="card-body tight">
+                  <div id="rasInfoBox" class="callout mb-8" style="font-size:12px;"></div>
+                  <div class="table-wrap" style="max-height:310px;overflow-y:auto;"><table class="mono-table" id="rasTable"></table></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: CPU MINI RAYTRACER ===================== -->
+        <div class="view" id="view-raytracer">
+          <div class="view-head">
+            <div>
+              <h2>Live Mini Raytracer (CPU)</h2>
+              <p>Exact ray–sphere quadratic intersection, hard shadow rays, recursive mirror reflections, Fresnel boost, and sRGB tone mapping.</p>
+            </div>
+            <div class="view-actions">
+              <button id="rayRenderBtn" class="btn btn-run btn-sm">&#9889; Re-Render</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="rayPreset">Scene Preset</label>
+                <select id="rayPreset">
+                  <option value="classic">Classic Spheres</option>
+                  <option value="mirror">Mirror Hall</option>
+                  <option value="sunset">Sunset Rim</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="rayRes">Resolution</label>
+                <select id="rayRes">
+                  <option value="160x120">160 × 120 (Fast)</option>
+                  <option value="240x180" selected>240 × 180 (Balanced)</option>
+                  <option value="320x240">320 × 240 (Crisp)</option>
+                </select>
+              </div>
+              <div class="slider-field"><label for="rayDepth"><span>Reflection Depth</span><strong id="rayDepthVal">2</strong></label><input id="rayDepth" type="range" min="0" max="3" step="1" value="2" /></div>
+              <div class="slider-field"><label for="rayFov"><span>Camera FOV</span><strong id="rayFovVal">52°</strong></label><input id="rayFov" type="range" min="30" max="85" value="52" /></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="raySceneTitle">Classic Spheres</span><span id="rayTimeTag" class="tag ok">0 ms</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="rayCanvas" class="gfx-canvas" width="240" height="180"></canvas></div>
+              </div>
+              <div class="card-foot">
+                <div class="ctrl-row">
+                  <div class="slider-field"><label for="rayLx"><span>Light X</span><strong id="rayLxVal">4.5</strong></label><input id="rayLx" type="range" min="-8" max="8" step="0.2" value="4.5" /></div>
+                  <div class="slider-field"><label for="rayLy"><span>Light Y</span><strong id="rayLyVal">6.2</strong></label><input id="rayLy" type="range" min="1.2" max="10" step="0.2" value="6.2" /></div>
+                  <div class="slider-field"><label for="rayLz"><span>Light Z</span><strong id="rayLzVal">4.5</strong></label><input id="rayLz" type="range" min="-6" max="8" step="0.2" value="4.5" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="kpi-row" style="grid-template-columns:1fr 1fr;">
+                <div class="kpi-card"><span class="kpi-label">Render Time</span><span class="kpi-value ok" id="rayKpiMs">0 ms</span><span class="kpi-sub">Single-thread CPU</span></div>
+                <div class="kpi-card"><span class="kpi-label">Total Rays</span><span class="kpi-value accent" id="rayKpiTotal">0</span><span class="kpi-sub">Primary+Shadow+Refl</span></div>
+                <div class="kpi-card"><span class="kpi-label">Primary Rays</span><span class="kpi-value" id="rayKpiPrim">0</span><span class="kpi-sub">1 ray / pixel</span></div>
+                <div class="kpi-card"><span class="kpi-label">Bounces</span><span class="kpi-value warn" id="rayKpiBounces">0</span><span class="kpi-sub">Recursive reflections</span></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>How This Raytracer Works</span></div>
+                <div class="card-body small muted">
+                  <ul style="margin:0;padding-left:18px;line-height:1.58;">
+                    <li>Solves exact quadratic <code>|O + tD − C|² = r²</code> per sphere.</li>
+                    <li>Shadow rays test occlusion between hit point and light source.</li>
+                    <li>Setting <strong>Depth = 0</strong> turns off reflections completely; <strong>Depth = 3</strong> reveals nested mirror spheres reflecting each other!</li>
+                    <li>Final linear radiance is tone-mapped via Reinhard rolloff and encoded to <strong>sRGB</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: PHONG & PBR LIGHTING ===================== -->
+        <div class="view" id="view-lighting">
+          <div class="view-head">
+            <div>
+              <h2>Phong vs Blinn-Phong &amp; PBR Lighting Lab</h2>
+              <p>Compare <strong>Lambert</strong>, <strong>Phong</strong>, <strong>Blinn-Phong</strong> (<code>H</code> halfway vector), and <strong>Cook-Torrance PBR</strong> (<code>D·G·F / 4(n·l)(n·v)</code>) side by side.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg" data-lmode="lambert">Lambert</button>
+                <button class="btn btn-sm btn-seg" data-lmode="phong">Phong</button>
+                <button class="btn btn-sm btn-seg" data-lmode="blinn">Blinn-Phong</button>
+                <button class="btn btn-sm btn-seg active" data-lmode="pbr">PBR (GGX)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="lightTitle">Cook-Torrance PBR Sphere (Linear → sRGB)</span><span id="lightF0Tag" class="tag indigo">F₀ = 0.04</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="lightCanvas" class="gfx-canvas" width="380" height="340"></canvas></div>
+              </div>
+              <div class="card-foot" id="lightEqNote"></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Material &amp; Light Controls</span></div>
+                <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                  <div class="ctrl-row">
+                    <label class="inline-lbl">Albedo <input id="lightAlbedo" type="color" value="#388ef8" style="width:42px;height:28px;border:1px solid var(--border-strong);border-radius:4px;background:none;padding:1px;cursor:pointer;" /></label>
+                    <button class="btn btn-xs" id="matGold">Gold</button>
+                    <button class="btn btn-xs" id="matChrome">Chrome</button>
+                    <button class="btn btn-xs" id="matPlastic">Plastic</button>
+                    <button class="btn btn-xs" id="matRubber">Rubber</button>
+                  </div>
+                  <div class="slider-field"><label for="lightAz"><span>Light Azimuth</span><strong id="lightAzVal">38°</strong></label><input id="lightAz" type="range" min="-150" max="150" value="38" /></div>
+                  <div class="slider-field"><label for="lightEl"><span>Light Elevation</span><strong id="lightElVal">36°</strong></label><input id="lightEl" type="range" min="-30" max="85" value="36" /></div>
+                  <div class="slider-field"><label for="lightShin"><span>Shininess (Phong / Blinn)</span><strong id="lightShinVal">32</strong></label><input id="lightShin" type="range" min="4" max="160" value="32" /></div>
+                  <div class="slider-field"><label for="lightRough"><span>Roughness (PBR)</span><strong id="lightRoughVal">0.32</strong></label><input id="lightRough" type="range" min="0.06" max="1.0" step="0.02" value="0.32" /></div>
+                  <div class="slider-field"><label for="lightMetal"><span>Metallic (PBR)</span><strong id="lightMetalVal">0.20</strong></label><input id="lightMetal" type="range" min="0" max="1" step="0.02" value="0.20" /></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>BRDF Specular Lobe (Polar Slice)</span><span class="tag ok">L = +31.5°</span></div>
+                <div class="card-body tight">
+                  <svg id="brdfSvg" class="svg-box" viewBox="0 0 380 185"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: Z-BUFFER & ALPHA BLENDING ===================== -->
+        <div class="view" id="view-depth">
+          <div class="view-head">
+            <div>
+              <h2>Z-Buffer (Depth Buffer) &amp; Alpha Blending Lab</h2>
+              <p>See why <strong>Painter's Algorithm</strong> breaks on cyclic intersecting triangles while a <strong>per-pixel Z-Buffer</strong> resolves depth exactly.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-dmode="zbuffer">Z-Buffer (Exact)</button>
+                <button class="btn btn-sm btn-seg" data-dmode="painters">Painter's (No Z)</button>
+              </div>
+              <label class="check-row"><input type="checkbox" id="depthShowMap" /> Visualize Depth Map</label>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span id="depthTitle">Cyclic Overlapping Triad — Z-Buffer Active</span><span id="depthOrderTag" class="tag">Order: 0, 1, 2</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="depthCanvas" class="gfx-canvas" width="400" height="290"></canvas></div>
+              </div>
+              <div class="card-foot">
+                <div class="ctrl-row" style="justify-content:space-between;">
+                  <button id="depthCycleBtn" class="btn btn-sm btn-accent">Cycle Draw Order (0→1→2)</button>
+                  <span class="small mono muted" id="depthStats"></span>
+                </div>
+                <div class="callout mt-8" style="font-size:11.6px;"><strong>Reverse-Z Tip:</strong> Mapping <code>near → 1.0, far → 0.0</code> with a Float32 depth buffer cancels perspective nonlinearity and virtually eliminates distant Z-fighting!</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Porter–Duff Alpha Compositing</span><span id="blendModeTag" class="tag purple">SrcOver</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:11px;">
+                <div class="btn-group">
+                  <button class="btn btn-xs btn-seg active" data-bmode="srcOver">SrcOver</button>
+                  <button class="btn btn-xs btn-seg" data-bmode="multiply">Multiply</button>
+                  <button class="btn btn-xs btn-seg" data-bmode="screen">Screen</button>
+                  <button class="btn btn-xs btn-seg" data-bmode="additive">Additive</button>
+                </div>
+
+                <div class="blend-stage">
+                  <div class="blend-swatch" id="blendDstBox">DST</div>
+                  <span class="mono muted" style="font-size:18px;">+</span>
+                  <div class="blend-swatch" id="blendSrcBox">SRC</div>
+                  <span class="mono muted" style="font-size:18px;">=</span>
+                  <div class="blend-swatch" id="blendOutBox">OUT</div>
+                </div>
+
+                <div class="ctrl-row">
+                  <label class="inline-lbl">Src <input id="blendSrcCol" type="color" value="#38bdf8" /></label>
+                  <div class="slider-field"><label for="blendSrcA"><span>Src α</span><strong id="blendSrcAVal">0.65</strong></label><input id="blendSrcA" type="range" min="0" max="1" step="0.01" value="0.65" /></div>
+                  <label class="inline-lbl">Dst <input id="blendDstCol" type="color" value="#fb7185" /></label>
+                  <div class="slider-field"><label for="blendDstA"><span>Dst α</span><strong id="blendDstAVal">0.90</strong></label><input id="blendDstA" type="range" min="0" max="1" step="0.01" value="0.90" /></div>
+                </div>
+                <div id="blendFormulaBox" class="code-block" style="margin:0;font-size:11.6px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: BÉZIER CURVES & SPLINES ===================== -->
+        <div class="view" id="view-bezier">
+          <div class="view-head">
+            <div>
+              <h2>Bézier Curves &amp; Splines Editor</h2>
+              <p>Drag control points <code>P0..P3</code> directly in the SVG. Animate <strong>de Casteljau</strong> recursive interpolations and inspect exact <strong>Bernstein</strong> polynomial weights.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg" data-bez="quad">Quadratic (3 pts)</button>
+                <button class="btn btn-sm btn-seg active" data-bez="cubic">Cubic (4 pts)</button>
+                <button class="btn btn-sm btn-seg" data-bez="catmull">Catmull-Rom</button>
+              </div>
+              <button id="bezPlay" class="btn btn-run btn-sm">&#9654; Animate t</button>
+              <button id="bezReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="bezTitle">Cubic Bézier — de Casteljau Construction</span><span id="bezTTag" class="tag ok">t = 0.50</span></div>
+              <div class="card-body tight">
+                <svg id="bezSvg" class="svg-box bez-svg" viewBox="0 0 640 390"></svg>
+              </div>
+              <div class="card-foot">
+                <div class="slider-field"><label for="bezT"><span>Parameter t</span><strong id="bezTVal">0.50</strong></label><input id="bezT" type="range" min="0" max="1" step="0.005" value="0.50" /></div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Bernstein Polynomial Weights</span><span class="tag indigo">Σwᵢ = 1.0</span></div>
+                <div class="card-body" id="bezWeights"></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Control Points &amp; Exact Point B(t)</span></div>
+                <div class="card-body tight">
+                  <div class="table-wrap"><table class="mono-table" id="bezTable"></table></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: COLOR SPACES, GAMMA & sRGB ===================== -->
+        <div class="view" id="view-color">
+          <div class="view-head">
+            <div>
+              <h2>Color Spaces, Gamma &amp; sRGB Lab</h2>
+              <p>Bidirectional conversion across <strong>sRGB</strong>, <strong>Linear RGB</strong>, <strong>HEX</strong>, <strong>HSL</strong>, <strong>HSV</strong> &amp; exact <strong>OKLCH</strong> (Björn Ottosson matrices), plus why gamma-incorrect blending looks muddy.</p>
+            </div>
+            <div class="view-actions">
+              <input id="colPicker" type="color" value="#38bdf8" style="width:44px;height:30px;border:1px solid var(--border-strong);border-radius:4px;background:none;cursor:pointer;" />
+              <input id="colHex" type="text" value="#38bdf8" class="mono" style="width:94px;" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Live Bidirectional Color Converter</span><span id="colGamutTag" class="tag ok">In sRGB Gamut</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
+                <div class="swatch-box" id="colSwatch"></div>
+                <div class="color-inputs">
+                  <div class="field"><label for="colR">R (0–255)</label><input id="colR" type="number" min="0" max="255" value="56" /></div>
+                  <div class="field"><label for="colG">G (0–255)</label><input id="colG" type="number" min="0" max="255" value="189" /></div>
+                  <div class="field"><label for="colB">B (0–255)</label><input id="colB" type="number" min="0" max="255" value="248" /></div>
+                </div>
+                <div class="kv-list mono" id="colReadouts"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>sRGB ↔ Linear Gamma Transfer Curve</span><span class="tag indigo">IEC 61966-2-1 vs x^2.2</span></div>
+              <div class="card-body tight">
+                <svg id="gammaSvg" class="svg-box" viewBox="0 0 420 230"></svg>
+                <p class="small muted mt-8" style="margin:8px 4px 2px;">Notice at midpoint <code>sRGB = 0.5</code>, linear intensity is only <strong><code>0.214</code></strong> (21% of physical light)! 8-bit sRGB spends half its code values on dark shadows.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Why Naive sRGB Blending Creates Dark Muddy Midpoints</span>
+              <div class="ctrl-row">
+                <label class="inline-lbl">Color A <input id="gradA" type="color" value="#ff2222" /></label>
+                <label class="inline-lbl">Color B <input id="gradB" type="color" value="#00ee55" /></label>
+              </div>
+            </div>
+            <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+              <div>
+                <div class="small mono muted mb-8" style="margin-bottom:4px;">Naive sRGB Mix (Gamma-incorrect — notice dark muddy brown center!)</div>
+                <div class="grad-strip" id="gradSrgb"></div>
+              </div>
+              <div>
+                <div class="small mono text-ok mb-8" style="margin-bottom:4px;">Linear RGB Mix (Physically accurate light addition)</div>
+                <div class="grad-strip" id="gradLinear"></div>
+              </div>
+              <div>
+                <div class="small mono text-accent mb-8" style="margin-bottom:4px;">OKLCH Perceptual Mix (Uniform lightness &amp; smooth hue sweep)</div>
+                <div class="grad-strip" id="gradOklch"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: FRAGMENT SHADER SANDBOX ===================== -->
+        <div class="view" id="view-shader">
+          <div class="view-head">
+            <div>
+              <h2>Fragment Shader Sandbox (CPU Pixel Shader)</h2>
+              <p>Live pixel-by-pixel math shaders running over normalized UVs <code>(u, v)</code> and time <code>t</code>. Safe sandboxed evaluator with equivalent GLSL code.</p>
+            </div>
+            <div class="view-actions">
+              <button id="shPlay" class="btn btn-run btn-sm">&#10074;&#10074; Pause</button>
+              <button id="shApply" class="btn btn-accent btn-sm">&#9889; Compile &amp; Run</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="shPreset">Preset Shader</label>
+                <select id="shPreset">
+                  <option value="plasma">Plasma Waves</option>
+                  <option value="uv">UV Gradient</option>
+                  <option value="sdfCircle">SDF Circle + Smoothstep</option>
+                  <option value="ripple">Interference Ripple</option>
+                  <option value="mandelbrot">Mandelbrot Fractal</option>
+                  <option value="checker">Anti-Aliased Checkerboard</option>
+                </select>
+              </div>
+              <span class="small muted">Available vars/helpers: <code>u, v, t, aspect, sin, cos, sqrt, abs, min, max, clamp, mix, smoothstep, step, length, fract, floor, exp, mandel</code></span>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="shTitle">Plasma Waves</span><span id="shFpsTag" class="tag ok">0 FPS</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="shCanvas" class="gfx-canvas" width="240" height="168"></canvas></div>
+              </div>
+              <div class="card-foot" id="shStatus">Ready.</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Editable Fragment Body (return <code>[r, g, b]</code> in 0..1)</span></div>
+                <div class="card-body tight">
+                  <textarea id="shEditor" class="shader-ed" spellcheck="false"></textarea>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Equivalent GLSL Snippet</span><span class="tag indigo">WebGL / ShaderToy</span></div>
+                <div class="card-body tight">
+                  <pre id="shGlsl" class="code-block" style="margin:0;font-size:11.5px;"></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; Graphics &amp; Shaders Academy</h2><span class="tag ok">18 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 18</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? Graphics &amp; Shaders Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter matrices, pipeline, PBR, blending, GLSL, color spaces..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

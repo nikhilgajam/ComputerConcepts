@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Queueing Theory, Experimentation &amp; Metrics Studio</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .legend-dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); background: #0b0f17; border: 1px solid var(--border); padding: 3px 8px; border-radius: 4px; }
+    .slider-field { display: flex; flex-direction: column; gap: 4px; }
+    .slider-field label { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .slider-field label code { color: var(--accent); font-family: var(--font-mono); font-size: 11.5px; text-transform: none; }
+    .check-row { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+    .status-banner { padding: 11px 14px; border-radius: 7px; border: 1px solid var(--border-strong); font-family: var(--font-mono); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: #0c121c; }
+    .status-banner.ok { background: rgba(52,211,153,0.11); border-color: #34d399; color: #6ee7b7; }
+    .status-banner.warn { background: rgba(251,191,36,0.11); border-color: #fbbf24; color: #fde68a; }
+    .status-banner.err { background: rgba(251,113,133,0.13); border-color: #fb7185; color: #fda4af; }
+    .status-verdict { font-size: 14.5px; font-weight: 800; letter-spacing: 0.02em; }
+    .heatmap-table { width: 100%; border-collapse: separate; border-spacing: 3px; font-family: var(--font-mono); font-size: 11.5px; }
+    .heatmap-table th { color: var(--text-muted); font-size: 10.5px; font-weight: 700; padding: 4px 6px; text-align: center; white-space: nowrap; }
+    .heatmap-table th.lbl { text-align: left; }
+    .heatmap-table td { padding: 6px 5px; text-align: center; border-radius: 4px; color: #f8fafc; font-weight: 600; min-width: 44px; }
+    .heatmap-table td.lbl { text-align: left; background: #0b0f17; color: var(--text-secondary); font-weight: 500; padding-left: 8px; white-space: nowrap; }
+    .heatmap-table td.empty { background: #0c111a; color: #334155; }
+    .heatmap-table tr.avg-row td { border-top: 1px solid var(--border-strong); font-weight: 800; }
+    .task-row { display: grid; grid-template-columns: minmax(110px, 1.5fr) repeat(3, 66px) auto; gap: 6px; align-items: center; }
+    .task-row input { width: 100%; padding: 4px 6px; font-size: 12px; font-family: var(--font-mono); }
+    .funnel-step-row { display: grid; grid-template-columns: minmax(120px, 1.4fr) 100px 72px; gap: 8px; align-items: center; }
+    .funnel-step-row input { padding: 4px 7px; font-size: 12px; }
+    .mc-panel { display: none; flex-direction: column; gap: 14px; }
+    .mc-panel.active { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">QEM</div>
+          <div class="brand-text">
+            <span class="brand-title">Queueing, Experimentation &amp; Metrics</span>
+            <span class="brand-sub">M/M/c, Discrete-Event Sim, A/B, Power, Peeking, Funnels &amp; Monte Carlo</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Queueing Systems</div>
+        <button class="nav-item active" data-view="queue"><span class="nav-icon">M/M</span><div><div class="nav-label">Queueing Theory Lab</div><div class="nav-sub">M/M/1, M/M/c, Erlang-C</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="sim"><span class="nav-icon">SIM</span><div><div class="nav-label">Discrete-Event Sim</div><div class="nav-sub">M/M/1 vs M/D/1, Bursts</div></div><span class="nav-lvl">2</span></button>
+
+        <div class="sidebar-group-title">Experimentation</div>
+        <button class="nav-item" data-view="ab"><span class="nav-icon">A/B</span><div><div class="nav-label">A/B Test &amp; SRM</div><div class="nav-sub">Z-Test, CI, Power, &chi;&sup2;</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="size"><span class="nav-icon">MDE</span><div><div class="nav-label">Sample Size &amp; MDE</div><div class="nav-sub">Power, 1/MDE&sup2; Curve</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="peek"><span class="nav-icon">AA</span><div><div class="nav-label">Peeking &amp; Multi-Test</div><div class="nav-sub">200 A/A, Bonf, BH FDR</div></div><span class="nav-lvl">5</span></button>
+
+        <div class="sidebar-group-title">Metrics &amp; Uncertainty</div>
+        <button class="nav-item" data-view="funnel"><span class="nav-icon">RET</span><div><div class="nav-label">Funnel &amp; Cohorts</div><div class="nav-sub">6-Step &amp; W0–W8 Heatmap</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="mc"><span class="nav-icon">MC</span><div><div class="nav-label">Monte Carlo Studio</div><div class="nav-sub">&pi;, Delivery, Ruin</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="paradox"><span class="nav-icon">SIM</span><div><div class="nav-label">Percentiles &amp; Paradox</div><div class="nav-sub">Outliers &amp; Simpson&rsquo;s</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: QUEUEING THEORY ===================== -->
+        <div class="view active" id="view-queue">
+          <div class="view-head">
+            <div>
+              <h2>Queueing Theory Lab &mdash; M/M/1, M/M/c &amp; Erlang-C</h2>
+              <p>Inspect utilization <code>&rho; = &lambda; / (c&middot;&mu;)</code>, exact <strong>Little&rsquo;s Law</strong> conservation (<code>L = &lambda;&middot;W</code>), server pooling, and the hockey-stick latency explosion.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs q-preset" data-preset="classic">Classic (&lambda;=8, &mu;=10, c=1)</button>
+              <button class="btn btn-ghost btn-xs q-preset" data-preset="hot">Hot 95% (c=1)</button>
+              <button class="btn btn-ghost btn-xs q-preset" data-preset="pool4">Pooled 80% (c=4)</button>
+              <button class="btn btn-ghost btn-xs q-preset" data-preset="unstable">Overloaded (&rho;&ge;1)</button>
+            </div>
+          </div>
+
+          <div id="qStatusBanner" class="status-banner ok">
+            <span class="status-verdict" id="qStatusText">STABLE QUEUE</span>
+            <span class="small" id="qLittleSummary">Little&rsquo;s Law check pending</span>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Parameters</span><span class="tag" id="qModelTag">M/M/1</span></div>
+            <div class="card-body">
+              <div class="grid-3">
+                <div class="slider-field">
+                  <label>Arrival Rate &lambda; (req/s) <code id="qLamVal">8.0</code></label>
+                  <input id="qLambda" type="range" min="0.5" max="60" step="0.5" value="8" />
+                </div>
+                <div class="slider-field">
+                  <label>Per-Server Rate &mu; (req/s) <code id="qMuVal">10.0</code></label>
+                  <input id="qMu" type="range" min="1" max="30" step="0.5" value="10" />
+                </div>
+                <div class="slider-field">
+                  <label>Parallel Servers c <code id="qCVal">1</code></label>
+                  <input id="qServers" type="range" min="1" max="12" step="1" value="1" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="qKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Hockey-Stick Latency Curve (Mean W vs Utilization &rho;)</span>
+                <div class="row-gap">
+                  <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>M/M/c</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#34d399"></span>M/D/1 (c=1)</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#fb7185"></span>Current &rho;</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="qHockeySvg" class="svg-box" viewBox="0 0 820 320"></svg>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Exact Breakdown &amp; Little&rsquo;s Law</span><span class="tag ok" id="qLittleBadge">EXACT</span></div>
+              <div class="card-body">
+                <div class="kv-list" id="qBreakdown"></div>
+                <div class="callout mt-12" id="qInsight"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: DISCRETE-EVENT SIMULATOR ===================== -->
+        <div class="view" id="view-sim">
+          <div class="view-head">
+            <div>
+              <h2>Discrete-Event Queue Simulator</h2>
+              <p>Compare <strong>Poisson vs Bursty</strong> arrivals and <strong>Exponential (M/M/1) vs Constant (M/D/1) vs Heavy-Tail</strong> service times with finite-buffer drops.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs sim-preset" data-preset="mm1">M/M/1 Baseline</button>
+              <button class="btn btn-ghost btn-xs sim-preset" data-preset="md1">M/D/1 Constant</button>
+              <button class="btn btn-ghost btn-xs sim-preset" data-preset="bursty">Bursty + Drop Cap</button>
+              <button class="btn btn-ghost btn-xs sim-preset" data-preset="heavy">Heavy-Tail Spikes</button>
+              <button id="btnRunSim" class="btn btn-run btn-sm">&#9654; Run Sim</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Workload &amp; Server Configuration</span><span class="tag indigo" id="simTag">Seed 42</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Arrival Rate &lambda;</label><input id="simLambda" type="number" min="0.5" max="100" step="0.5" value="8" /></div>
+                <div class="field"><label>Service Rate &mu;</label><input id="simMu" type="number" min="0.5" max="100" step="0.5" value="10" /></div>
+                <div class="field"><label>Servers c</label><input id="simC" type="number" min="1" max="16" step="1" value="1" /></div>
+                <div class="field"><label>Requests</label><input id="simN" type="number" min="100" max="10000" step="100" value="1500" /></div>
+                <div class="field"><label>Max Queue (0=&infin;)</label><input id="simMaxQ" type="number" min="0" max="500" step="1" value="0" /></div>
+                <div class="field"><label>Arrival Pattern</label>
+                  <select id="simArrival">
+                    <option value="poisson">Poisson (M)</option>
+                    <option value="bursty">Bursty (MMPP)</option>
+                    <option value="regular">Regular (D)</option>
+                  </select>
+                </div>
+                <div class="field"><label>Service Time</label>
+                  <select id="simService">
+                    <option value="exponential">Exponential (M)</option>
+                    <option value="constant">Constant (D)</option>
+                    <option value="heavy">Heavy-Tail Mix</option>
+                  </select>
+                </div>
+                <div class="field"><label>PRNG Seed</label><input id="simSeed" type="number" value="42" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="simKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Latency Histogram (ms) &amp; Percentiles</span><span class="tag" id="simHistMeta">p50 / p95 / p99</span></div>
+              <div class="card-body">
+                <svg id="simHistSvg" class="svg-box" viewBox="0 0 640 280"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Queue Depth Timeline (Sampled)</span><span class="tag warn" id="simDropMeta">0 drops</span></div>
+              <div class="card-body">
+                <svg id="simTimeSvg" class="svg-box" viewBox="0 0 640 280"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout" id="simCompare"></div>
+        </div>
+
+        <!-- ===================== LAB 3: A/B TEST & SRM ===================== -->
+        <div class="view" id="view-ab">
+          <div class="view-head">
+            <div>
+              <h2>A/B Test Z-Test, Power &amp; SRM Detector</h2>
+              <p>Two-proportion pooled Z-test, unpooled confidence interval, observed power, Bayesian <code>P(T &gt; C)</code> &amp; Chi-Square <strong>Sample Ratio Mismatch</strong> check.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs ab-preset" data-preset="winner">Clear Winner</button>
+              <button class="btn btn-ghost btn-xs ab-preset" data-preset="null">Inconclusive</button>
+              <button class="btn btn-ghost btn-xs ab-preset" data-preset="srm">SRM Bug (5200 vs 4800)</button>
+              <button class="btn btn-ghost btn-xs ab-preset" data-preset="underpowered">Underpowered</button>
+            </div>
+          </div>
+
+          <div id="abSrmBanner" class="status-banner ok">
+            <span class="status-verdict" id="abSrmVerdict">SRM OK</span>
+            <span class="small" id="abSrmDetail"></span>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Experiment Observations</span><span class="tag" id="abSigTag">p = 0.000</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Control Visitors (n&#8321;)</label><input id="abN1" type="number" min="1" value="10000" /></div>
+                <div class="field"><label>Control Conversions (c&#8321;)</label><input id="abC1" type="number" min="0" value="800" /></div>
+                <div class="field"><label>Treatment Visitors (n&#8322;)</label><input id="abN2" type="number" min="1" value="10000" /></div>
+                <div class="field"><label>Treatment Conversions (c&#8322;)</label><input id="abC2" type="number" min="0" value="895" /></div>
+                <div class="field"><label>Significance &alpha;</label>
+                  <select id="abAlpha">
+                    <option value="0.01">0.01 (99% CI)</option>
+                    <option value="0.05" selected>0.05 (95% CI)</option>
+                    <option value="0.10">0.10 (90% CI)</option>
+                  </select>
+                </div>
+                <div class="field"><label>Expected Split to Control</label><input id="abSplit" type="number" min="0.1" max="0.9" step="0.05" value="0.50" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="abKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Null (H&#8320;) vs Observed Effect Sampling Distributions</span>
+                <div class="row-gap">
+                  <span class="legend-item"><span class="legend-dot" style="background:#94a3b8"></span>H&#8320; (Null)</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#38bdf8"></span>H&#8321; (Effect)</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#fb7185"></span>&alpha; Rejection</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="abDistSvg" class="svg-box" viewBox="0 0 820 300"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Confidence Interval &amp; Stats</span><span class="tag indigo" id="abProbTag">P(T&gt;C)</span></div>
+              <div class="card-body">
+                <div class="kv-list" id="abBreakdown"></div>
+                <div class="callout mt-12" id="abInsight"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: SAMPLE SIZE & MDE ===================== -->
+        <div class="view" id="view-size">
+          <div class="view-head">
+            <div>
+              <h2>Sample Size &amp; MDE Planner</h2>
+              <p>Pre-commit sample sizes before launching. Visualize the <strong>inverse-square law</strong> (<code>n &prop; 1 / MDE&sup2;</code>) and solve for achievable MDE given a fixed budget.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs sz-preset" data-preset="checkout">Checkout (5%, 10% lift)</button>
+              <button class="btn btn-ghost btn-xs sz-preset" data-preset="subtle">Subtle (12%, 3% lift)</button>
+              <button class="btn btn-ghost btn-xs sz-preset" data-preset="onboarding">Bold Redesign (20%, 20% lift)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Design Parameters</span><span class="tag" id="szSideTag">Two-Sided</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>Baseline Rate (%)</label><input id="szBase" type="number" min="0.1" max="95" step="0.5" value="5" /></div>
+                <div class="field"><label>Relative MDE (%)</label><input id="szMde" type="number" min="0.5" max="200" step="0.5" value="10" /></div>
+                <div class="field"><label>Alpha (&alpha;)</label>
+                  <select id="szAlpha">
+                    <option value="0.01">0.01</option>
+                    <option value="0.05" selected>0.05</option>
+                    <option value="0.10">0.10</option>
+                  </select>
+                </div>
+                <div class="field"><label>Power (1&minus;&beta;)</label>
+                  <select id="szPower">
+                    <option value="0.70">70%</option>
+                    <option value="0.80" selected>80%</option>
+                    <option value="0.90">90%</option>
+                    <option value="0.95">95%</option>
+                  </select>
+                </div>
+                <div class="field"><label>Daily Traffic (total)</label><input id="szTraffic" type="number" min="100" step="500" value="10000" /></div>
+                <div class="field"><label>Variants (incl. C)</label><input id="szVariants" type="number" min="2" max="10" value="2" /></div>
+                <div class="field" style="justify-content:flex-end;">
+                  <label class="check-row"><input id="szTwoSided" type="checkbox" checked /> Two-sided test</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="szKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Sample Size vs Relative MDE Curve (1 / MDE&sup2; Law)</span><span class="tag ok">Per Variant</span></div>
+              <div class="card-body">
+                <svg id="szCurveSvg" class="svg-box" viewBox="0 0 820 300"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Reverse Calculator (Budget &rarr; MDE)</span><span class="tag purple">Inverse</span></div>
+              <div class="card-body">
+                <div class="field mb-12">
+                  <label>Available Users per Variant</label>
+                  <input id="szBudgetN" type="number" min="200" step="1000" value="25000" />
+                </div>
+                <div class="kv-list" id="szInverseOut"></div>
+                <div class="callout mt-12" id="szTableWrap" style="padding:0;border:none;background:transparent;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: PEEKING & MULTIPLE TESTING ===================== -->
+        <div class="view" id="view-peek">
+          <div class="view-head">
+            <div>
+              <h2>Peeking Problem &amp; Multiple Testing Simulator</h2>
+              <p>Run <strong>200 identical A/A experiments</strong> (true effect = 0). Watch daily peeking inflate false positives far past 5%, then compare <strong>Bonferroni</strong> &amp; <strong>Benjamini&ndash;Hochberg FDR</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs pk-preset" data-preset="classic">21-Day Daily Peek</button>
+              <button class="btn btn-ghost btn-xs pk-preset" data-preset="aggressive">45-Day Heavy Peek</button>
+              <button class="btn btn-ghost btn-xs pk-preset" data-preset="short">7-Day Short Run</button>
+              <button id="btnRunPeek" class="btn btn-run btn-sm">&#9654; Re-Run Sim</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>A/A Simulation Parameters (Zero True Effect)</span><span class="tag warn" id="pkSeedTag">Seed 2026</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>A/A Experiments</label><input id="pkRuns" type="number" min="40" max="1000" step="20" value="200" /></div>
+                <div class="field"><label>Peek Days (Looks)</label><input id="pkDays" type="number" min="3" max="60" value="21" /></div>
+                <div class="field"><label>Users / Day / Arm</label><input id="pkUsers" type="number" min="50" max="20000" step="50" value="500" /></div>
+                <div class="field"><label>Baseline Conv (%)</label><input id="pkBase" type="number" min="1" max="50" step="1" value="8" /></div>
+                <div class="field"><label>Nominal &alpha;</label><input id="pkAlpha" type="number" min="0.01" max="0.20" step="0.01" value="0.05" /></div>
+                <div class="field"><label>PRNG Seed</label><input id="pkSeed" type="number" value="2026" /></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="pkKpis"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Sample A/A p-value Paths (First 18 Runs)</span><span class="tag err">Red = False Positive</span></div>
+              <div class="card-body">
+                <svg id="pkPathsSvg" class="svg-box" viewBox="0 0 640 280"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Cumulative Peeking FPR vs Correction Methods</span><span class="tag indigo">FWER Curve</span></div>
+              <div class="card-body">
+                <svg id="pkFprSvg" class="svg-box" viewBox="0 0 640 280"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout warn" id="pkInsight"></div>
+        </div>
+
+        <!-- ===================== LAB 6: FUNNEL & COHORTS ===================== -->
+        <div class="view" id="view-funnel">
+          <div class="view-head">
+            <div>
+              <h2>6-Step Funnel &amp; Week 0&ndash;8 Cohort Retention Heatmap</h2>
+              <p>Spot the highest-leverage conversion bottleneck (<code>+5pp</code> lift impact) and evaluate Product-Market Fit via cohort flattening.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs coh-preset active" data-preset="saas">B2B SaaS</button>
+              <button class="btn btn-ghost btn-xs coh-preset" data-preset="social">Consumer Social</button>
+              <button class="btn btn-ghost btn-xs coh-preset" data-preset="gaming">Mobile Gaming</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="fnKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>6-Step Conversion Funnel</span><span class="tag ok" id="fnLevTag">Top Leverage</span></div>
+              <div class="card-body">
+                <svg id="fnSvg" class="svg-box" viewBox="0 0 760 270"></svg>
+                <div id="fnTableWrap" class="table-wrap mt-12"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Edit Funnel Users &amp; ARPU</span><button id="btnResetFunnel" class="btn btn-ghost btn-xs">Reset</button></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+                <div id="fnInputs" style="display:flex;flex-direction:column;gap:6px;"></div>
+                <div class="field mt-8"><label>ARPU ($ / converted user)</label><input id="fnArpu" type="number" min="1" value="120" /></div>
+                <div class="callout mt-8" id="fnInsight"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Cohort Retention Matrix (Week 0 &ndash; Week 8)</span><span class="tag indigo" id="cohPresetTag">B2B SaaS</span></div>
+            <div class="card-body">
+              <p class="small muted mt-0 mb-8" id="cohDesc"></p>
+              <div class="table-wrap" id="cohHeatmap"></div>
+              <svg id="cohCurveSvg" class="svg-box mt-12" viewBox="0 0 920 200"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: MONTE CARLO STUDIO ===================== -->
+        <div class="view" id="view-mc">
+          <div class="view-head">
+            <div>
+              <h2>Monte Carlo Simulation Studio</h2>
+              <p>Solve intractable problems by sampling: estimate <strong>&pi;</strong>, forecast right-skewed <strong>Project Delivery (P85)</strong>, and quantify <strong>Gambler&rsquo;s Ruin</strong>.</p>
+            </div>
+            <div class="subtabs" style="border:none;padding:0;">
+              <button class="subtab-btn active mc-tab" data-mc="pi">&pi; Estimator</button>
+              <button class="subtab-btn mc-tab" data-mc="project">Project Delivery</button>
+              <button class="subtab-btn mc-tab" data-mc="ruin">Gambler&rsquo;s Ruin</button>
+            </div>
+          </div>
+
+          <!-- MC Panel 1: Pi -->
+          <div class="mc-panel active" id="mc-panel-pi">
+            <div class="card">
+              <div class="card-head"><span>&pi; Dartboard Configuration</span><button id="btnRunPi" class="btn btn-run btn-sm">&#9654; Sample</button></div>
+              <div class="card-body">
+                <div class="grid-form">
+                  <div class="field"><label>Total Samples (N)</label><input id="mcPiN" type="number" min="100" max="20000" step="250" value="2500" /></div>
+                  <div class="field"><label>PRNG Seed</label><input id="mcPiSeed" type="number" value="31415" /></div>
+                </div>
+              </div>
+            </div>
+            <div class="kpi-row" id="mcPiKpis"></div>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head"><span>Unit Circle Sampling</span><span class="tag ok">Green = Inside</span></div>
+                <div class="card-body"><svg id="mcPiCircleSvg" class="svg-box" viewBox="0 0 380 340"></svg></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Convergence Trace (1 / &radic;N)</span><span class="tag">&pi; = 3.14159</span></div>
+                <div class="card-body"><svg id="mcPiTraceSvg" class="svg-box" viewBox="0 0 600 340"></svg></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MC Panel 2: Project Delivery -->
+          <div class="mc-panel" id="mc-panel-project">
+            <div class="grid-main-side">
+              <div class="card">
+                <div class="card-head"><span>Triangular Task Estimates (Days: Min / Mode / Max)</span><button id="btnRunProj" class="btn btn-run btn-sm">&#9654; Forecast</button></div>
+                <div class="card-body" style="display:flex;flex-direction:column;gap:7px;">
+                  <div class="task-row small muted"><span>Task</span><span>Min</span><span>Mode</span><span>Max</span><span></span></div>
+                  <div id="mcTaskRows" style="display:flex;flex-direction:column;gap:6px;"></div>
+                  <div class="row-gap mt-8">
+                    <button id="btnAddTask" class="btn btn-ghost btn-xs">+ Add Task</button>
+                    <label class="inline-lbl">Trials <input id="mcProjTrials" type="number" class="num-input" min="200" max="15000" step="200" value="3000" /></label>
+                    <label class="inline-lbl">Seed <input id="mcProjSeed" type="number" class="num-input" value="101" /></label>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Variance Drivers (% of Risk)</span><span class="tag warn">Top Slippage</span></div>
+                <div class="card-body" id="mcProjDrivers"></div>
+              </div>
+            </div>
+            <div class="kpi-row" id="mcProjKpis"></div>
+            <div class="card">
+              <div class="card-head"><span>Completion Day Distribution (P50 / P85 / P95 vs Naive Mode Sum)</span><span class="tag ok">Triangular MC</span></div>
+              <div class="card-body"><svg id="mcProjSvg" class="svg-box" viewBox="0 0 920 260"></svg></div>
+            </div>
+          </div>
+
+          <!-- MC Panel 3: Gambler's Ruin -->
+          <div class="mc-panel" id="mc-panel-ruin">
+            <div class="card">
+              <div class="card-head"><span>Random Walk Parameters</span><button id="btnRunRuin" class="btn btn-run btn-sm">&#9654; Simulate</button></div>
+              <div class="card-body">
+                <div class="grid-form">
+                  <div class="field"><label>Start Bankroll</label><input id="mcRuinStart" type="number" min="1" max="500" value="20" /></div>
+                  <div class="field"><label>Target Bankroll</label><input id="mcRuinTarget" type="number" min="2" max="1000" value="50" /></div>
+                  <div class="field"><label>Win Prob (p)</label><input id="mcRuinP" type="number" min="0.1" max="0.9" step="0.01" value="0.48" /></div>
+                  <div class="field"><label>Trials</label><input id="mcRuinTrials" type="number" min="100" max="2000" step="100" value="600" /></div>
+                  <div class="field"><label>Max Steps</label><input id="mcRuinSteps" type="number" min="100" max="10000" step="100" value="2000" /></div>
+                  <div class="field"><label>Seed</label><input id="mcRuinSeed" type="number" value="777" /></div>
+                </div>
+              </div>
+            </div>
+            <div class="kpi-row" id="mcRuinKpis"></div>
+            <div class="grid-2">
+              <div class="card">
+                <div class="card-head"><span>Sample Bankroll Trajectories (First 16)</span><span class="tag err">Closed-Form Checked</span></div>
+                <div class="card-body"><svg id="mcRuinPathsSvg" class="svg-box" viewBox="0 0 640 280"></svg></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Steps to Resolution Histogram</span><span class="tag">Duration</span></div>
+                <div class="card-body"><svg id="mcRuinHistSvg" class="svg-box" viewBox="0 0 640 280"></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: PERCENTILES & SIMPSON'S PARADOX ===================== -->
+        <div class="view" id="view-paradox">
+          <div class="view-head">
+            <div>
+              <h2>Percentiles, Outliers &amp; Simpson&rsquo;s Paradox</h2>
+              <p>See why bare averages hide <strong>heavy-tailed p99 latency</strong> and how confounded segment mixes flip A/B winners upside-down.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs px-preset" data-preset="api">API Tail Latency</button>
+              <button class="btn btn-ghost btn-xs px-preset" data-preset="normal">Normal-ish</button>
+              <button class="btn btn-ghost btn-xs px-preset" data-preset="outliers">Outlier Spike</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Latency / Metric Distribution &amp; Tukey Fences</span><span class="tag" id="pxRatioTag">p99/p50</span></div>
+              <div class="card-body">
+                <svg id="pxHistSvg" class="svg-box" viewBox="0 0 760 260"></svg>
+                <div class="kpi-row mt-12" id="pxKpis"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Raw Samples (comma / space / newline)</span><span class="tag indigo" id="pxCountTag">n=0</span></div>
+              <div class="card-body">
+                <textarea id="pxData" rows="8"></textarea>
+                <div class="callout mt-12" id="pxInsight"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Simpson&rsquo;s Paradox Explorer &amp; Post-Stratification Fix</span>
+              <div class="row-gap">
+                <button class="btn btn-ghost btn-xs sp-preset" data-preset="mobileFlip">Wins Both, Loses Overall</button>
+                <button class="btn btn-ghost btn-xs sp-preset" data-preset="reverseFlip">Loses Both, Wins Overall</button>
+                <button class="btn btn-ghost btn-xs sp-preset" data-preset="balanced">Balanced (No Paradox)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="spBanner" class="status-banner err mb-12">
+                <span class="status-verdict" id="spVerdict">PARADOX</span>
+                <span class="small" id="spDetail"></span>
+              </div>
+              <div class="grid-main-side">
+                <div>
+                  <svg id="spSvg" class="svg-box" viewBox="0 0 760 260"></svg>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                  <div class="grid-form">
+                    <div class="field"><label>Mobile C (c / n)</label><div class="row-gap"><input id="spG1CC" type="number" class="num-input" value="180" /><input id="spG1CN" type="number" class="num-input" value="1000" /></div></div>
+                    <div class="field"><label>Mobile T (c / n)</label><div class="row-gap"><input id="spG1TC" type="number" class="num-input" value="1000" /><input id="spG1TN" type="number" class="num-input" value="5000" /></div></div>
+                    <div class="field"><label>Desktop C (c / n)</label><div class="row-gap"><input id="spG2CC" type="number" class="num-input" value="1600" /><input id="spG2CN" type="number" class="num-input" value="5000" /></div></div>
+                    <div class="field"><label>Desktop T (c / n)</label><div class="row-gap"><input id="spG2TC" type="number" class="num-input" value="350" /><input id="spG2TN" type="number" class="num-input" value="1000" /></div></div>
+                  </div>
+                  <div class="table-wrap" id="spTable"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">STATS ACADEMY</span><h2>Queueing, Experimentation &amp; Metrics (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Queueing, A/B &amp; Metrics Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search Little's Law, Erlang-C, SRM, MDE, Bonferroni, Simpson's..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

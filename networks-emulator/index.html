@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Net Studio — Computer Networks Emulator, Analyzer &amp; Academy</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip" aria-hidden="true">NET</div>
+          <div class="brand-text">
+            <span class="brand-title">Net Studio</span>
+            <span class="brand-sub">Emulator, Analyzer &amp; Academy</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm" title="Show / Hide Labs Sidebar">&#9776; Labs</button>
+      </div>
+
+      <div class="topbar-right">
+        <span class="status-badge status-online">ONLINE</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Command Palette (Ctrl+K)">&#8984;K</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm" title="Complete 22-Lesson Networking Academy">&#128214; Tutorial (22)</button>
+        <button id="btnReference" class="btn btn-ghost btn-sm" title="Ports, Protocols, TCP FSM, IPv4/IPv6, HTTP, Standards &amp; CIDR Reference">? Ref</button>
+      </div>
+    </header>
+
+    <!-- WORKSPACE -->
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Interactive Labs</div>
+        <button class="nav-item active" data-view="cli">
+          <span class="nav-icon">&gt;_</span>
+          <div><div class="nav-label">CLI &amp; Diagnostics</div><div class="nav-sub">ping, mtr, curl -v, ss, vlsm</div></div>
+        </button>
+        <button class="nav-item" data-view="osi">
+          <span class="nav-icon">&#9776;</span>
+          <div><div class="nav-label">OSI &amp; Headers</div><div class="nav-sub">Encap &amp; real byte grids</div></div>
+        </button>
+        <button class="nav-item" data-view="subnet">
+          <span class="nav-icon">/24</span>
+          <div><div class="nav-label">IPv4, VLSM &amp; IPv6</div><div class="nav-sub">CIDR, optimal VLSM &amp; ::</div></div>
+        </button>
+        <button class="nav-item" data-view="tcp">
+          <span class="nav-icon">&#8644;</span>
+          <div><div class="nav-label">TCP &amp; Congestion</div><div class="nav-sub">Tahoe/Reno/BBR &amp; GBN/SR</div></div>
+        </button>
+        <button class="nav-item" data-view="routing">
+          <span class="nav-icon">&#9678;</span>
+          <div><div class="nav-label">OSPF, DV &amp; BGP</div><div class="nav-sub">Dijkstra, Bellman-Ford, AS</div></div>
+        </button>
+        <button class="nav-item" data-view="app">
+          <span class="nav-icon">@</span>
+          <div><div class="nav-label">DNS, HTTP/3 &amp; TLS</div><div class="nav-sub">Waterfall HOL &amp; API guide</div></div>
+        </button>
+        <button class="nav-item" data-view="firewall">
+          <span class="nav-icon">&#9919;</span>
+          <div><div class="nav-label">Firewall, NAT &amp; VPN</div><div class="nav-sub">Live ACL, PAT &amp; WireGuard</div></div>
+        </button>
+        <button class="nav-item" data-view="dissector">
+          <span class="nav-icon">0x</span>
+          <div><div class="nav-label">Packet Dissector</div><div class="nav-sub">Linked hex, TCP SYN &amp; TLS</div></div>
+        </button>
+
+        <div class="sidebar-group-title" style="margin-top:12px">Shortcuts</div>
+        <div class="sidebar-tips">
+          <p>Press <strong>1–8</strong> to switch labs, <strong>Ctrl+K</strong> for Quick Jump, and <strong>Tab</strong> in the CLI to autocomplete commands.</p>
+        </div>
+      </aside>
+
+      <section class="stage" id="stage">
+        <!-- 1. CLI & DIAGNOSTICS -->
+        <div class="view active" id="view-cli">
+          <div class="view-head">
+            <div>
+              <h2>Network CLI &amp; Diagnostic Console</h2>
+              <p>Real inline terminal with blinking cursor, <code>Tab</code> autocomplete &amp; command history. Syncs live with Firewall ACL, IPv6, and VLSM engines.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs" data-cmd="help">help</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="ping 8.8.8.8">ping</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="mtr example.com">mtr</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="curl -v https://example.com">curl -v</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="ss -tulpn">ss</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="ip route">ip route</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="iptables -L">iptables</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="ipv6 2001:0db8:0000:0000:0000:ff00:0042:8329">ipv6</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="vlsm 192.168.10.0/24 100,50,20,2">vlsm</button>
+              <button class="btn btn-ghost btn-xs" data-cmd="whois example.com">whois</button>
+              <button class="btn btn-ghost btn-xs" id="btnClearTerm">clear</button>
+            </div>
+          </div>
+
+          <div class="shell-layout">
+            <div class="terminal-card real-terminal" id="realTerminal" tabindex="0">
+              <div class="term-output" id="termOutput"></div>
+              <input id="termInput" class="term-hidden-input" type="text" autocomplete="off" spellcheck="false" aria-label="Network CLI input" />
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Simulated Host Profile</span><span class="tag ok">UP</span></div>
+              <div class="card-body">
+                <div class="kv-list">
+                  <div><span>Interface</span><code>eth0</code></div>
+                  <div><span>IPv4 / CIDR</span><code>192.168.1.42/24</code></div>
+                  <div><span>IPv6 Link-Local</span><code>fe80::a65e:60ff:fec1:881f</code></div>
+                  <div><span>Gateway</span><code>192.168.1.1</code></div>
+                  <div><span>MAC Addr</span><code>A4:5E:60:C1:88:1F</code></div>
+                  <div><span>DNS Server</span><code>8.8.8.8 (DoH ready)</code></div>
+                  <div><span>MTU</span><code>1500 bytes</code></div>
+                  <div><span>Public NAT</span><code>203.0.113.10</code></div>
+                  <div><span>VPN Tunnel</span><code>wg0 (10.8.0.2/24)</code></div>
+                </div>
+                <div class="muted-note">Try typing <code>vlsm 10.0.0.0/22 Sales:400,Eng:200,Ops:50,P2P:2</code> or <code>ipv6 fe80::1</code>!</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. OSI & REAL BYTE-HEADER BREAKDOWNS -->
+        <div class="view" id="view-osi">
+          <div class="view-head">
+            <div>
+              <h2>OSI (7-Layer), TCP/IP &amp; Real Protocol Headers</h2>
+              <p>Inspect encapsulation from L7 down to L1 bits, then click any bit-level field in real Ethernet II, IPv4, TCP, UDP, and DNS headers.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnEncapPlay" class="btn btn-accent btn-sm">&#9654; Animate Encapsulation</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Protocol Stack (Click a Layer)</span><span class="tag">L7 &rarr; L1</span></div>
+              <div class="card-body" id="osiStackBody"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Layer Inspector &amp; Encapsulated Frame</span><span id="osiPduTag" class="tag">PDU: Data</span></div>
+              <div class="card-body">
+                <div id="osiDetailBox" class="mmu-box" style="margin-top:0"></div>
+                <div id="encapStrip" class="encap-strip"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span>Real Byte-Header Field Breakdown (32-bit RFC Grid)</span>
+              <div class="sub-tabs" id="hdrTabs">
+                <button class="sub-tab active" data-hdr="ipv4">IPv4 (20B)</button>
+                <button class="sub-tab" data-hdr="tcp">TCP (20B)</button>
+                <button class="sub-tab" data-hdr="udp">UDP (8B)</button>
+                <button class="sub-tab" data-hdr="eth">Ethernet II (14B+FCS)</button>
+                <button class="sub-tab" data-hdr="dns">DNS (12B)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+                <span class="tag" id="hdrTotalTag">20 bytes</span>
+                <span class="muted-note" style="margin:0">Click any header field to inspect exact bit width, sample value &amp; RFC role.</span>
+              </div>
+              <div id="hdrBitGrid"></div>
+              <div id="hdrFieldDetail" class="mmu-box"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. IPv4 CIDR, VLSM DESIGNER & IPv6 LAB -->
+        <div class="view" id="view-subnet">
+          <div class="view-head">
+            <div>
+              <h2>IPv4 CIDR, Optimal VLSM Designer &amp; IPv6 Lab</h2>
+              <p>Bitwise IPv4 calculator, FLSM equal splitter, largest-first VLSM allocator with waste/utilization %, and RFC 5952 IPv6 analyzer.</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <span>IPv4 CIDR Calculator</span>
+              <div class="row-gap">
+                <input id="cidrInput" type="text" class="full-input" style="width:190px" value="192.168.10.45/26" />
+                <button id="btnCalcCidr" class="btn btn-accent btn-sm">Calculate</button>
+                <button class="btn btn-ghost btn-xs cidr-pre" data-cidr="10.0.0.1/8">/8</button>
+                <button class="btn btn-ghost btn-xs cidr-pre" data-cidr="172.16.5.20/16">/16</button>
+                <button class="btn btn-ghost btn-xs cidr-pre" data-cidr="100.64.12.5/20">CGNAT</button>
+                <button class="btn btn-ghost btn-xs cidr-pre" data-cidr="192.168.1.10/24">/24</button>
+                <button class="btn btn-ghost btn-xs cidr-pre" data-cidr="10.10.10.1/30">/30</button>
+                <button class="btn btn-ghost btn-xs cidr-pre" data-cidr="10.10.10.0/31">/31</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="cidrOutput" class="cidr-grid"></div>
+              <div id="cidrBinary" class="mmu-box"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive VLSM Subnet Designer (Auto Largest-First)</span>
+              <span id="vlsmSummaryTag" class="tag ok">Ready</span>
+            </div>
+            <div class="card-body">
+              <div class="row-gap" style="margin-bottom:8px">
+                <label class="inline-lbl">Base Network: <input id="vlsmBase" type="text" class="full-input" style="width:170px" value="192.168.10.0/24" /></label>
+                <label class="inline-lbl" style="flex:1;min-width:220px">Hosts (optional Name:Count): <input id="vlsmReqs" type="text" class="full-input" style="width:100%" value="Sales:100, Eng:50, Lab:20, P2P:2" /></label>
+                <button id="btnCalcVlsm" class="btn btn-run btn-sm">Design VLSM</button>
+              </div>
+              <div id="vlsmBar" class="vlsm-bar"></div>
+              <div class="table-wrap" id="vlsmBody"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Equal Subnet Splitter (FLSM)</span>
+                <div class="row-gap">
+                  <label class="inline-lbl">Target: /<input id="splitPrefix" type="number" min="8" max="32" value="28" class="num-input" /></label>
+                  <button id="btnSplitNet" class="btn btn-ghost btn-xs">Split</button>
+                </div>
+              </div>
+              <div class="card-body table-wrap" id="subnetSplitBody"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>IPv6 Compressor, Expander &amp; Prefix Analyzer</span>
+                <span id="v6TypeTag" class="tag">RFC 5952</span>
+              </div>
+              <div class="card-body">
+                <div class="row-gap" style="margin-bottom:8px">
+                  <input id="v6Input" type="text" class="full-input" style="flex:1;min-width:200px" value="2001:0db8:0000:0000:0000:ff00:0042:8329" />
+                  <button id="btnAnalyzeV6" class="btn btn-accent btn-xs">Analyze</button>
+                </div>
+                <div class="row-gap" style="margin-bottom:10px">
+                  <button class="btn btn-ghost btn-xs v6-pre" data-v6="fe80::a65e:60ff:fec1:881f">Link-Local</button>
+                  <button class="btn btn-ghost btn-xs v6-pre" data-v6="::1">Loopback</button>
+                  <button class="btn btn-ghost btn-xs v6-pre" data-v6="fd12:3456:789a::1">ULA</button>
+                  <button class="btn btn-ghost btn-xs v6-pre" data-v6="2606:2800:220:1:248:1893:25c8:1946">Global</button>
+                  <button class="btn btn-ghost btn-xs v6-pre" data-v6="ff02::1">Multicast</button>
+                  <button class="btn btn-ghost btn-xs v6-pre" data-v6="::ffff:192.0.2.1">IPv4-Mapped</button>
+                </div>
+                <div id="v6Output" class="cidr-grid"></div>
+                <div id="v6Binary" class="mmu-box"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. TCP HANDSHAKE, CONGESTION CONTROL & SLIDING WINDOW -->
+        <div class="view" id="view-tcp">
+          <div class="view-head">
+            <div>
+              <h2>TCP Handshake, Congestion Control &amp; Sliding Windows</h2>
+              <p>Replay SYN/FIN exchanges, step through Tahoe vs Reno vs CUBIC/BBR congestion control, and compare Go-Back-N vs Selective Repeat.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnTcpHandshake" class="btn btn-accent btn-sm">Replay 3-Way Handshake</button>
+              <button id="btnTcpClose" class="btn btn-ghost btn-sm">4-Way Close (FIN)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Sequence Diagram (Client &harr; Server)</span><span id="tcpStateTag" class="tag">CLOSED</span></div>
+              <div class="card-body">
+                <div id="tcpTraceBox" class="trace-box" style="margin-top:0;min-height:190px;max-height:240px"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Modern Algorithm Overview: CUBIC &amp; BBR</span><span class="tag">Linux / Cloud</span></div>
+              <div class="card-body">
+                <div class="grid-3" style="grid-template-columns:1fr 1fr">
+                  <div class="info-tile">
+                    <h4>TCP CUBIC (RFC 9438)</h4>
+                    <p>Default in Linux &amp; Windows. Loss-based: replaces Reno's linear +1 climb with a cubic function of time since last loss, reclaiming high-BDP (10G+) links rapidly.</p>
+                  </div>
+                  <div class="info-tile">
+                    <h4>Google BBR (Model-Based)</h4>
+                    <p>Ignores random packet drops; continuously estimates <strong>BtlBw</strong> (bottleneck bandwidth) &amp; <strong>RTprop</strong> (min RTT) to keep pipes full without bufferbloat.</p>
+                  </div>
+                </div>
+                <div class="muted-note">Loss-based (Tahoe/Reno/CUBIC) back off after buffer overflow; BBR operates at Kleinrock's optimal point (<code>cwnd = BtlBw &times; RTprop</code>).</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Congestion Control Simulator (cwnd &amp; ssthresh)</span>
+              <div class="row-gap">
+                <select id="ccAlgo">
+                  <option value="reno">TCP Reno (Fast Recovery)</option>
+                  <option value="tahoe">TCP Tahoe (Reset to 1)</option>
+                </select>
+                <button id="btnCcStep" class="btn btn-accent btn-xs">+RTT</button>
+                <button id="btnCcDupAck" class="btn btn-ghost btn-xs" style="border-color:#fbbf24;color:#fde68a">3 Dup ACKs</button>
+                <button id="btnCcTimeout" class="btn btn-danger btn-xs">Timeout</button>
+                <button id="btnCcAuto" class="btn btn-run btn-xs">&#9654; Auto Run</button>
+                <button id="btnCcCompare" class="btn btn-ghost btn-xs">Compare Tahoe vs Reno</button>
+                <button id="btnCcReset" class="btn btn-ghost btn-xs">Reset</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="kpi-strip" id="ccKpis"></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <span id="cwndTag" class="tag">Slow Start</span>
+                <span class="muted-note" style="margin:0">Blue = cwnd · Red dashed = ssthresh · Amber = Tahoe overlay in Compare mode</span>
+              </div>
+              <svg id="cwndSvg" viewBox="0 0 760 220" class="net-svg" aria-label="TCP congestion window chart"></svg>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Sliding Window ARQ: Go-Back-N vs Selective Repeat (Window N = 4)</span>
+              <div class="row-gap">
+                <select id="swMode">
+                  <option value="gbn">Go-Back-N (Retransmit whole window)</option>
+                  <option value="sr">Selective Repeat (Retransmit missing only)</option>
+                </select>
+                <button id="btnSwSend" class="btn btn-accent btn-xs">Send Next</button>
+                <button id="btnSwDrop" class="btn btn-danger btn-xs">Drop In-Flight</button>
+                <button id="btnSwAck" class="btn btn-run btn-xs">ACK / Recover</button>
+                <button id="btnSwReset" class="btn btn-ghost btn-xs">Reset</button>
+                <span id="swStatusTag" class="tag">Ready</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="swSenderRow" class="win-row"></div>
+              <div id="swLogBox" class="mmu-box" style="max-height:110px"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. ROUTING (OSPF + BELLMAN-FORD + BGP) -->
+        <div class="view" id="view-routing">
+          <div class="view-head">
+            <div>
+              <h2>Routing Lab: OSPF (Dijkstra), Bellman-Ford &amp; BGP</h2>
+              <p>Edit link weights or simulate link failures live, step through Distance-Vector convergence, and run BGP best-path tie-breakers.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">From: <select id="rtSrc"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option></select></label>
+              <label class="inline-lbl">To: <select id="rtDst"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option selected>F</option></select></label>
+              <button id="btnRunRoute" class="btn btn-accent btn-sm">Compute SPF</button>
+              <button id="btnResetTopo" class="btn btn-ghost btn-sm">Reset Topology</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>AS Topology Graph (Click a link to toggle UP/DOWN)</span><span id="rtResultTag" class="tag">Ready</span></div>
+              <div class="card-body">
+                <svg id="routeSvg" viewBox="0 0 465 250" class="net-svg" aria-label="Routing topology graph"></svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>OSPF Forwarding Table (Link-State)</span><span id="rtTableTag" class="tag">Router A</span></div>
+              <div class="card-body table-wrap" id="routeTableWrap"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Live Link Cost &amp; Failure Editor (Reconverges OSPF + DV instantly)</span><span class="tag">9 Links</span></div>
+            <div class="card-body">
+              <div id="edgeEditor" class="edge-grid"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Distance-Vector (Bellman-Ford) Iteration Stepper vs OSPF</span>
+              <div class="row-gap">
+                <button id="btnBfPrev" class="btn btn-ghost btn-xs">&larr; Prev Round</button>
+                <span id="bfRoundTag" class="tag">Round 0</span>
+                <button id="btnBfNext" class="btn btn-accent btn-xs">Next Round &rarr;</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap" id="bfTableWrap"></div>
+              <div class="muted-note">Bellman-Ford propagates only 1 hop per round with neighbors ("routing by rumor" — susceptible to count-to-infinity). OSPF floods the full graph so every router runs Dijkstra locally in one shot.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>BGP Best-Path Selection Order (Interactive Tie-Breaker Simulator)</span>
+              <div class="row-gap">
+                <select id="bgpScenario">
+                  <option value="localpref">Scenario: LocalPref Wins</option>
+                  <option value="aspath">Scenario: Shorter AS-Path Wins</option>
+                  <option value="ebgp">Scenario: eBGP &gt; iBGP Wins</option>
+                  <option value="rid">Scenario: Tie to Lowest Router ID</option>
+                </select>
+                <span id="bgpWinnerTag" class="tag ok">Winner: P2</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>PATH</th><th>NEIGHBOR</th><th>WEIGHT</th><th>LOCALPREF</th><th>AS-PATH</th><th>ORIGIN</th><th>MED</th><th>TYPE</th><th>IGP</th><th>ROUTER ID</th></tr></thead>
+                  <tbody id="bgpTableBody"></tbody>
+                </table>
+              </div>
+              <div id="bgpDecisionLog" class="mmu-box"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. DNS, HTTP/1.1 vs HTTP/2 vs HTTP/3 WATERFALL & TLS 1.3 -->
+        <div class="view" id="view-app">
+          <div class="view-head">
+            <div>
+              <h2>DNS, HTTP/1.1 vs HTTP/2 vs HTTP/3 (QUIC) &amp; TLS 1.3</h2>
+              <p>Trace recursive DNS and TLS 1.3 handshakes, visualize TCP Head-of-Line blocking vs QUIC independent streams, and compare modern API transports.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-accent btn-sm" id="btnTraceDns">Trace DNS Lookup</button>
+              <button class="btn btn-run btn-sm" id="btnTraceTls">Trace TLS 1.3</button>
+              <button class="btn btn-ghost btn-sm" id="btnTraceHttp">Trace HTTP/3</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>HTTP/1.1 vs HTTP/2 vs HTTP/3 (QUIC) Waterfall Visualizer</span>
+              <div class="row-gap">
+                <label class="check-lbl"><input type="checkbox" id="wfLossToggle" checked /> Simulate Packet Loss (on <code>style.css</code>)</label>
+                <span id="wfBadge" class="tag warn">HOL Blocking Active</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <svg id="waterfallSvg" viewBox="0 0 760 285" class="net-svg" aria-label="HTTP waterfall comparison"></svg>
+              <div class="muted-note">Notice how one dropped packet on <code>style.css</code> freezes <strong>all</strong> HTTP/2 streams inside the single TCP connection, while HTTP/3 (QUIC) keeps delivering <code>app.js</code> and <code>hero.png</code> smoothly!</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Live Protocol Step Trace</span><span id="appTraceTag" class="tag">Idle</span></div>
+              <div class="card-body"><div id="appTraceBox" class="trace-box" style="margin-top:0;min-height:190px;max-height:260px">Click a protocol button above to trace every packet exchange.</div></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>HTTP/1.1 vs HTTP/2 vs HTTP/3 (QUIC)</span></div>
+              <div class="card-body table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>FEATURE</th><th>HTTP/1.1</th><th>HTTP/2</th><th>HTTP/3</th></tr></thead>
+                  <tbody>
+                    <tr><td>Transport</td><td>TCP</td><td>TCP</td><td style="color:#34d399">UDP (QUIC)</td></tr>
+                    <tr><td>Multiplexing</td><td>No (6 sockets)</td><td>Streams (TCP HOL)</td><td style="color:#34d399">Independent streams</td></tr>
+                    <tr><td>Encryption</td><td>Optional TLS</td><td>TLS 1.2/1.3</td><td style="color:#34d399">TLS 1.3 built-in</td></tr>
+                    <tr><td>Handshake</td><td>1–2 RTT + TLS</td><td>1–2 RTT + TLS</td><td style="color:#34d399">0-RTT / 1-RTT</td></tr>
+                    <tr><td>Header Comp</td><td>Plain text</td><td>HPACK</td><td>QPACK</td></tr>
+                    <tr><td>Migration</td><td>Drops on IP change</td><td>Drops on IP change</td><td style="color:#34d399">Connection ID survives</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Modern API &amp; Streaming Guide: REST vs WebSocket vs gRPC vs SSE</span><span class="tag">L7 Patterns</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>PROTOCOL</th><th>TRANSPORT / FRAMING</th><th>DIRECTION</th><th>BROWSER NATIVE</th><th>CACHING</th><th>BEST USE CASES</th></tr></thead>
+                <tbody>
+                  <tr><td style="color:#38bdf8;font-weight:700">REST</td><td>HTTP/1.1–3 · JSON</td><td>Req / Response</td><td>Yes (fetch)</td><td style="color:#34d399">Excellent (CDN)</td><td>Public CRUD APIs, webhooks, cacheable reads</td></tr>
+                  <tr><td style="color:#c084fc;font-weight:700">WebSocket</td><td>TCP Upgrade (101) · Frames</td><td>Full-Duplex</td><td>Yes</td><td>No</td><td>Chat apps, multiplayer games, live collab, trading</td></tr>
+                  <tr><td style="color:#34d399;font-weight:700">gRPC</td><td>HTTP/2 · Protobuf binary</td><td>Bi-di Streaming</td><td>Needs gRPC-Web</td><td>Limited</td><td>Internal microservices, low-latency polyglot RPC</td></tr>
+                  <tr><td style="color:#fbbf24;font-weight:700">SSE</td><td>HTTP · text/event-stream</td><td>Server &rarr; Client</td><td>Yes (EventSource)</td><td>Partial</td><td>LLM token streaming, live dashboards, notifications</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7. FIREWALL ACL, NAT MODES & WIREGUARD / ZERO TRUST -->
+        <div class="view" id="view-firewall">
+          <div class="view-head">
+            <div>
+              <h2>Firewall ACL Builder, NAT Modes &amp; WireGuard / Zero Trust</h2>
+              <p>Add, delete, and reorder stateful ACL rules live (first-match-wins), test IP/CIDR/port packets, compare NAT modes, and inspect WireGuard encapsulation.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnResetFwRules" class="btn btn-ghost btn-sm">Reset Default Rules</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Ordered Firewall ACL Rules (First Match Wins — synced with CLI <code>iptables -L</code>)</span>
+              <span id="fwResultTag" class="tag">Ready</span>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>#</th><th>ACTION</th><th>PROTO</th><th>SRC IP/CIDR</th><th>DST IP/CIDR</th><th>PORT</th><th>NOTE</th><th>ORDER / DEL</th></tr></thead>
+                  <tbody id="fwRulesBody"></tbody>
+                </table>
+              </div>
+
+              <div class="row-gap" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+                <strong style="font-size:11.5px;color:#cbd5e1">Add Rule:</strong>
+                <select id="fwNewAction"><option>ALLOW</option><option>DENY</option></select>
+                <select id="fwNewProto"><option>TCP</option><option>UDP</option><option>ICMP</option><option>ANY</option></select>
+                <input id="fwNewSrc" type="text" class="sm-input" style="width:125px" placeholder="Src CIDR (ANY)" value="ANY" />
+                <input id="fwNewDst" type="text" class="sm-input" style="width:125px" placeholder="Dst CIDR (ANY)" value="ANY" />
+                <input id="fwNewPort" type="number" class="sm-input" style="width:76px" placeholder="Port (-1)" value="8080" />
+                <input id="fwNewNote" type="text" class="sm-input" style="width:150px" placeholder="Description" value="Custom rule" />
+                <button id="btnAddFwRule" class="btn btn-run btn-xs">+ Add Top</button>
+              </div>
+
+              <div class="row-gap" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+                <strong style="font-size:11.5px;color:#38bdf8">Test Packet:</strong>
+                <input id="fwTestSrc" type="text" class="sm-input" style="width:125px" value="192.168.1.42" title="Source IP" />
+                <span class="muted-note" style="margin:0">&rarr;</span>
+                <input id="fwTestDst" type="text" class="sm-input" style="width:125px" value="93.184.216.34" title="Destination IP" />
+                <select id="fwProto"><option>TCP</option><option>UDP</option><option>ICMP</option></select>
+                <input id="fwPort" type="number" min="0" max="65535" value="443" class="sm-input" style="width:76px" placeholder="Port" />
+                <button id="btnTestFw" class="btn btn-accent btn-xs">Test Packet</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>NAT Translation Modes</span>
+                <div class="sub-tabs" id="natModeTabs">
+                  <button class="sub-tab active" data-nat="pat">PAT / NAPT</button>
+                  <button class="sub-tab" data-nat="static">Static</button>
+                  <button class="sub-tab" data-nat="dynamic">Dynamic</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div style="font-weight:700;font-size:12.5px;color:#fde68a" id="natModeTitle">PAT / NAPT</div>
+                <div class="muted-note" id="natModeDesc" style="margin:4px 0 10px"></div>
+                <div class="table-wrap">
+                  <table class="mono-table">
+                    <thead><tr><th>INSIDE (PRIVATE)</th><th>TRANSLATED (PUBLIC)</th><th>REMOTE</th><th>PROTO</th></tr></thead>
+                    <tbody id="natTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>WireGuard VPN Encapsulation &amp; Zero Trust</span><span class="tag ok">UDP 51820</span></div>
+              <div class="card-body">
+                <svg viewBox="0 0 460 155" class="net-svg" aria-label="WireGuard VPN packet encapsulation">
+                  <rect x="8" y="18" width="444" height="106" rx="8" fill="#0d1522" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 3"/>
+                  <text x="18" y="34" fill="#38bdf8" font-family="monospace" font-size="10" font-weight="700">OUTER INTERNET PACKET (Public WAN)</text>
+                  <rect x="18" y="46" width="68" height="62" rx="5" fill="#1e293b" stroke="#64748b"/>
+                  <text x="52" y="74" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="10" font-weight="700">Eth II</text>
+                  <text x="52" y="88" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="8.5">14 B</text>
+                  <rect x="92" y="46" width="76" height="62" rx="5" fill="#064e3b" stroke="#34d399"/>
+                  <text x="130" y="72" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="10" font-weight="700">Outer IP</text>
+                  <text x="130" y="86" text-anchor="middle" fill="#a7f3d0" font-family="monospace" font-size="8">203.0.113.10</text>
+                  <rect x="174" y="46" width="66" height="62" rx="5" fill="#3b0764" stroke="#c084fc"/>
+                  <text x="207" y="72" text-anchor="middle" fill="#e9d5ff" font-family="monospace" font-size="10" font-weight="700">UDP</text>
+                  <text x="207" y="86" text-anchor="middle" fill="#d8b4fe" font-family="monospace" font-size="8">:51820</text>
+                  <rect x="246" y="46" width="160" height="62" rx="5" fill="#172554" stroke="#fbbf24" stroke-width="1.5"/>
+                  <text x="326" y="64" text-anchor="middle" fill="#fde68a" font-family="monospace" font-size="9.5" font-weight="700">ChaCha20-Poly1305 Encrypted</text>
+                  <rect x="256" y="72" width="66" height="28" rx="3" fill="#0f172a" stroke="#34d399"/>
+                  <text x="289" y="89" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="8.5">Inner IP</text>
+                  <rect x="328" y="72" width="68" height="28" rx="3" fill="#0f172a" stroke="#38bdf8"/>
+                  <text x="362" y="89" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="8.5">TCP/Data</text>
+                  <rect x="412" y="46" width="32" height="62" rx="5" fill="#4c0519" stroke="#fb7185"/>
+                  <text x="428" y="80" text-anchor="middle" fill="#fda4af" font-family="monospace" font-size="8" font-weight="700">Tag</text>
+                  <text x="230" y="142" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="9.5">Overhead: ~60 B IPv4 (set tunnel MTU 1420 to prevent fragmentation)</text>
+                </svg>
+                <div class="muted-note"><strong>Zero Trust Stack:</strong> Replace perimeter-only trust with <em>WireGuard</em> (L3 encryption) + <em>mTLS</em> (mutual workload certs) + least-privilege <em>RBAC/ABAC</em> per request.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 8. INTERACTIVE HEX PACKET DISSECTOR -->
+        <div class="view" id="view-dissector">
+          <div class="view-head">
+            <div>
+              <h2>Wireshark-Style Interactive Hex Packet Dissector</h2>
+              <p>Hover or click any decoded protocol field — or any raw byte in the hex dump — to highlight linked offsets and ASCII decoding live.</p>
+            </div>
+            <div class="view-actions">
+              <select id="pktSelect">
+                <option value="http">TCP + HTTP GET Request (70 B)</option>
+                <option value="tcpsyn">TCP SYN Handshake + Options (66 B)</option>
+                <option value="tls">TLS 1.3 ClientHello + SNI (137 B)</option>
+                <option value="dns">UDP + DNS Query example.com (71 B)</option>
+                <option value="arp">ARP Who-Has Request (42 B)</option>
+                <option value="icmp">ICMP Echo Request / Ping (48 B)</option>
+              </select>
+              <span id="pktByteCountTag" class="tag ok">70 bytes</span>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Decoded Protocol Tree (Hover / Click Field)</span><span class="tag ok">Valid Frame</span></div>
+              <div class="card-body scroll-y" id="pktTreeBody"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Raw Frame Bytes (Hex + ASCII Dump)</span><span class="tag">Offset 0x00</span></div>
+              <div class="card-body">
+                <div id="pktHexBody" class="hex-grid-wrap"></div>
+                <div id="pktInspectBar" class="mmu-box" style="margin-top:8px;padding:8px 10px">Hover or click any field or byte to inspect its exact offset &amp; value.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- TUTORIAL MODAL (22 LESSONS) -->
+  <div id="tutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <span class="tag">NET ACADEMY</span>
+          <h2 id="tutTitle">Complete Computer Networks Academy (Beginner &rarr; Expert)</h2>
+        </div>
+        <div class="tut-head-right">
+          <span id="tutProgress" class="tab-meta">Lesson 1 / 22</span>
+          <button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button>
+        </div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar" aria-label="Networking tutorial lessons">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta">
+              <span id="tutProgPct">0% (0/22)</span>
+              <button id="btnResetTutProg" class="btn-link">Reset</button>
+            </div>
+          </div>
+          <div id="tutSidebar" class="tut-nav-list"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Previous</button>
+            <button id="btnTutTry" class="btn btn-run btn-sm">&#9654; Open Live Lab</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REFERENCE MODAL -->
+  <div id="refModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="refTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="refTitle">Networking Reference — Ports, Protocols, TCP FSM, IPv4/IPv6, HTTP, Standards &amp; CIDR</h2>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="modal-toolbar">
+        <input id="refSearch" type="text" placeholder="Search ports, protocols, TCP states, RFC 1918/6598, IPv6, HTTP codes, Wi-Fi 7, /28..." />
+        <div class="ref-filter-tabs" id="refFilterTabs">
+          <button class="ref-tab active" data-cat="all">All</button>
+          <button class="ref-tab" data-cat="ports">Ports</button>
+          <button class="ref-tab" data-cat="protocols">Protocols</button>
+          <button class="ref-tab" data-cat="tcp">TCP Flags/FSM</button>
+          <button class="ref-tab" data-cat="ipv4">IPv4 Ranges</button>
+          <button class="ref-tab" data-cat="ipv6">IPv6 Prefixes</button>
+          <button class="ref-tab" data-cat="http">HTTP Codes</button>
+          <button class="ref-tab" data-cat="standards">Wi-Fi / Eth</button>
+          <button class="ref-tab" data-cat="cidr">CIDR /8–/32</button>
+        </div>
+      </div>
+      <div class="modal-body" id="refContent"></div>
+    </div>
+  </div>
+
+  <!-- CTRL+K PALETTE -->
+  <div id="paletteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick command palette">
+    <div class="modal-card palette-card">
+      <div class="modal-toolbar">
+        <input id="paletteInput" type="text" placeholder="Jump to any lab, lesson, or action..." autocomplete="off" />
+      </div>
+      <div class="palette-list" id="paletteList"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

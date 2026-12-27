@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Electronics &amp; HDL Studio — Flip-Flops, FSMs, K-Maps, Timing &amp; Verilog</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Digital Electronics Studio specific styles (reuses shared theme untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .wave-ctrl-grid { display: grid; grid-template-columns: 62px repeat(12, minmax(0, 1fr)); gap: 4px; align-items: center; font-family: var(--font-mono); font-size: 11px; }
+    .wave-bit-btn { height: 28px; padding: 0; font-family: var(--font-mono); font-weight: 700; font-size: 12px; border-radius: 4px; border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted); cursor: pointer; }
+    .wave-bit-btn.hi { background: rgba(52, 211, 153, 0.2); border-color: rgba(52, 211, 153, 0.65); color: #6ee7b7; }
+    .wave-bit-btn.inv { background: rgba(251, 113, 133, 0.22); border-color: #fb7185; color: #fecdd3; }
+    .wave-bit-btn:hover { filter: brightness(1.2); }
+    .kmap-cell-lbl { cursor: pointer; user-select: none; }
+    .kmap-cell-lbl:hover rect.kmap-bg { fill: #172133; }
+    .range-row { display: grid; grid-template-columns: 150px 1fr 78px; gap: 8px; align-items: center; font-size: 12px; margin-bottom: 6px; }
+    .range-row .mono { text-align: right; color: #f8fafc; }
+    .sop-banner { font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: #7dd3fc; background: #070a0f; border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 6px; padding: 10px 14px; letter-spacing: 0.02em; word-break: break-word; }
+    .lint-item { display: flex; gap: 8px; align-items: flex-start; padding: 7px 10px; border-radius: 5px; border: 1px solid var(--border); background: #0b0f17; font-size: 12.2px; }
+    .lint-item.error { border-left: 3px solid var(--rose); background: rgba(251, 113, 133, 0.07); }
+    .lint-item.warn { border-left: 3px solid var(--amber); background: rgba(251, 191, 36, 0.07); }
+    .lint-item.ok { border-left: 3px solid var(--green); background: rgba(52, 211, 153, 0.07); }
+    .rtl-editor { min-height: 290px; font-size: 12.2px; line-height: 1.55; tab-size: 2; }
+    .tut-check-lbl { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+    .tut-check-lbl input { accent-color: var(--green); width: 15px; height: 15px; cursor: pointer; }
+    .hex-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+    .seg-eq-row { display: flex; justify-content: space-between; gap: 10px; font-family: var(--font-mono); font-size: 11.8px; padding: 4px 8px; border-radius: 4px; background: #0b0f17; border: 1px solid var(--border); }
+    .seg-eq-row.lit { border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.09); }
+    .tt-hi { color: var(--green); font-weight: 700; text-align: center; }
+    .tt-lo { color: var(--text-muted); text-align: center; }
+    .tt-x { color: var(--amber); font-weight: 700; text-align: center; }
+    .pi-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 5px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; border: 1px solid var(--border-strong); background: #0b0f17; }
+    .pi-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    @media (max-width: 720px) {
+      .wave-ctrl-grid { overflow-x: auto; grid-template-columns: 52px repeat(12, 34px); }
+      .hex-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .range-row { grid-template-columns: 120px 1fr 68px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">HDL</div>
+          <div class="brand-text">
+            <span class="brand-title">Digital Electronics &amp; HDL Studio</span>
+            <span class="brand-sub">Flip-Flops, Counters, FSMs, K-Maps, Adders, Timing &amp; Verilog RTL</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm" title="Toggle sidebar">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">8 LABS READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Sequential Logic</div>
+        <button class="nav-item active" data-view="ff"><span class="nav-icon">FF</span><div><div class="nav-label">Flip-Flops &amp; Timing</div><div class="nav-sub">SR, JK, D, T &amp; waveforms</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="counter"><span class="nav-icon">CNT</span><div><div class="nav-label">Counters &amp; Shift Reg</div><div class="nav-sub">Ripple, Sync, Ring, PISO</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="fsm"><span class="nav-icon">FSM</span><div><div class="nav-label">Mealy vs Moore FSM</div><div class="nav-sub">State SVG &amp; timing diff</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Combinational &amp; Minimization</div>
+        <button class="nav-item" data-view="kmap"><span class="nav-icon">KM</span><div><div class="nav-label">4-Var K-Map (QM)</div><div class="nav-sub">Exact Quine–McCluskey</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="combo"><span class="nav-icon">MUX</span><div><div class="nav-label">Combinational Blocks</div><div class="nav-sub">MUX, Dec, Enc, Comp</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="arith"><span class="nav-icon">7S</span><div><div class="nav-label">7-Segment &amp; Adders</div><div class="nav-sub">BCD LED &amp; CLA vs RCA</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Hardware Timing &amp; HDL</div>
+        <button class="nav-item" data-view="timing"><span class="nav-icon">STA</span><div><div class="nav-label">Timing &amp; Metastability</div><div class="nav-sub">f_max, hold &amp; 2-FF CDC</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="verilog"><span class="nav-icon">RTL</span><div><div class="nav-label">Verilog / SV Explorer</div><div class="nav-sub">Specs, linter &amp; wave</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Press <span class="kbd">1</span>–<span class="kbd">8</span> for labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ================= LAB 1: FLIP-FLOPS & TIMING DIAGRAM ================= -->
+        <div class="view active" id="view-ff">
+          <div class="view-head">
+            <div>
+              <h2>Flip-Flops &amp; Clock Timing Diagram Lab</h2>
+              <p>Click waveform cells across 12 clock cycles to toggle <code>S/R</code>, <code>J/K</code>, <code>D</code>, or <code>T</code> inputs. Inspect rising/falling edges, <code>SR=11</code> forbidden states, and level-sensitive D latch transparency.</p>
+            </div>
+            <div class="view-actions">
+              <select id="ffType" title="Select Flip-Flop Type">
+                <option value="SR">SR Flip-Flop</option>
+                <option value="JK" selected>JK Flip-Flop</option>
+                <option value="D">D Flip-Flop</option>
+                <option value="T">T Flip-Flop</option>
+                <option value="DLATCH">D Latch (Level-Sensitive)</option>
+              </select>
+              <select id="ffEdge" title="Clock Trigger Edge">
+                <option value="rising" selected>Rising Edge (&uarr;)</option>
+                <option value="falling">Falling Edge (&darr;)</option>
+              </select>
+              <select id="ffInitQ" title="Initial Q State">
+                <option value="0" selected>Init Q = 0</option>
+                <option value="1">Init Q = 1</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Active Element</span><span class="kpi-value accent" id="ffKpiState">JK FF</span><span class="kpi-sub">12-cycle simulation</span></div>
+            <div class="kpi-card"><span class="kpi-label">Clock Trigger</span><span class="kpi-value" id="ffKpiEdge">Rising &uarr;</span><span class="kpi-sub">Edge / level mode</span></div>
+            <div class="kpi-card"><span class="kpi-label">Final Output Q</span><span class="kpi-value ok" id="ffKpiQ">0</span><span class="kpi-sub">After cycle 12</span></div>
+            <div class="kpi-card"><span class="kpi-label">Forbidden Events</span><span class="kpi-value ok" id="ffKpiInvalid">0</span><span class="kpi-sub">SR=11 warnings</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Live Digital Waveform Timing Diagram (CLK, Inputs, Q, Q&#772;)</span>
+              <div class="row-gap" id="ffPresetBtns"></div>
+            </div>
+            <div class="card-body">
+              <div id="ffWaveSvg"></div>
+              <div class="mt-12" id="ffCycleControls"></div>
+              <div id="ffWarnBox" class="callout warn mt-12 hidden"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Characteristic Table &amp; Equation</span><span class="tag mono" id="ffCharEq">Q(n+1)</span></div>
+              <div class="card-body table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>Inputs</th><th>Q(n+1)</th><th>Operation</th></tr></thead>
+                  <tbody id="ffTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Setup &amp; Hold Timing Window</span><span class="tag purple">Aperture</span></div>
+              <div class="card-body" id="ffTimingSvg"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 2: COUNTERS & SHIFT REGISTERS ================= -->
+        <div class="view" id="view-counter">
+          <div class="view-head">
+            <div>
+              <h2>Counters &amp; Shift Registers Lab</h2>
+              <p>Compare 4-bit <strong>Asynchronous (Ripple)</strong> vs <strong>Synchronous</strong> binary counters, <strong>Ring</strong> &amp; <strong>Johnson</strong> counters, plus a 4-bit <strong>SISO/SIPO/PISO</strong> shift register.</p>
+            </div>
+            <div class="view-actions">
+              <select id="cntMode">
+                <option value="ripple">4-Bit Ripple (Async)</option>
+                <option value="sync" selected>4-Bit Synchronous</option>
+                <option value="ring">4-Bit Ring (One-Hot)</option>
+                <option value="johnson">4-Bit Johnson (Twisted)</option>
+              </select>
+              <select id="cntDir">
+                <option value="up" selected>Count UP</option>
+                <option value="down">Count DOWN</option>
+              </select>
+              <select id="cntTpd" title="Flip-flop propagation delay">
+                <option value="5">t_pd = 5 ns</option>
+                <option value="10" selected>t_pd = 10 ns</option>
+                <option value="20">t_pd = 20 ns</option>
+              </select>
+              <button id="btnCntStep" class="btn btn-run btn-sm">&#9654; Step CLK</button>
+              <button id="btnCntRun" class="btn btn-accent btn-sm">&#9205; Auto-Run</button>
+              <button id="btnCntReset" class="btn btn-ghost btn-sm">&#8634; Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Decimal / BCD</span><span class="kpi-value accent" id="cntKpiDec">0</span><span class="kpi-sub">Current count</span></div>
+            <div class="kpi-card"><span class="kpi-label">Binary (Q3..Q0)</span><span class="kpi-value ok" id="cntKpiBin">0000</span><span class="kpi-sub">4 flip-flop outputs</span></div>
+            <div class="kpi-card"><span class="kpi-label">Hexadecimal</span><span class="kpi-value" id="cntKpiHex">0x0</span><span class="kpi-sub">Modulus readout</span></div>
+            <div class="kpi-card"><span class="kpi-label">Worst-Case Settle</span><span class="kpi-value warn" id="cntKpiDelay">10 ns</span><span class="kpi-sub">Ripple vs Sync delay</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>4-Flip-Flop Counter Schematic</span><span class="tag indigo">Live Q3..Q0</span></div>
+            <div class="card-body">
+              <div id="cntSvg"></div>
+              <div id="cntGlitchBox" class="callout mt-12"></div>
+              <div class="mt-12"><span class="small muted mono">State History: </span><span id="cntHistory" class="chip-row mt-8"></span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>4-Bit Shift Register (SISO / SIPO / PISO)</span>
+              <div class="row-gap">
+                <select id="srMode">
+                  <option value="SISO">SISO (Serial In &rarr; Out)</option>
+                  <option value="SIPO" selected>SIPO (Serial &rarr; Parallel)</option>
+                  <option value="PISO_LOAD">PISO (Parallel Load)</option>
+                  <option value="PISO_SHIFT">PISO (Shift Out)</option>
+                </select>
+                <button id="srSerialIn" class="wave-bit-btn hi" style="width:66px">SI = 1</button>
+                <button id="btnSrStep" class="btn btn-run btn-sm">&#9654; Clock Shift</button>
+                <button id="btnSrReset" class="btn btn-ghost btn-sm">Clear</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="row-gap mb-12">
+                <span class="small muted">Parallel Load Bits (D3..D0):</span>
+                <div id="srParallelBtns" class="row-gap"></div>
+                <span class="tag mono" id="srStatus">Ready</span>
+              </div>
+              <div id="srSvg"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 3: MEALY VS MOORE FSM ================= -->
+        <div class="view" id="view-fsm">
+          <div class="view-head">
+            <div>
+              <h2>Mealy vs Moore FSM Designer</h2>
+              <p>Step through an input stream and compare <strong>Moore (output on state)</strong> vs <strong>Mealy (output on transition)</strong> side by side — including state counts and latency differences.</p>
+            </div>
+            <div class="view-actions">
+              <select id="fsmPreset">
+                <option value="seq1011" selected>Sequence Detector (1011)</option>
+                <option value="traffic">Traffic Light Controller</option>
+                <option value="vending">Vending Machine (5/10/15&cent;)</option>
+                <option value="parity">Odd Parity Checker</option>
+              </select>
+              <input id="fsmStream" type="text" class="mono" style="width:170px" placeholder="01011011" />
+              <button id="btnFsmStep" class="btn btn-run btn-sm">&#9654; Step</button>
+              <button id="btnFsmRun" class="btn btn-accent btn-sm">&#9193; Run All</button>
+              <button id="btnFsmReset" class="btn btn-ghost btn-sm">&#8634; Reset</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Moore States</span><span class="kpi-value accent" id="fsmKpiMooreStates">5</span><span class="kpi-sub">Output = f(state)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Mealy States</span><span class="kpi-value ok" id="fsmKpiMealyStates">4</span><span class="kpi-sub">Output = f(state, in)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Current Step</span><span class="kpi-value" id="fsmKpiStep">0 / 0</span><span class="kpi-sub">Stream progress</span></div>
+            <div class="kpi-card"><span class="kpi-label">Output Latency</span><span class="kpi-value warn" id="fsmKpiMatch">Mealy +0 / Moore +1</span><span class="kpi-sub">Mealy reacts immediately</span></div>
+          </div>
+
+          <div class="callout" id="fsmDesc"></div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Moore State Diagram</span><span class="tag accent">Output inside state</span></div>
+              <div class="card-body tight" id="fsmMooreSvg"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Mealy State Diagram</span><span class="tag ok">Output on edge (in/out)</span></div>
+              <div class="card-body tight" id="fsmMealySvg"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Side-by-Side Execution Timing Trace</span><span class="tag mono">Moore vs Mealy</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>Step</th><th>Input</th><th>Moore Transition</th><th>Moore Out</th><th>Mealy Transition</th><th>Mealy Out</th></tr></thead>
+                <tbody id="fsmTraceBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 4: 4-VARIABLE K-MAP (QUINE-MCCLUSKEY) ================= -->
+        <div class="view" id="view-kmap">
+          <div class="view-head">
+            <div>
+              <h2>4-Variable K-Map Simplifier (Quine–McCluskey)</h2>
+              <p>Click any cell to cycle <code>0 &rarr; 1 &rarr; X (don't care)</code>. Exact <strong>Quine–McCluskey + Essential PI + Petrick's Method</strong> computes the provably minimal SOP expression.</p>
+            </div>
+            <div class="view-actions">
+              <select id="kmapPreset">
+                <option value="demo">Preset: &Sigma;m(0,1,4,5,8,9,12,13) &rarr; C'</option>
+                <option value="bprime">Preset: &Sigma;m(0,1,2,3,8,9,10,11) &rarr; B'</option>
+                <option value="corners">Preset: 4 Corners &Sigma;m(0,2,8,10)</option>
+                <option value="dontcare">Preset: w/ Don't Cares (BCD &ge; 5)</option>
+                <option value="cyclic">Preset: Cyclic Cover (Petrick's)</option>
+                <option value="checker">Preset: XOR Parity (No merges)</option>
+              </select>
+              <button id="btnKmapToggleVars" class="btn btn-ghost btn-sm" title="Swap variable ordering">Order: ABCD</button>
+              <button id="btnKmapFill1" class="btn btn-ghost btn-sm">All 1s</button>
+              <button id="btnKmapClear" class="btn btn-danger btn-sm">Clear 0s</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">SOP Terms</span><span class="kpi-value accent" id="kmapKpiTerms">1</span><span class="kpi-sub">Product terms</span></div>
+            <div class="kpi-card"><span class="kpi-label">Total Literals</span><span class="kpi-value ok" id="kmapKpiLits">1</span><span class="kpi-sub">Gate inputs cost</span></div>
+            <div class="kpi-card"><span class="kpi-label">Prime Implicants</span><span class="kpi-value" id="kmapKpiPIs">1</span><span class="kpi-sub">Merged cubes</span></div>
+            <div class="kpi-card"><span class="kpi-label">Essential PIs</span><span class="kpi-value warn" id="kmapKpiEPIs">1</span><span class="kpi-sub">Forced covers</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>4&times;4 Gray-Code K-Map (00, 01, 11, 10)</span><span class="tag mono">Click cell: 0 &rarr; 1 &rarr; X</span></div>
+              <div class="card-body">
+                <div id="kmapSvgWrap"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Minimized Boolean Result</span><span class="tag ok">Exact QM</span></div>
+              <div class="card-body">
+                <div class="small muted mb-8">Minimal Sum-of-Products (SOP):</div>
+                <div class="sop-banner" id="kmapSopOut">F = C&prime;</div>
+                <div class="mt-12 small muted">Canonical Notation:</div>
+                <div class="box mt-8" id="kmapMintermList">&Sigma;m(...)</div>
+                <div class="mt-12 small muted">Selected Implicant Groups:</div>
+                <div class="chip-row mt-8" id="kmapGroupsList"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Live 16-Row Truth Table (click row output to toggle)</span><span class="tag mono">m0 .. m15</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>m</th><th>A</th><th>B</th><th>C</th><th>D</th><th class="center">F</th></tr></thead>
+                <tbody id="kmapTruthBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 5: COMBINATIONAL BLOCKS ================= -->
+        <div class="view" id="view-combo">
+          <div class="view-head">
+            <div>
+              <h2>Combinational Blocks Lab</h2>
+              <p>Explore <strong>4:1 / 8:1 Multiplexers</strong>, <strong>2:4 / 3:8 Decoders</strong>, <strong>4:2 Priority Encoder</strong>, and <strong>4-Bit Magnitude Comparator</strong> with illuminated signal paths.</p>
+            </div>
+          </div>
+
+          <div class="subtabs" id="comboTabs">
+            <button class="subtab-btn active" data-block="mux4">4:1 MUX</button>
+            <button class="subtab-btn" data-block="mux8">8:1 MUX</button>
+            <button class="subtab-btn" data-block="dec2">2:4 Decoder</button>
+            <button class="subtab-btn" data-block="dec3">3:8 Decoder</button>
+            <button class="subtab-btn" data-block="penc">4:2 Priority Encoder</button>
+            <button class="subtab-btn" data-block="comp">4-Bit Comparator</button>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Live Block Diagram &amp; Active Signal Path</span><span class="tag ok">Active Highlight</span></div>
+              <div class="card-body">
+                <div id="comboControls" class="mb-12"></div>
+                <div id="comboSvg"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Functional Specification &amp; Truth Table</span><span class="tag mono">Exact Logic</span></div>
+              <div class="card-body">
+                <div id="comboInfo" class="callout mb-12"></div>
+                <div id="comboTableWrap" class="table-wrap"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 6: 7-SEGMENT BCD & CLA/RCA ADDERS ================= -->
+        <div class="view" id="view-arith">
+          <div class="view-head">
+            <div>
+              <h2>7-Segment BCD Decoder &amp; Arithmetic Circuits</h2>
+              <p>Drive a glowing <strong>7-Segment LED SVG</strong> with hex <code>0–F</code> (Common Cathode / Anode) and compare <strong>4-Bit Carry-Lookahead vs Ripple-Carry Adder</strong> gate delay depth.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>7-Segment BCD / Hex Decoder</span>
+                <select id="segPolarity">
+                  <option value="cc" selected>Common Cathode (Active-HIGH)</option>
+                  <option value="ca">Common Anode (Active-LOW)</option>
+                </select>
+              </div>
+              <div class="card-body">
+                <div class="kpi-row mb-12">
+                  <div class="kpi-card"><span class="kpi-label">Digit</span><span class="kpi-value accent" id="segKpiHex">8</span><span class="kpi-sub">0–9 BCD / A–F Hex</span></div>
+                  <div class="kpi-card"><span class="kpi-label">Binary (ABCD)</span><span class="kpi-value ok" id="segKpiBin">1000</span><span class="kpi-sub">4-bit input</span></div>
+                  <div class="kpi-card"><span class="kpi-label">Drive Mode</span><span class="kpi-value" id="segKpiMode">CC</span><span class="kpi-sub">1=ON / 0=ON</span></div>
+                </div>
+                <div class="row-gap mb-12">
+                  <input id="segValue" type="range" min="0" max="15" value="8" style="flex:1" />
+                </div>
+                <div class="hex-grid mb-12" id="segHexBtns"></div>
+                <div class="grid-2" style="grid-template-columns: 165px 1fr; align-items:center;">
+                  <div id="segSvg"></div>
+                  <div id="segEqList" class="kv-list"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>4-Bit Adder: Carry-Lookahead (CLA) vs Ripple-Carry (RCA)</span><span class="tag purple">O(log n) vs O(n)</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field"><label>Operand A (0–15)</label><input id="addA" type="number" min="0" max="15" value="11" /></div>
+                  <div class="field"><label>Operand B (0–15)</label><input id="addB" type="number" min="0" max="15" value="7" /></div>
+                  <div class="field"><label>Carry In (C0)</label><select id="addCin"><option value="0" selected>0</option><option value="1">1</option></select></div>
+                  <div class="field"><label>Gate Delay (ps)</label><input id="addGatePs" type="number" min="10" max="1000" step="10" value="100" /></div>
+                </div>
+                <div class="kpi-row mb-12">
+                  <div class="kpi-card"><span class="kpi-label">Result (Cout:S)</span><span class="kpi-value ok" id="addKpiSum">18</span><span class="kpi-sub">Exact binary sum</span></div>
+                  <div class="kpi-card"><span class="kpi-label">RCA Delay</span><span class="kpi-value err" id="addKpiRca">900 ps</span><span class="kpi-sub">9 gate levels</span></div>
+                  <div class="kpi-card"><span class="kpi-label">CLA Delay</span><span class="kpi-value accent" id="addKpiCla">400 ps</span><span class="kpi-sub">4 gate levels</span></div>
+                  <div class="kpi-card"><span class="kpi-label">4-Bit Speedup</span><span class="kpi-value warn" id="addKpiSpeedup">2.25&times;</span><span class="kpi-sub">Faster carry tree</span></div>
+                </div>
+                <div id="addSvg" class="mb-12"></div>
+                <div class="table-wrap">
+                  <table class="mono-table">
+                    <thead><tr><th>Width</th><th class="num">RCA Levels</th><th class="num">RCA Delay</th><th class="num">CLA Levels</th><th class="num">CLA Delay</th></tr></thead>
+                    <tbody id="addScaleBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 7: TIMING ANALYSIS & METASTABILITY ================= -->
+        <div class="view" id="view-timing">
+          <div class="view-head">
+            <div>
+              <h2>Timing Analysis, Metastability &amp; Clock Domains</h2>
+              <p>Tune register and combinational delays to compute <code>f_max = 1 / (t_clk_to_q + t_comb + t_setup - t_skew)</code>, check hold violations, and inspect <strong>2-FF Synchronizer</strong> CDC MTBF.</p>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Max Frequency (f_max)</span><span class="kpi-value accent" id="staKpiFmax">1.00 GHz</span><span class="kpi-sub">Critical path ceiling</span></div>
+            <div class="kpi-card"><span class="kpi-label">Setup Slack</span><span class="kpi-value ok" id="staKpiSetup">+200 ps</span><span class="kpi-sub">T_clk &minus; T_min</span></div>
+            <div class="kpi-card"><span class="kpi-label">Hold Slack</span><span class="kpi-value ok" id="staKpiHold">+140 ps</span><span class="kpi-sub">Freq-independent!</span></div>
+            <div class="kpi-card"><span class="kpi-label">2-FF Sync MTBF</span><span class="kpi-value warn" id="staKpiMtbf">&gt; 10&sup6; yrs</span><span class="kpi-sub">CDC reliability</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Path Timing Budget Bar &amp; Status</span><span class="tag mono">ps units</span></div>
+              <div class="card-body">
+                <div id="staBudgetSvg"></div>
+                <div id="staStatusBox" class="callout ok mt-12"></div>
+                <div class="mt-12">
+                  <div class="card-head" style="border-radius:6px 6px 0 0; border:1px solid var(--border);"><span>2-Flip-Flop Clock Domain Crossing (CDC) Synchronizer</span><span class="tag purple">Single-Bit Safe</span></div>
+                  <div style="border:1px solid var(--border); border-top:none; border-radius:0 0 6px 6px; padding:10px; background:#070a0f;" id="staCdcSvg"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Timing Parameters (Picoseconds)</span><span class="tag indigo">Live Sliders</span></div>
+              <div class="card-body">
+                <div class="range-row"><label>t_clk_to_q (max)</label><input id="staClkQ" type="range" min="20" max="500" value="150" /><span class="mono" id="staClkQVal">150 ps</span></div>
+                <div class="range-row"><label>t_comb (max path)</label><input id="staComb" type="range" min="50" max="2000" value="650" /><span class="mono" id="staCombVal">650 ps</span></div>
+                <div class="range-row"><label>t_comb_min (short)</label><input id="staCombMin" type="range" min="0" max="600" value="120" /><span class="mono" id="staCombMinVal">120 ps</span></div>
+                <div class="range-row"><label>t_setup</label><input id="staSetup" type="range" min="10" max="300" value="100" /><span class="mono" id="staSetupVal">100 ps</span></div>
+                <div class="range-row"><label>t_hold</label><input id="staHold" type="range" min="0" max="300" value="60" /><span class="mono" id="staHoldVal">60 ps</span></div>
+                <div class="range-row"><label>t_skew (cap&minus;launch)</label><input id="staSkew" type="range" min="-200" max="250" value="0" /><span class="mono" id="staSkewVal">0 ps</span></div>
+                <div class="range-row"><label>Target Clock Period</label><input id="staPeriod" type="range" min="250" max="3000" value="1200" /><span class="mono" id="staPeriodVal">1200 ps</span></div>
+                <div class="range-row"><label>CDC Data Rate (MHz)</label><input id="staDataMhz" type="range" min="1" max="500" value="50" /><span class="mono" id="staDataMhzVal">50 MHz</span></div>
+                <div class="range-row"><label>FF &tau; (regen time)</label><input id="staTau" type="range" min="5" max="120" value="25" /><span class="mono" id="staTauVal">25 ps</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 8: VERILOG / SYSTEMVERILOG RTL EXPLORER ================= -->
+        <div class="view" id="view-verilog">
+          <div class="view-head">
+            <div>
+              <h2>Verilog / SystemVerilog RTL Explorer</h2>
+              <p>Inspect side-by-side <strong>Circuit Spec &harr; Synthesizable RTL</strong>, run the built-in <strong>RTL bug linter</strong> (blocking <code>=</code> in clocked blocks, inferred latches, incomplete sensitivity lists), and preview testbench waveforms.</p>
+            </div>
+            <div class="view-actions">
+              <select id="rtlPreset">
+                <option value="dff" selected>D Flip-Flop (Async Reset)</option>
+                <option value="counter">4-Bit Sync Counter</option>
+                <option value="mux4">4:1 Multiplexer</option>
+                <option value="fsm">Moore FSM (1011)</option>
+                <option value="fifo">Sync FIFO (8&times;8)</option>
+              </select>
+              <button id="btnRtlGood" class="btn btn-run btn-sm">Load Clean RTL</button>
+              <button id="btnRtlBuggy" class="btn btn-warn btn-sm">Inject Buggy RTL</button>
+              <button id="btnRtlLint" class="btn btn-accent btn-sm">&#128269; Run Linter</button>
+            </div>
+          </div>
+
+          <div class="callout" id="rtlSpec"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Editable Verilog / SystemVerilog Module</span><span class="tag mono">Synthesizable Subset</span></div>
+              <div class="card-body">
+                <textarea id="rtlEditor" class="rtl-editor" spellcheck="false"></textarea>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Static RTL Bug Linter</span><span class="tag ok" id="rtlLintSummary">0 Errors</span></div>
+              <div class="card-body">
+                <div id="rtlLintList" class="kv-list" style="gap:8px"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Testbench Simulation Waveform Preview</span><span class="tag indigo">Expected Trace</span></div>
+            <div class="card-body" id="rtlWaveSvg"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">HDL ACADEMY</span><h2>Digital Electronics &amp; HDL Tutorial (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Digital Electronics &amp; Verilog Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search flip-flop, K-Map, CLA, setup, hold, latch, non-blocking..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

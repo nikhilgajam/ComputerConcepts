@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090c11" />
+  <meta name="description" content="42 standalone, zero-dependency interactive Computer Science, Engineering &amp; AI studios — emulators, visualizers, CLI sandboxes, searchable references, and 764 beginner-to-expert lessons." />
+  <meta property="og:title" content="ComputerConcepts — 42 Interactive Computer Science &amp; AI Studios" />
+  <meta property="og:description" content="Learn CS, Software Engineering, Hardware, Math, Physics, Geo, Quantum &amp; Applied AI interactively in the browser — 42 studios, 338 labs, 764 lessons, zero dependencies." />
+  <meta property="og:type" content="website" />
+  <title>ComputerConcepts — 42 Interactive Computer Science &amp; AI Studios</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="dbms-emulator/css/styles.css" />
+  <style>
+    html, body { overflow: auto; scroll-behavior: smooth; }
+    body {
+      background:
+        radial-gradient(900px 420px at 14% -4%, rgba(56, 189, 248, 0.10), transparent 62%),
+        radial-gradient(760px 380px at 88% 2%, rgba(129, 140, 248, 0.10), transparent 58%),
+        var(--bg-base);
+    }
+
+    .hub-wrap { max-width: 1280px; margin: 0 auto; padding: 28px 22px 64px; }
+
+    /* Top Nav */
+    .hub-nav {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 10px 14px; margin-bottom: 24px;
+      background: rgba(15, 20, 29, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 10px;
+      position: sticky; top: 10px; z-index: 30;
+    }
+    .hub-nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .hub-nav a.nav-lnk {
+      text-decoration: none; color: var(--text-secondary); font-size: 12.5px; font-weight: 500;
+      padding: 5px 9px; border-radius: 5px; border: 1px solid transparent; transition: 0.12s;
+    }
+    .hub-nav a.nav-lnk:hover { color: #f8fafc; background: var(--bg-hover); border-color: var(--border); }
+
+    /* Hero */
+    .hub-hero {
+      padding: 26px 28px; margin-bottom: 20px; border-radius: 12px;
+      background: linear-gradient(135deg, rgba(20, 27, 39, 0.94) 0%, rgba(11, 15, 23, 0.94) 100%);
+      border: 1px solid var(--border-strong);
+      position: relative; overflow: hidden;
+    }
+    .hub-hero::after {
+      content: ""; position: absolute; right: -80px; top: -80px; width: 280px; height: 280px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.14), transparent 70%);
+      pointer-events: none;
+    }
+    .hub-hero h1 {
+      margin: 12px 0 8px; font-size: clamp(28px, 4vw, 38px); color: #f8fafc;
+      letter-spacing: -0.028em; line-height: 1.15;
+    }
+    .hub-hero h1 span {
+      background: linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #34d399 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hub-hero p { margin: 0; color: var(--text-secondary); font-size: 15px; max-width: 780px; line-height: 1.6; }
+    .hub-hero-cta { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+    .hub-hero-cta a { text-decoration: none; }
+
+    /* Stats */
+    .hub-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 18px 0 22px; }
+    .hub-stats .kpi-card { background: rgba(12, 17, 26, 0.9); transition: border-color 0.15s; }
+    .hub-stats .kpi-card:hover { border-color: var(--border-strong); }
+
+    /* Controls (Search + Filters) */
+    .hub-controls {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px;
+      padding: 12px 14px; margin-bottom: 18px;
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .search-wrap { position: relative; flex: 1 1 260px; max-width: 420px; }
+    .search-wrap input {
+      width: 100%; padding: 8px 38px 8px 32px; font-size: 13px;
+      background: #070a0f; border: 1px solid var(--border-strong); border-radius: 6px;
+    }
+    .search-ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 13px; pointer-events: none; }
+    .search-kbd {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-muted);
+      border: 1px solid var(--border-strong); border-radius: 3px; padding: 1px 5px; background: #0f141d;
+    }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .filter-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--text-secondary);
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer;
+      transition: 0.12s; white-space: nowrap;
+    }
+    .filter-btn:hover { background: var(--bg-hover); color: #f8fafc; }
+    .filter-btn.active { background: var(--accent-dim); border-color: var(--accent); color: #7dd3fc; font-weight: 600; }
+    .result-meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); margin: 0 2px 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    /* Cards */
+    .hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 15px; }
+    .hub-card {
+      text-decoration: none; color: inherit;
+      background: linear-gradient(180deg, #141c29 0%, #101622 100%);
+      border: 1px solid var(--border-strong); border-radius: 10px; padding: 17px 19px;
+      display: flex; flex-direction: column; gap: 9px;
+      position: relative;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+    .hub-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--card-accent, var(--accent));
+      background: linear-gradient(180deg, #192436 0%, #121a28 100%);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+    }
+    .hub-card.hidden { display: none !important; }
+    .hub-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hub-chip {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+      padding: 5px 8px; border-radius: 5px; color: #06101b;
+      background: var(--card-chip, linear-gradient(135deg, #38bdf8 0%, #818cf8 100%));
+    }
+    .hub-meta { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .hub-cat { font-family: var(--font-mono); font-size: 9.8px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-top: 2px; }
+    .hub-card h2 { margin: 0; font-size: 17px; color: #f8fafc; letter-spacing: -0.012em; }
+    .hub-card p { margin: 0; font-size: 12.6px; color: var(--text-secondary); line-height: 1.54; }
+    .hub-card p code {
+      font-family: var(--font-mono); font-size: 11.2px; color: #fde68a;
+      background: #090d14; padding: 1px 4px; border-radius: 3px; border: 1px solid var(--border);
+    }
+    .hub-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .hub-pill {
+      font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 4px;
+      background: #0b0f17; border: 1px solid var(--border); color: var(--text-muted);
+    }
+    .hub-open {
+      margin-top: auto; padding-top: 9px; border-top: 1px solid rgba(30, 41, 59, 0.7);
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--card-accent, var(--accent)); font-weight: 700;
+    }
+
+    /* Accent themes per category */
+    .cat-systems { --card-accent: #fbbf24; --card-chip: linear-gradient(135deg, #fbbf24 0%, #f97316 100%); }
+    .cat-core { --card-accent: #38bdf8; --card-chip: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%); }
+    .cat-webcloud { --card-accent: #34d399; --card-chip: linear-gradient(135deg, #34d399 0%, #0ea5e9 100%); }
+    .cat-aimath { --card-accent: #c084fc; --card-chip: linear-gradient(135deg, #c084fc 0%, #818cf8 100%); }
+    .cat-sectools { --card-accent: #fb7185; --card-chip: linear-gradient(135deg, #fb7185 0%, #f59e0b 100%); }
+
+    /* Empty state */
+    .hub-empty {
+      display: none; text-align: center; padding: 40px 20px;
+      border: 1px dashed var(--border-strong); border-radius: 10px; color: var(--text-muted);
+    }
+    .hub-empty.show { display: block; }
+
+    /* Learning Paths */
+    .paths-sec { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
+    .sec-title { margin: 0 0 6px; font-size: 20px; color: #f8fafc; letter-spacing: -0.015em; }
+    .sec-sub { margin: 0 0 14px; font-size: 13px; color: var(--text-muted); }
+    .paths-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 12px; }
+    .path-card {
+      background: #0d131d; border: 1px solid var(--border); border-radius: 9px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .path-card h3 { margin: 0; font-size: 14.5px; color: #f8fafc; }
+    .path-card p { margin: 0; font-size: 12px; color: var(--text-muted); line-height: 1.45; }
+    .path-steps { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 6px; align-items: center; }
+    .path-link {
+      text-decoration: none; font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      padding: 3px 7px; border-radius: 4px; background: var(--bg-elevated);
+      border: 1px solid var(--border-strong); color: var(--accent); transition: 0.12s;
+    }
+    .path-link:hover { background: var(--accent-dim); border-color: var(--accent); color: #f8fafc; }
+    .path-arrow { color: var(--text-muted); font-size: 10px; }
+
+    /* Footer */
+    .hub-foot {
+      margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      font-size: 12.2px; color: var(--text-muted);
+    }
+    .hub-foot code {
+      font-family: var(--font-mono); font-size: 11.2px; color: #fde68a;
+      background: #0b0f17; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border);
+    }
+    .hub-foot a { color: var(--accent); text-decoration: none; }
+    .hub-foot a:hover { text-decoration: underline; }
+
+    @media (max-width: 680px) {
+      .hub-wrap { padding: 14px 14px 48px; }
+      .hub-hero { padding: 18px; }
+      .hub-nav { position: static; }
+      .hub-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hub-wrap">
+    <nav class="hub-nav" aria-label="Primary navigation">
+      <a class="brand-link" href="#top">
+        <span class="brand-chip">CS</span>
+        <span class="brand-text">
+          <span class="brand-title">ComputerConcepts</span>
+          <span class="brand-sub">Interactive CS Studio Suite</span>
+        </span>
+      </a>
+      <div class="hub-nav-links">
+        <a class="nav-lnk" href="#studios">Studios</a>
+        <a class="nav-lnk" href="#paths">Learning Paths</a>
+        <a class="nav-lnk" href="https://github.com/nikhilgajam/ComputerConcepts" target="_blank" rel="noopener noreferrer">GitHub &nearr;</a>
+      </div>
+    </nav>
+
+    <header class="hub-hero" id="top">
+      <div class="row-gap">
+        <span class="tag ok">42 STANDALONE INTERACTIVE STUDIOS</span>
+        <span class="tag">BEGINNER &rarr; EXPERT</span>
+        <span class="tag indigo">ZERO DEPENDENCIES</span>
+      </div>
+      <h1>Learn Computer Science by <span>Running It Live</span></h1>
+      <p>Dark-themed emulators, real-time visualizers, CLI sandboxes, searchable cheat sheets, and 764 structured lessons spanning transistors, physics, quantum gates &amp; geodesy to distributed storage, security &amp; applied AI. Pure HTML, CSS, and vanilla JavaScript — works straight from GitHub Pages or local files with no build step.</p>
+      <div class="hub-hero-cta">
+        <a href="#studios" class="btn btn-accent">Explore All 42 Studios &darr;</a>
+        <a href="ds-emulator/index.html" class="btn btn-run">Start with DS Studio &rarr;</a>
+        <a href="physics-emulator/index.html" class="btn btn-ghost">Try Physics Studio</a>
+        <a href="#paths" class="btn btn-ghost">View Learning Paths</a>
+      </div>
+    </header>
+
+    <section class="hub-stats" aria-label="Suite overview">
+      <div class="kpi-card"><span class="kpi-label">Interactive Studios</span><span class="kpi-value accent">42</span><span class="kpi-sub">Unified dark IDE theme</span></div>
+      <div class="kpi-card"><span class="kpi-label">Interactive Labs</span><span class="kpi-value ok">338</span><span class="kpi-sub">Real client-side engines</span></div>
+      <div class="kpi-card"><span class="kpi-label">Tutorial Lessons</span><span class="kpi-value">764</span><span class="kpi-sub">Beginner &rarr; Expert</span></div>
+      <div class="kpi-card"><span class="kpi-label">Searchable Refs</span><span class="kpi-value">42</span><span class="kpi-sub">Cheat sheets &amp; Ctrl+K</span></div>
+    </section>
+
+    <section id="studios" aria-label="Interactive studios directory">
+      <div class="hub-controls">
+        <div class="search-wrap">
+          <span class="search-ico" aria-hidden="true">&#128269;</span>
+          <input id="hubSearch" type="search" placeholder="Search 42 studios, labs, or topics (e.g. verlet, geohash, rk4, cldr, sat)..." aria-label="Search studios" autocomplete="off" />
+          <span class="search-kbd">/</span>
+        </div>
+        <div class="filter-pills" id="filterPills" role="tablist" aria-label="Filter by category">
+          <button class="filter-btn active" data-cat="all" role="tab" aria-selected="true">All (42)</button>
+          <button class="filter-btn" data-cat="systems" role="tab" aria-selected="false">Systems &amp; Hardware</button>
+          <button class="filter-btn" data-cat="core" role="tab" aria-selected="false">Core CS &amp; Data</button>
+          <button class="filter-btn" data-cat="webcloud" role="tab" aria-selected="false">Web, API &amp; Cloud</button>
+          <button class="filter-btn" data-cat="aimath" role="tab" aria-selected="false">AI, Math &amp; Science</button>
+          <button class="filter-btn" data-cat="sectools" role="tab" aria-selected="false">Security, RE &amp; Craft</button>
+        </div>
+      </div>
+
+      <div class="result-meta">
+        <span id="resultCount">Showing 42 of 42 studios</span>
+        <button id="btnClearFilter" class="btn-link hidden" type="button">Reset filters</button>
+      </div>
+
+      <main class="hub-grid" id="hubGrid">
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="8086 assembly microprocessor cpu emulator vga interrupt bios dos register hardware led lcd stepper traffic" href="8086-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">8086</span><div class="hub-meta"><span class="tag">50 Examples</span><span class="tag ok">14 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>8086 Studio</h2>
+          <p>Full 16-bit Intel 8086 CPU emulator, 2-pass assembler, disassembler, 80&times;25 VGA text &amp; Mode 13h graphics, LEDs, switches, 7-seg, LCD, traffic lights &amp; stepper motor.</p>
+          <div class="hub-tags"><span class="hub-pill">1MB RAM</span><span class="hub-pill">IVT/BIOS</span><span class="hub-pill">Hardware I/O</span><span class="hub-pill">Debugger</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="os operating system linux unix shell vfs pipes inode scheduler fcfs sjf srtf rr mlfq cfs paging mmu tlb deadlock banker coffman mutex semaphore raid io_uring signals ebpf" href="os-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">OS</span><div class="hub-meta"><span class="tag">7 Labs</span><span class="tag ok">19 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>OS Studio</h2>
+          <p>Unix shell with pipes &amp; inode calculator, CPU scheduling (incl. MLFQ, CS overhead &amp; CFS), paging/multi-level page tables/thrashing, Banker's &amp; Coffman deadlocks, Sync/IPC, Disk/RAID 6/<code>io_uring</code>, POSIX signals &amp; security sandbox.</p>
+          <div class="hub-tags"><span class="hub-pill">VFS + Pipes</span><span class="hub-pill">57 Quizzes</span><span class="hub-pill">CFS/MLFQ</span><span class="hub-pill">eBPF/RAID6</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="coa computer organization architecture risc pipeline hazard forwarding branch predictor cache direct mapped associative amat logic gates alu kmap ieee 754 float rv32i endianness mesi coherence amdahl" href="coa-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">COA</span><div class="hub-meta"><span class="tag">9 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>COA Studio</h2>
+          <p>5-stage RISC Pipeline (hazards, forwarding, 2-bit predictor), Set-Associative Cache (3C's &amp; AMAT), Logic Gates/4-bit ALU/Quine-McCluskey K-Maps, IEEE 754 Float32/64, Bases/2's Comp, Virtual Memory/TLB, Amdahl vs Gustafson, RV32I Decoder &amp; MESI coherence.</p>
+          <div class="hub-tags"><span class="hub-pill">RV32I</span><span class="hub-pill">Pipeline</span><span class="hub-pill">AMAT/3C's</span><span class="hub-pill">MESI</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="compiler automata theory computation lexer tokenizer regex parser ast ll1 first follow tac optimizer cfg liveness register allocation dfa nfa pda turing machine vm chomsky" href="compiler-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">CMP</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>Compiler Studio</h2>
+          <p>Lexer &amp; Regex Lab, Recursive-Descent Parser + AST + LL(1) FIRST/FOLLOW tables, TAC with 5 toggleable optimization passes, CFG + Liveness + Graph-Coloring RegAlloc, DFA/NFA subset construction, PDA Stack Lab, 4 Turing Machines &amp; Stack VM / Chomsky Explorer.</p>
+          <div class="hub-tags"><span class="hub-pill">AST/LL(1)</span><span class="hub-pill">TAC Opts</span><span class="hub-pill">RegAlloc</span><span class="hub-pill">PDA/TM</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="ds dsa data structures algorithms array binary search sliding window linked list floyd stack queue shunting yard bst avl heap hash table graph bfs dfs dijkstra prim kruskal topological sort sorting merge quick radix trie dsu dp dynamic programming knapsack lcs segment tree bloom filter big-o interview" href="ds-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">DS</span><div class="hub-meta"><span class="tag">12 Labs</span><span class="tag ok">20 Lessons</span></div></div>
+          <div class="hub-cat">Core CS</div>
+          <h2>DS Studio</h2>
+          <p>Arrays &amp; Sliding Window, Singly/Doubly/Circular Lists + Floyd's Cycle, Stack/Shunting-Yard, BST + AVL rotations, Min/Max Heapify, Chaining/Linear-Probing Hash Table, BFS/DFS/Dijkstra/Prim/Kruskal/Topo, 8 Sorting algos, Trie/DSU, DP, Segment Tree &amp; Bloom Filter.</p>
+          <div class="hub-tags"><span class="hub-pill">AVL/DSU/Trie</span><span class="hub-pill">DP Lab</span><span class="hub-pill">SegTree</span><span class="hub-pill">12 Patterns</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="dbms database sql playground join group by having explain b+ tree index lsm tree rum normalization bcnf functional dependency closure candidate key acid 2pl mvcc deadlock er ddl join algorithms sharding replication aries wal nosql" href="dbms-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">DB</span><div class="hub-meta"><span class="tag">9 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS</div>
+          <h2>DBMS Studio</h2>
+          <p>5-table SQL Playground (<code>LEFT JOIN</code>, <code>HAVING</code>, <code>EXPLAIN</code>), B+ Tree range scans, LSM-Tree &amp; RUM metrics, Normalization + FD closure/candidate keys, 2PL deadlock &amp; MVCC <code>xmin</code>/<code>xmax</code>, ER/DDL generator, Join costs, Sharding/DB Advisor &amp; ARIES crash recovery.</p>
+          <div class="hub-tags"><span class="hub-pill">SQL+EXPLAIN</span><span class="hub-pill">B+/LSM-Tree</span><span class="hub-pill">MVCC/2PL</span><span class="hub-pill">ARIES WAL</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="networks networking cli ping mtr curl traceroute osi headers ipv4 cidr vlsm ipv6 tcp udp tahoe reno cubic bbr ospf dijkstra bellman-ford bgp dns http3 quic tls firewall acl nat wireguard hex dissector" href="networks-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">NET</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">22 Lessons</span></div></div>
+          <div class="hub-cat">Core CS</div>
+          <h2>Net Studio</h2>
+          <p>Diagnostic CLI (<code>ping</code>, <code>mtr</code>, <code>curl -v</code>, <code>ss</code>, <code>iptables</code>), byte-accurate protocol headers, CIDR/VLSM/IPv6 lab, TCP Tahoe/Reno/GBN/SR, OSPF + Bellman-Ford + BGP tie-breaker, HTTP/3 QUIC waterfall, ACL/NAT/WireGuard &amp; hex dissector.</p>
+          <div class="hub-tags"><span class="hub-pill">VLSM/IPv6</span><span class="hub-pill">BGP/OSPF</span><span class="hub-pill">HTTP/3 QUIC</span><span class="hub-pill">TLS 1.3 Hex</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="system design distributed systems interview capacity estimation consistent hashing vnodes rate limiter token bucket load balancer lru lfu cache kafka queue dlq cap pacelc raft quorum circuit breaker backoff jitter blueprints" href="sysdesign-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">SYS</span><div class="hub-meta"><span class="tag">9 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS</div>
+          <h2>System Design Studio</h2>
+          <p>Capacity Estimator (5 presets), Consistent Hashing w/ vnodes, 5 Rate Limiters, Load Balancer + Health Checks, LRU/LFU &amp; Cache Patterns, Multi-Partition Kafka + DLQ, CAP/PACELC &amp; 5-node Raft Split-Brain, Circuit Breaker/Jitter &amp; 6 Architecture Blueprints.</p>
+          <div class="hub-tags"><span class="hub-pill">Raft/CAP</span><span class="hub-pill">Kafka/DLQ</span><span class="hub-pill">5 Rate Lim</span><span class="hub-pill">Blueprints</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="concurrency parallel distributed theory race condition interleaving cas lock-free aba problem memory model store buffer tso arm async goroutines actors barrier rwlock semaphore deadlock lamport vector clocks 2pc saga crdt" href="concurrency-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">CNC</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS</div>
+          <h2>Concurrency &amp; Distributed Theory Studio</h2>
+          <p>Exact DFS Race/Interleaving Explorer, Lock-Free CAS &amp; ABA Problem, Store-Buffer Memory Models (SC/TSO/ARM), Threads/Async/Goroutines/Actors Timeline, Sync Primitives &amp; Deadlock Order, Lamport &amp; Vector Clocks, 2PC <code>IN-DOUBT</code> vs Saga &amp; 5 CRDTs (Merge Laws).</p>
+          <div class="hub-tags"><span class="hub-pill">CAS / ABA</span><span class="hub-pill">TSO / ARM</span><span class="hub-pill">Vector Clocks</span><span class="hub-pill">2PC &amp; CRDTs</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-webcloud" data-cat="webcloud" data-keywords="web browser javascript event loop microtask macrotask raf crp critical rendering path reflow flexbox css grid dom capture bubble specificity cors preflight cache-control etag cookies storage localstorage indexeddb core web vitals lcp inp cls wcag contrast a11y accessibility" href="web-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">WEB</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Web &amp; Cloud</div>
+          <h2>Web &amp; Browser Studio</h2>
+          <p>JS Event Loop visualizer (Call Stack, Microtasks, rAF, Macrotasks), Critical Rendering Path/Reflow, Flexbox &amp; Grid Playground, DOM Capture/Bubble &amp; Selectors L4 Specificity, CORS/Cache-Control/Cookies, Storage Matrix, Core Web Vitals (LCP/INP/CLS) &amp; WCAG 2.2 Contrast.</p>
+          <div class="hub-tags"><span class="hub-pill">Event Loop</span><span class="hub-pill">Flex/Grid</span><span class="hub-pill">CORS/ETag</span><span class="hub-pill">WCAG/CWV</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-webcloud" data-cat="webcloud" data-keywords="linux devops docker dockerfile layer cache kubernetes k8s kubectl yaml ci/cd pipeline blue green canary chmod umask suid cron nginx reverse proxy sre slo error budget burn rate" href="devops-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">OPS</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Web &amp; Cloud</div>
+          <h2>Linux &amp; DevOps Studio</h2>
+          <p>Docker/<code>kubectl</code>/<code>systemctl</code> sandbox CLI, Dockerfile Layer Cache &amp; Linter, Kubernetes Cluster SVG &amp; YAML Validator, CI/CD DAG &amp; Blue-Green/Canary, <code>chmod</code>/<code>umask</code>/SUID bitwise lab, Cron Parser (next 8 runs), Nginx precedence router &amp; SRE SLO/Error Budget/Burn Rate.</p>
+          <div class="hub-tags"><span class="hub-pill">Docker/K8s</span><span class="hub-pill">CI/CD DAG</span><span class="hub-pill">Cron/chmod</span><span class="hub-pill">SLO/Burn Rate</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-webcloud" data-cat="webcloud" data-keywords="cloud aws gcp azure observability iam policy vpc subnet route table security group nacl opentelemetry traceparent tracing waterfall prometheus promql alerting burn rate disaster recovery rto rpo sla finops cost egress" href="cloud-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">CLD</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Web &amp; Cloud</div>
+          <h2>Cloud &amp; Observability Studio</h2>
+          <p>AWS-accurate IAM Policy Evaluator, VPC/Subnet/LPM/SG/NACL Designer, OpenTelemetry Trace Waterfall &amp; <code>traceparent</code>, real subset PromQL Playground, Alert Fatigue vs Burn-Rate SLOs, AWS&harr;GCP&harr;Azure&harr;OSS Mapper, Multi-Region DR &amp; Composite SLA, plus FinOps Cost Estimator.</p>
+          <div class="hub-tags"><span class="hub-pill">IAM / VPC</span><span class="hub-pill">OTel Traces</span><span class="hub-pill">PromQL</span><span class="hub-pill">FinOps / DR</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="ai ml machine learning deep learning llm gradient descent sgd momentum rmsprop adam linear logistic regression neural network backprop xor knn kmeans decision tree gini entropy roc auc confusion matrix ridge bias variance embeddings visualizer pca cosine analogy rag tokenizer bpe transformer self-attention qkv vram flops" href="ml-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">ML</span><div class="hub-meta"><span class="tag">9 Labs</span><span class="tag ok">21 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Graphics</div>
+          <h2>AI &amp; ML Studio</h2>
+          <p>Gradient Descent (SGD/Momentum/RMSProp/Adam), OLS &amp; Logistic Regression, live Backprop Neural Network solving XOR, KNN/K-Means/Decision Trees, ROC-AUC &amp; Confusion Matrix, Bias-Variance/Ridge, <strong>Embeddings Visualizer</strong> (PCA, k-NN, Mixer, Heatmap), Self-Attention (<code>Q/K/V</code>) &amp; LLM VRAM/FLOPs.</p>
+          <div class="hub-tags"><span class="hub-pill">Backprop MLP</span><span class="hub-pill">Embeddings/PCA</span><span class="hub-pill">Self-Attention</span><span class="hub-pill">LLM Scaling</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="discrete math linear algebra logic truth table cnf dnf venn set relations combinatorics pascal birthday paradox sieve bezout totient crt chinese remainder theorem bayes probability binomial poisson normal matrix rref inverse eigenvalues eigenvectors graph theory euler bipartite" href="math-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">MTH</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Graphics</div>
+          <h2>Discrete Math &amp; Linear Algebra Studio</h2>
+          <p>Logic Parser (Truth Tables, CNF/DNF, Equivalence), 2/3-Set Venn &amp; Relation Properties, Exact <code>BigInt</code> Combinatorics/Pascal/Birthday Paradox, Sieve/B&eacute;zout/Totient/CRT, Bayes 1,000-dot Grid &amp; Distributions, 2D Linear Transforms, exact 2&times;2/3&times;3 RREF/Inverse/Eigenvalues &amp; Graph Theory.</p>
+          <div class="hub-tags"><span class="hub-pill">Logic/CRT</span><span class="hub-pill">Bayes Grid</span><span class="hub-pill">RREF/Eigen</span><span class="hub-pill">Graph Theory</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="computer graphics shaders glsl wgsl 3d mvp matrix projection wireframe bresenham midpoint circle barycentric rasterizer raytracer phong blinn-phong pbr ggx z-buffer blending porter duff bezier spline de casteljau color rgb hsl hsv oklch gamma srgb fragment shader mandelbrot sdf" href="graphics-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">GFX</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Graphics</div>
+          <h2>Computer Graphics &amp; Shaders Studio</h2>
+          <p>3D MVP Pipeline &amp; Software Wireframe, Bresenham/Midpoint/Barycentric Rasterizer, live CPU Raytracer, Lambert/Phong/Blinn-Phong/GGX PBR, Z-Buffer &amp; Porter&ndash;Duff Blending, draggable B&eacute;zier/de Casteljau Splines, RGB/HSL/HSV/OKLCH &amp; Gamma, plus safe Fragment Shader Sandbox.</p>
+          <div class="hub-tags"><span class="hub-pill">MVP / PBR</span><span class="hub-pill">Raytracer</span><span class="hub-pill">B&eacute;zier/OKLCH</span><span class="hub-pill">Shaders</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-sectools" data-cat="sectools" data-keywords="crypto cryptography security sha-256 hmac pbkdf2 avalanche caesar vigenere xor aes-gcm diffie-hellman rsa digital signature entropy miller-rabin jwt hs256 oauth2 pkce pki x509 tls owasp sqli xss csp rbac stride zero trust" href="crypto-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">SEC</span><div class="hub-meta"><span class="tag">9 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Security &amp; Craft</div>
+          <h2>Crypto &amp; Security Studio</h2>
+          <p>SHA-256 (WebCrypto + FIPS JS fallback), HMAC, PBKDF2, Avalanche, Caesar (cracker)/Vigen&egrave;re/XOR/AES-256-GCM, DH/MITM &amp; RSA Signatures, Modular Math &amp; Entropy, JWT HS256 &amp; OAuth2/PKCE, PKI/TLS 1.3, OWASP Top 10 (SQLi/XSS/CSP), RBAC &amp; STRIDE Threat Modeling.</p>
+          <div class="hub-tags"><span class="hub-pill">AES-GCM</span><span class="hub-pill">RSA/PKCE</span><span class="hub-pill">OWASP 10</span><span class="hub-pill">STRIDE</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-sectools" data-cat="sectools" data-keywords="git version control cli dag commit branch checkout merge conflict resolver rebase interactive squash cherry-pick stash reflog reset objects blob tree conventional commits bisect hooks blame add -p patch semver release" href="git-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">GIT</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Security, RE &amp; Craft</div>
+          <h2>Git Studio</h2>
+          <p>Real SHA-1 in-memory Git CLI synced with a multi-lane SVG Commit DAG, Three Areas + Remote editor, Merge Strategies &amp; Conflict Resolver, live <code>.git/objects</code> browser, Undo/Reflog, Workflows, <code>bisect</code>/<code>rebase -i</code>, plus <code>git blame</code>, <code>add -p</code> &amp; SemVer Releases.</p>
+          <div class="hub-tags"><span class="hub-pill">SHA-1 CLI</span><span class="hub-pill">Conflicts</span><span class="hub-pill">.git/objects</span><span class="hub-pill">bisect/rebase</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-sectools" data-cat="sectools" data-keywords="swe software engineering testing design patterns gof factory builder singleton adapter decorator facade proxy observer strategy command solid srp ocp lsp isp dip dependency injection test pyramid mutation testing property-based shrinking tdd fizzbuzz cyclomatic complexity code smells architecture hexagonal clean microservices adr code review pr" href="swe-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">SWE</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Security, RE &amp; Craft</div>
+          <h2>Testing &amp; Software Engineering Studio</h2>
+          <p>10 GoF Design Patterns w/ UML &amp; live demos, SOLID Refactor Lab &amp; DI Tracer, Test Pyramid &amp; real Mutation Testing, Property-Based Testing w/ shrinking, TDD Red&ndash;Green&ndash;Refactor katas, McCabe Complexity &amp; Code Smells, Architecture Styles &amp; ADR Markdown / PR Review Studio.</p>
+          <div class="hub-tags"><span class="hub-pill">10 Patterns</span><span class="hub-pill">SOLID / DI</span><span class="hub-pill">Mutation/PBT</span><span class="hub-pill">ADR / PRs</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="ai skills applied llm prompt engineering linter context engineering token budget lost in the middle structured outputs json schema function calling tool use react agent loop skill.md mcp model context protocol workflows multi-agent rag chunking evals regression guardrails prompt injection owasp model router" href="aiskills-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">AIS</span><div class="hub-meta"><span class="tag">9 Labs</span><span class="tag ok">20 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Graphics</div>
+          <h2>AI Skills Studio</h2>
+          <p>Prompt Quality Linter, Context Engineering &amp; Token Budget bar, Structured Output Tool Schema Builder, ReAct Agent Loop w/ guards, <code>SKILL.md</code> &amp; MCP Server Designer, Workflow/Multi-Agent Patterns, RAG Chunking, Evals &amp; Regression Matrix, plus Prompt-Injection Guardrails &amp; Model Router.</p>
+          <div class="hub-tags"><span class="hub-pill">Prompts/Evals</span><span class="hub-pill">SKILL.md/MCP</span><span class="hub-pill">ReAct Agents</span><span class="hub-pill">Guardrails</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-webcloud" data-cat="webcloud" data-keywords="api backend rest graphql grpc protobuf websocket sse openapi json schema validator pagination offset cursor keyset idempotency key double charge webhook hmac-sha256 rfc 9457 problem details rate limit headers versioning breaking change" href="api-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">API</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Web, API &amp; Cloud</div>
+          <h2>API &amp; Backend Studio</h2>
+          <p>REST/GraphQL/gRPC/WS/SSE Comparator, JSON Schema Validator, Offset vs Cursor Pagination drift demo, Idempotency Keys &amp; double-charge fix, HMAC-SHA256 Webhooks &amp; DLQ retries, RFC 9457 Problem Details, Rate-Limit headers &amp; Breaking-Change contract diff checker.</p>
+          <div class="hub-tags"><span class="hub-pill">OpenAPI</span><span class="hub-pill">Idempotency</span><span class="hub-pill">HMAC Webhooks</span><span class="hub-pill">Breaking Diff</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-sectools" data-cat="sectools" data-keywords="regex regular expression nfa thompson backtracking redos catastrophic unicode utf-8 utf-16 utf-32 surrogate pair grapheme myers lcs diff glob gitignore jsonpath nfc nfd nfkc homoglyph escaping" href="regex-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">RX</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Security, RE &amp; Craft</div>
+          <h2>Regex, Text &amp; Unicode Studio</h2>
+          <p>Live Regex Tester w/ named groups, Thompson <code>Regex&rarr;NFA</code> &amp; Backtracking tracer, bounded ReDoS curve analyzer, exact RFC 3629 UTF-8/UTF-16/UTF-32 &amp; surrogate pairs, Myers/LCS diff, Glob/<code>.gitignore</code> matcher, JSONPath extractor &amp; NFC/NFD normalization inspector.</p>
+          <div class="hub-tags"><span class="hub-pill">NFA / ReDoS</span><span class="hub-pill">UTF-8 / 16</span><span class="hub-pill">Myers Diff</span><span class="hub-pill">JSONPath</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="digital electronics hdl verilog systemverilog rtl flip-flop sr jk d t latch clock timing waveform ripple synchronous counter shift register mealy moore fsm 4-variable k-map quine-mccluskey petrick mux decoder encoder comparator 7-segment cla adder setup hold fmax cdc metastability" href="digital-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">HDL</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>Digital Electronics &amp; HDL Studio</h2>
+          <p>Flip-Flops (<code>SR/JK/D/T</code>) w/ live clock timing SVGs, Ripple/Sync/Ring/Johnson Counters &amp; Shift Registers, Mealy vs Moore FSMs, 4-Var Quine&ndash;McCluskey + Petrick K-Map, MUX/Decoder/Encoder/Comparator, 7-Seg &amp; CLA Adder, <code>f_max</code>/Hold/CDC timing &amp; Verilog RTL linter.</p>
+          <div class="hub-tags"><span class="hub-pill">Timing Waves</span><span class="hub-pill">4-Var K-Map</span><span class="hub-pill">FSMs</span><span class="hub-pill">Verilog RTL</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="dsp signals embedded fourier series gibbs sampling nyquist aliasing quantization snr fft cooley-tukey radix-2 window hann fir iir biquad filter uart spi i2c pwm adc tmp36 pid control loop overshoot settling" href="dsp-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">DSP</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>Signals, DSP &amp; Embedded Studio</h2>
+          <p>Fourier Series &amp; Gibbs overshoot, Sampling/Nyquist Aliasing &amp; Quantization SNR, exact Cooley&ndash;Tukey Radix-2 FFT + windows, FIR/IIR Biquad filters, UART frame timing, SPI Modes 0&ndash;3 &amp; I&sup2;C protocol SVGs, PWM/ADC scaling &amp; live 2nd-order PID Control Loop tuner.</p>
+          <div class="hub-tags"><span class="hub-pill">Radix-2 FFT</span><span class="hub-pill">FIR / IIR</span><span class="hub-pill">UART/SPI/I&sup2;C</span><span class="hub-pill">PID Tuner</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-sectools" data-cat="sectools" data-keywords="reverse engineering binary elf64 hex dump ascii endianness magic signature pe png pdf zip wasm c struct alignment padding optimizer stack frame cdecl system v amd64 buffer overflow canary nx aslr bitwise decompiler puzzle integer overflow uaf format string plt got relro" href="binary-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">BIN</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Security, RE &amp; Craft</div>
+          <h2>Reverse Engineering &amp; Binary Studio</h2>
+          <p>Hex/ASCII/LE-BE Inspector &amp; 9 Magic Signatures, ELF64 layout &amp; <code>W^X</code> map, C Struct Padding Optimizer, System V AMD64 / <code>cdecl</code> Stack Frames, Defensive Buffer Overflow/Canary/NX/ASLR, 64-bit Bitwise &amp; Decompiler Puzzles, Integer Overflow/UAF &amp; PLT/GOT/RELRO tracer.</p>
+          <div class="hub-tags"><span class="hub-pill">ELF64 / Hex</span><span class="hub-pill">Struct Pad</span><span class="hub-pill">Canary/NX</span><span class="hub-pill">PLT / GOT</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-sectools" data-cat="sectools" data-keywords="blockchain web3 pow pos bft sha-256 hash chain merkle tree spv proof utxo account nonce p2p gossip fork resolution mempool fee rate reentrancy cei eip-1559 gas finality slashing secp256k1 ecdsa" href="blockchain-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">CHN</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Security, RE &amp; Craft</div>
+          <h2>Blockchain &amp; Web3 Internals Studio</h2>
+          <p>Pure-JS SHA-256 Hash Chain &amp; PoW miner, Merkle Tree &amp; SPV proof verifier, UTXO vs Account/Nonce state, P2P Gossip &amp; Fork convergence, Mempool Fee-Rate builder, Reentrancy vs CEI + EIP-1559 gas, PoW/PoS/BFT finality &amp; slashing, plus real <code>BigInt</code> secp256k1 ECDSA flow.</p>
+          <div class="hub-tags"><span class="hub-pill">Merkle / SPV</span><span class="hub-pill">UTXO / Gas</span><span class="hub-pill">Reentrancy</span><span class="hub-pill">secp256k1</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="big data distributed mapreduce combiner shuffle spark dag narrow wide reducebykey groupbykey skew salting parquet orc columnar predicate pushdown zone map hyperloglog hll count-min sketch minhash lsh jaccard streaming window watermark lakehouse lambda kappa small files" href="bigdata-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">BIG</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS &amp; Data</div>
+          <h2>Distributed Data &amp; Big Data Studio</h2>
+          <p>Step-by-step MapReduce w/ Combiner savings, Spark Narrow/Wide DAG &amp; skew salting, Row vs Columnar Parquet zone-map pruning, exact <strong>HyperLogLog</strong>, <strong>Count-Min Sketch</strong>, <strong>MinHash/LSH</strong> Jaccard, Event-Time Windows/Watermarks &amp; Lakehouse/Small-Files calc.</p>
+          <div class="hub-tags"><span class="hub-pill">MapReduce/Spark</span><span class="hub-pill">Parquet</span><span class="hub-pill">HLL / CMS</span><span class="hub-pill">Watermarks</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="programming languages type theory gc garbage collection mark-sweep reference counting cycle leak cheney copying generational closures lexical dynamic scope call-by-value name need reference hindley-milner algorithm w unification variance covariance contravariance adt exhaustiveness lambda calculus church numerals" href="pl-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">PL</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS &amp; Data</div>
+          <h2>Programming Languages &amp; Type Theory Studio</h2>
+          <p>4 live Garbage Collectors (Mark-Sweep, RefCount cycle leak, Cheney Copying, Generational), Lexical vs Dynamic Closures, CBV/CBN/CBNeed/CBR, real <strong>Hindley&ndash;Milner Algorithm W</strong> type inference, Variance soundness, ADTs/Exhaustiveness, <code>&alpha;/&beta;/&eta;</code> Lambda Calculus &amp; 10-language matrix.</p>
+          <div class="hub-tags"><span class="hub-pill">4 GC Heaps</span><span class="hub-pill">Algorithm W</span><span class="hub-pill">&lambda;-Calculus</span><span class="hub-pill">Variance/ADTs</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="search engines information retrieval inverted index postings delta varint stemming boolean phrase query skip pointer tf-idf okapi bm25 hybrid rrf reciprocal rank fusion pagerank dangling levenshtein damerau edit distance trigram precision recall mrr map ndcg trie autocomplete" href="search-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">IR</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS &amp; Data</div>
+          <h2>Search Engines &amp; IR Studio</h2>
+          <p>Text Analyzer &amp; Inverted Index (postings, &Delta;-gaps, Varint), Boolean/Phrase execution w/ skip pointers, TF-IDF vs Okapi BM25 saturation, Hybrid BM25+Dense RRF fusion, PageRank solver (spider traps/dead ends), Levenshtein/Damerau DP matrix, NDCG/MRR/MAP grader &amp; Trie autocomplete.</p>
+          <div class="hub-tags"><span class="hub-pill">BM25 / RRF</span><span class="hub-pill">PageRank</span><span class="hub-pill">Edit Dist</span><span class="hub-pill">NDCG / Trie</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="quantum computing qubit bloch sphere gates hadamard pauli cnot cz swap toffoli entanglement bell state ghz w purity concurrence grover search deutsch jozsa teleportation error correction bit flip qft fourier transform shor period finding" href="quantum-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">Q</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Science</div>
+          <h2>Quantum Computing Studio</h2>
+          <p>Orbitable 3D Bloch Sphere SVG, 2&ndash;4Q Statevector Circuit Composer &amp; Born sampling, Bell/GHZ/W Entanglement &amp; Purity, Grover's Search amplification, Deutsch&ndash;Jozsa 1-query oracle, Teleportation (fidelity 1.000), 3Q Bit-Flip QEC &amp; QFT / Shor period-finding.</p>
+          <div class="hub-tags"><span class="hub-pill">Bloch Sphere</span><span class="hub-pill">Bell / Grover</span><span class="hub-pill">Teleport/QEC</span><span class="hub-pill">QFT / Shor</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="reinforcement learning rl game ai mdp gridworld value iteration policy iteration bellman cliff walking q-learning sarsa multi-armed bandit ucb1 thompson sampling regret td0 monte carlo minimax alpha-beta pruning tic-tac-toe mcts ppo rlhf dpo" href="rl-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">RL</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Science</div>
+          <h2>RL &amp; Game AI Studio</h2>
+          <p>GridWorld Value/Policy Iteration, Cliff-Walking Q-Learning vs SARSA, Multi-Armed Bandits (<code>&epsilon;</code>-greedy, UCB1, Thompson), MC vs TD(0), Minimax &amp; Alpha&ndash;Beta pruning tree, unbeatable Tic-Tac-Toe AI, MCTS UCB1 stepper &amp; PPO/RLHF/DPO intuition.</p>
+          <div class="hub-tags"><span class="hub-pill">MDP / Q-Learn</span><span class="hub-pill">Bandits</span><span class="hub-pill">&alpha;&beta; / MCTS</span><span class="hub-pill">PPO / RLHF</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="computer vision image processing cv canvas convolution kernel sobel blur sharpen laplacian canny edge histogram equalization otsu threshold morphology erode dilate connected components affine bilinear iou nms harris corner cnn maxpool vit patch" href="cv-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">CV</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Science</div>
+          <h2>Computer Vision Studio</h2>
+          <p>Editable 3&times;3 Convolution Kernels (+ local image upload), 5-Stage Canny Edge pipeline, Histogram/Equalization &amp; Exact Otsu, Morphology &amp; Union-Find CCL, Affine/Bilinear Warp loupes, draggable IoU &amp; NMS boxes, Harris Corners &amp; CNN vs ViT Patches.</p>
+          <div class="hub-tags"><span class="hub-pill">Kernels/Canny</span><span class="hub-pill">Otsu / Morph</span><span class="hub-pill">IoU / NMS</span><span class="hub-pill">Harris / ViT</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="robotics path planning a* dijkstra greedy bfs rrt artificial potential fields local minima inverse kinematics fk ik 2-dof robotic arm kalman filter covariance ellipse sensor fusion lidar raycast occupancy grid differential drive odometry" href="robotics-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">BOT</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>Robotics &amp; Planning Studio</h2>
+          <p>24&times;14 <code>A*</code>/Dijkstra/Greedy Grid, Continuous RRT w/ smoothing, Potential Fields &amp; U-Trap local minima, draggable 2-DOF Arm FK/IK, 1D Kalman Filter &plusmn;2&sigma; band, 2D Covariance Fusion, Lidar Log-Odds Occupancy Grid &amp; Differential-Drive Odometry.</p>
+          <div class="hub-tags"><span class="hub-pill">A* / RRT</span><span class="hub-pill">2-DOF IK</span><span class="hub-pill">Kalman / Fusion</span><span class="hub-pill">Lidar Grid</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-sectools" data-cat="sectools" data-keywords="ctf appsec defensive security challenge sqli parameterized xss context escape jwt alg none path traversal canonicalization ssrf allowlist idor rbac cors csrf command injection subprocess scorecard" href="ctf-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">CTF</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Security, RE &amp; Craft</div>
+          <h2>AppSec &amp; Defensive CTF Studio</h2>
+          <p>8 safe, automated-test patch challenges: SQLi, 4-context XSS escaping, JWT Audit, Path Traversal (<code>....//</code> &amp; double-encoding), SSRF (<code>0x7f000001</code>, <code>127.1</code>), IDOR/RBAC, CORS/CSRF &amp; Command Injection — tracked by a live <code>0/8 &rarr; 8/8</code> scorecard.</p>
+          <div class="hub-tags"><span class="hub-pill">0/8 Patched</span><span class="hub-pill">SQLi / XSS</span><span class="hub-pill">SSRF / Path</span><span class="hub-pill">IDOR / CMDi</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="computer arithmetic booth signed multiplication restoring non-restoring division carry-save adder csa wallace tree crc-8 crc-16 crc-32 hamming 7,4 secded ecc tomasulo out-of-order reservation station rob rat cdb fixed-point q8.8 bfloat16 fp8 btb tournament branch predictor" href="arith-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">ALU</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>Arithmetic, ECC &amp; OoO Studio</h2>
+          <p>Booth's Signed Mult tracer, Restoring vs Non-Restoring Div, CSA/Wallace Tree delays, GF(2) CRC-4/8/16/32 long division, clickable Hamming (7,4) &amp; SECDED (8,4), Tomasulo OoO (RS/ROB/RAT/CDB), <code>Q8.8</code>/<code>BF16</code>/<code>FP8</code> &amp; Tournament Branch Predictor.</p>
+          <div class="hub-tags"><span class="hub-pill">Booth / Div</span><span class="hub-pill">CRC / SECDED</span><span class="hub-pill">Tomasulo</span><span class="hub-pill">Q8.8 / BF16</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="queueing theory m/m/1 m/m/c erlang-c m/d/1 little's law a/b testing z-test p-value power srm sample size mde peeking multiple testing bonferroni fdr funnel cohort retention monte carlo pi gambler's ruin percentiles simpson's paradox" href="stats-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">STA</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Science</div>
+          <h2>Queueing, A/B Stats &amp; Metrics Studio</h2>
+          <p><code>M/M/1</code> &amp; Erlang-C Hockey-Stick curve, <code>M/M/1</code> vs <code>M/D/1</code> sim, A/B Z-Test/Power/SRM, Sample Size &amp; MDE, 200-A/A Peeking Trap (Bonferroni/BH FDR), Funnel &amp; Cohort Heatmap, Monte Carlo (&pi;/Project/Ruin) &amp; Simpson's Paradox.</p>
+          <div class="hub-tags"><span class="hub-pill">M/M/c / p99</span><span class="hub-pill">A/B &amp; SRM</span><span class="hub-pill">Peeking FPR</span><span class="hub-pill">Monte Carlo</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="distributed storage file systems erasure coding reed-solomon replication durability zfs btrfs copy-on-write cow snapshot merkle scrub ssd nvme ftl wear leveling trim garbage collection waf s3 object multipart dynamo sloppy quorum hinted handoff anti-entropy ext4 extents journaling backup 3-2-1 gfs" href="storage-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">STR</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS &amp; Data</div>
+          <h2>Distributed Storage &amp; FS Studio</h2>
+          <p>GF(2<sup>8</sup>) Erasure Coding <code>(k+m)</code> vs Replication durability, ZFS/Btrfs CoW Snapshots &amp; Merkle bit-rot healing, SSD FTL/TRIM/GC/WAF grid, S3 Multipart &amp; Lifecycle, Dynamo Sloppy Quorum/Hinted Handoff, Ext4 Extents/Journaling, 3-2-1-1-0 GFS &amp; Media Specs.</p>
+          <div class="hub-tags"><span class="hub-pill">RS (k+m)</span><span class="hub-pill">ZFS CoW</span><span class="hub-pill">SSD FTL/WAF</span><span class="hub-pill">Dynamo / GFS</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="audio music dsp web audio synthesizer piano adsr envelope filter midi equal temperament 12-tet chords mel filterbank spectrogram stft pitch detection autocorrelation compressor limiter eq delay reverb bitcrusher pcm bitrate codecs latency" href="audio-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">AUD</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Science</div>
+          <h2>Audio &amp; Music DSP Studio</h2>
+          <p>Playable Web Audio Synth (piano, ADSR, resonant LPF), MIDI/12-TET Chords &amp; Arpeggio, Mel Filterbank &amp; STFT Spectrogram canvas, Autocorrelation Pitch Detector, Compressor/Limiter curve, 3-Band RBJ EQ &amp; Delay, Bitcrusher/PCM Bitrate &amp; Audio Latency.</p>
+          <div class="hub-tags"><span class="hub-pill">Web Audio</span><span class="hub-pill">Mel / STFT</span><span class="hub-pill">Pitch / EQ</span><span class="hub-pill">Bitcrusher</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="functional programming fp monads functor applicative validation railway oriented programming currying partial application pipe persistent data structures structural sharing transducers recursion tco trampoline foldl foldr purity referential transparency io state" href="fp-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">FP</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS &amp; Data</div>
+          <h2>Functional Programming &amp; Monads Studio</h2>
+          <p>Currying/Partial/Pipe SVG, Functor Boxes &amp; Laws, Monad Railway-Oriented Programming &amp; 3-Law verifier, Applicative Validation vs <code>Either</code>, Persistent Structural Sharing (<code>===</code> proof), Single-Pass Transducers, Trampoline <code>sum(10000)</code> &amp; Pure/<code>IO</code>/<code>State</code>.</p>
+          <div class="hub-tags"><span class="hub-pill">Functor/Monad</span><span class="hub-pill">Railway</span><span class="hub-pill">Sharing DAG</span><span class="hub-pill">Transducers</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-systems" data-cat="systems" data-keywords="game engines 2d physics euler symplectic verlet rk4 harmonic oscillator rigid body collision impulse restitution sat separating axis theorem mtv quadtree spatial hash broad phase cloth pbd ecs aos soa cache line fixed timestep accumulator rollback netcode" href="physics-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">PHY</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Systems &amp; Hardware</div>
+          <h2>Game Engines &amp; 2D Physics Studio</h2>
+          <p>Euler vs Symplectic vs Verlet vs RK4 drift, Rigid-Body Impulse collisions, draggable SAT Polygon/MTV SVG, Broad-Phase QuadTree vs Spatial Hash vs Brute Force, Verlet Cloth, ECS AoS/SoA cache lines, Fixed-Timestep Accumulator &amp; Rollback Netcode.</p>
+          <div class="hub-tags"><span class="hub-pill">RK4 / Verlet</span><span class="hub-pill">SAT / Impulse</span><span class="hub-pill">ECS SoA</span><span class="hub-pill">Rollback</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-core" data-cat="core" data-keywords="spatial databases geospatial haversine great circle bearing rhumb geohash base32 neighbors quadtree r-tree mbr guttman point in polygon ray casting winding number map projections mercator tissot indicatrix dispatch h3 postgis geojson wkt shoelace" href="geo-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">GEO</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Core CS &amp; Data</div>
+          <h2>Spatial Databases &amp; Geo Studio</h2>
+          <p>Haversine Great-Circle World Map, Geohash Base32 &amp; 8 Neighbors, QuadTree radius search, Guttman Quadratic-Split R-Tree MBRs, Ray-Casting/Winding PIP, Tissot/Mercator Projections, Nearby Driver Dispatch &amp; PostGIS/GeoJSON&harr;WKT inspector.</p>
+          <div class="hub-tags"><span class="hub-pill">Haversine</span><span class="hub-pill">Geohash/R-Tree</span><span class="hub-pill">Tissot/PIP</span><span class="hub-pill">GeoJSON/WKT</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-aimath" data-cat="aimath" data-keywords="numerical methods scientific computing root finding bisection newton raphson secant quadrature riemann trapezoid simpson gauss legendre ode euler rk4 stiff runge phenomenon chebyshev cubic spline lu cholesky jacobi gauss seidel condition number cancellation kahan sparse coo csr csc finite difference complex step" href="numeric-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">NUM</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">AI, Math &amp; Science</div>
+          <h2>Numerical Methods Studio</h2>
+          <p>Bisection/Newton/Secant roots, Simpson &amp; Gauss&ndash;Legendre quadrature, Euler/RK4/Stiff ODE stability, Runge vs Chebyshev vs Natural Cubic Splines, LU/Cholesky/Jacobi/GS, Condition Number/Cancellation/Kahan, Sparse <code>COO/CSR/CSC</code> &amp; Complex-Step V-curve.</p>
+          <div class="hub-tags"><span class="hub-pill">Newton / RK4</span><span class="hub-pill">Splines</span><span class="hub-pill">CSR / Kahan</span><span class="hub-pill">Complex-Step</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+
+        <a class="hub-card cat-webcloud" data-cat="webcloud" data-keywords="i18n l10n internationalization localization design systems timezone dst iso-8601 cldr plural rules intl.pluralrules currency banker rounding bidi rtl logical css icu messageformat pseudo-localization clamp fluid typography tokens wcag contrast collator sorting" href="i18n-emulator/index.html">
+          <div class="hub-top"><span class="hub-chip">I18N</span><div class="hub-meta"><span class="tag">8 Labs</span><span class="tag ok">18 Lessons</span></div></div>
+          <div class="hub-cat">Web, API &amp; Cloud</div>
+          <h2>i18n &amp; Design Systems Studio</h2>
+          <p>Timezone/DST/ISO <code>YYYY</code> trap simulator, CLDR <code>Intl.PluralRules</code> (incl. 6-form Arabic), Currencies/<code>en-IN</code>/Banker's Rounding, BiDi/RTL Logical CSS, ICU MessageFormat &amp; Pseudo-Loc, Fluid <code>clamp()</code> Type Scales, 3-Tier WCAG Tokens &amp; <code>Intl.Collator</code>.</p>
+          <div class="hub-tags"><span class="hub-pill">DST / CLDR</span><span class="hub-pill">BiDi / RTL</span><span class="hub-pill">ICU / clamp()</span><span class="hub-pill">Tokens</span></div>
+          <span class="hub-open"><span>Launch Studio</span><span>&rarr;</span></span>
+        </a>
+      </main>
+
+      <div class="hub-empty" id="hubEmpty">
+        <p style="margin:0 0 8px;font-size:15px;color:#f8fafc">No studios match your search.</p>
+        <button class="btn btn-accent btn-sm" id="btnEmptyReset" type="button">Show all 42 studios</button>
+      </div>
+    </section>
+
+    <section class="paths-sec" id="paths" aria-label="Recommended learning paths">
+      <h2 class="sec-title">Recommended Learning Paths</h2>
+      <p class="sec-sub">12 curated tracks covering all 42 studios — from first principles to specialized engineering.</p>
+      <div class="paths-grid">
+        <div class="path-card">
+          <h3>&#127891; CS Foundations</h3>
+          <p>Core university curriculum from discrete math to operating systems and networks.</p>
+          <div class="path-steps">
+            <a class="path-link" href="math-emulator/index.html">Math</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="ds-emulator/index.html">DS</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="coa-emulator/index.html">COA</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="os-emulator/index.html">OS</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="networks-emulator/index.html">Net</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#128188; Technical Interview Prep</h3>
+          <p>High-yield algorithms, SQL, system design, concurrency &amp; architecture craft.</p>
+          <div class="path-steps">
+            <a class="path-link" href="ds-emulator/index.html">DS</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="dbms-emulator/index.html">DBMS</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="sysdesign-emulator/index.html">SysDesign</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="concurrency-emulator/index.html">Conc</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="swe-emulator/index.html">SWE</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#127760; Full-Stack Web &amp; i18n</h3>
+          <p>Browser internals, resilient APIs, text/regex, global locales &amp; design tokens.</p>
+          <div class="path-steps">
+            <a class="path-link" href="web-emulator/index.html">Web</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="api-emulator/index.html">API</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="regex-emulator/index.html">Regex</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="i18n-emulator/index.html">i18n</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="git-emulator/index.html">Git</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#9729; Backend, Cloud &amp; SRE</h3>
+          <p>Ship, scale, store &amp; observe reliable production services with real SLO math.</p>
+          <div class="path-steps">
+            <a class="path-link" href="git-emulator/index.html">Git</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="devops-emulator/index.html">DevOps</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="cloud-emulator/index.html">Cloud</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="storage-emulator/index.html">Storage</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="stats-emulator/index.html">Stats</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#129504; AI, ML &amp; Applied Agents</h3>
+          <p>From linear algebra &amp; A/B stats to Transformers, RAG, evals &amp; MCP skills.</p>
+          <div class="path-steps">
+            <a class="path-link" href="math-emulator/index.html">Math</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="stats-emulator/index.html">Stats</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="ml-emulator/index.html">AI &amp; ML</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="search-emulator/index.html">Search/IR</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="aiskills-emulator/index.html">AI Skills</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#129302; Vision, RL &amp; Robotics</h3>
+          <p>Perceive scenes, learn policies, process signals &amp; plan autonomous motion.</p>
+          <div class="path-steps">
+            <a class="path-link" href="cv-emulator/index.html">CV</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="rl-emulator/index.html">RL</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="dsp-emulator/index.html">DSP</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="robotics-emulator/index.html">Robotics</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#128451; Data, Search &amp; Geospatial</h3>
+          <p>Relational internals, distributed analytics, BM25/RRF, maps &amp; durable storage.</p>
+          <div class="path-steps">
+            <a class="path-link" href="dbms-emulator/index.html">DBMS</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="bigdata-emulator/index.html">Big Data</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="search-emulator/index.html">Search/IR</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="geo-emulator/index.html">Geo</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="storage-emulator/index.html">Storage</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#9881; Hardware &amp; Silicon</h3>
+          <p>Go from flip-flops, arithmetic &amp; ECC to 8086, pipelines &amp; ELF binaries.</p>
+          <div class="path-steps">
+            <a class="path-link" href="digital-emulator/index.html">Digital</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="arith-emulator/index.html">Arith/OoO</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="8086-emulator/index.html">8086</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="coa-emulator/index.html">COA</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="binary-emulator/index.html">Binary</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#955; Languages &amp; Compilers</h3>
+          <p>Tokenizing, parsing, type inference, GC, monads &amp; concurrency semantics.</p>
+          <div class="path-steps">
+            <a class="path-link" href="regex-emulator/index.html">Regex</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="compiler-emulator/index.html">Compiler</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="pl-emulator/index.html">PL/Types</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="fp-emulator/index.html">FP</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="concurrency-emulator/index.html">Conc</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#128274; Security &amp; Blockchain</h3>
+          <p>Modern cryptography, hands-on defense patching, binaries &amp; consensus.</p>
+          <div class="path-steps">
+            <a class="path-link" href="crypto-emulator/index.html">Crypto</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="ctf-emulator/index.html">CTF</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="binary-emulator/index.html">Binary</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="blockchain-emulator/index.html">Blockchain</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="api-emulator/index.html">API</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#127918; Game Dev, Audio &amp; Graphics</h3>
+          <p>Shaders, raytracing, 2D physics/rollback netcode, Web Audio &amp; game AI.</p>
+          <div class="path-steps">
+            <a class="path-link" href="graphics-emulator/index.html">Graphics</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="physics-emulator/index.html">Physics</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="audio-emulator/index.html">Audio</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="rl-emulator/index.html">RL / AI</a>
+          </div>
+        </div>
+        <div class="path-card">
+          <h3>&#9883; Scientific &amp; Quantum Computing</h3>
+          <p>Continuous math, ODE/numerical stability, signals &amp; quantum algorithms.</p>
+          <div class="path-steps">
+            <a class="path-link" href="math-emulator/index.html">Math</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="numeric-emulator/index.html">Numeric</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="stats-emulator/index.html">Stats</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="dsp-emulator/index.html">DSP</a><span class="path-arrow">&rarr;</span>
+            <a class="path-link" href="quantum-emulator/index.html">Quantum</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="hub-foot">
+      <span>Inside any studio: <code>1–9</code> switch labs &middot; <code>Ctrl+K</code> Quick Jump &middot; <code>?</code> Reference &middot; <code>Esc</code> close modal</span>
+      <span>MIT License &middot; Press <code>/</code> here to search &middot; Hosted with <a href="https://pages.github.com/" target="_blank" rel="noopener noreferrer">GitHub Pages</a></span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      const search = document.getElementById('hubSearch');
+      const pills = Array.from(document.querySelectorAll('#filterPills .filter-btn'));
+      const cards = Array.from(document.querySelectorAll('#hubGrid .hub-card'));
+      const resultCount = document.getElementById('resultCount');
+      const clearBtn = document.getElementById('btnClearFilter');
+      const emptyBox = document.getElementById('hubEmpty');
+      const emptyReset = document.getElementById('btnEmptyReset');
+      let activeCat = 'all';
+
+      function applyFilter() {
+        const q = search.value.trim().toLowerCase();
+        let shown = 0;
+        for (const card of cards) {
+          const catOk = activeCat === 'all' || card.dataset.cat === activeCat;
+          const hay = (card.textContent + ' ' + (card.dataset.keywords || '')).toLowerCase();
+          const qOk = !q || hay.includes(q);
+          const vis = catOk && qOk;
+          card.classList.toggle('hidden', !vis);
+          if (vis) shown++;
+        }
+        resultCount.textContent = `Showing ${shown} of ${cards.length} studios`;
+        const isFiltered = activeCat !== 'all' || q.length > 0;
+        clearBtn.classList.toggle('hidden', !isFiltered);
+        emptyBox.classList.toggle('show', shown === 0);
+      }
+
+      function resetAll() {
+        search.value = '';
+        activeCat = 'all';
+        pills.forEach(p => {
+          const on = p.dataset.cat === 'all';
+          p.classList.toggle('active', on);
+          p.setAttribute('aria-selected', String(on));
+        });
+        applyFilter();
+      }
+
+      search.addEventListener('input', applyFilter);
+      pills.forEach(p => {
+        p.addEventListener('click', () => {
+          activeCat = p.dataset.cat;
+          pills.forEach(x => {
+            const on = x === p;
+            x.classList.toggle('active', on);
+            x.setAttribute('aria-selected', String(on));
+          });
+          applyFilter();
+        });
+      });
+      clearBtn.addEventListener('click', resetAll);
+      emptyReset.addEventListener('click', resetAll);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === '/' && document.activeElement !== search && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          search.focus({ preventScroll: true });
+        } else if (e.key === 'Escape' && (search.value || activeCat !== 'all')) {
+          resetAll();
+          search.blur();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

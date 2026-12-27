@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Signals, DSP &amp; Embedded Studio — Fourier, Nyquist, FFT, Filters, UART/SPI/I²C, PWM &amp; PID</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .slider-row { display: grid; grid-template-columns: 78px 1fr 56px; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11.8px; }
+    .slider-row label { color: var(--text-secondary); font-weight: 600; white-space: nowrap; }
+    .slider-row output { text-align: right; color: var(--accent); font-weight: 700; }
+    .slider-stack { display: flex; flex-direction: column; gap: 7px; }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+    .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+    .leg-dot { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+    .hw-preview { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .led-bulb { width: 42px; height: 42px; border-radius: 50%; border: 2px solid #334155; transition: background 0.1s, box-shadow 0.1s; flex-shrink: 0; }
+    .motor-rotor { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; position: relative; background: #0b0f17; flex-shrink: 0; }
+    .motor-blade { position: absolute; width: 32px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #38bdf8, #818cf8); }
+    .motor-blade.v { transform: rotate(90deg); background: linear-gradient(90deg, #34d399, #38bdf8); }
+    @keyframes dspSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .mode-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .mode-card { background: #0b0f17; border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px; cursor: pointer; text-align: center; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+    .mode-card:hover { border-color: var(--accent); }
+    .mode-card.active { background: var(--accent-dim); border-color: var(--accent); color: #f8fafc; font-weight: 700; }
+    .uart-chip-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+    .uart-char-btn { font-family: var(--font-mono); font-size: 11.5px; padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border); background: #0b0f17; color: var(--text-secondary); cursor: pointer; }
+    .uart-char-btn.active { border-color: var(--accent); background: var(--accent-dim); color: #f8fafc; font-weight: 700; }
+    .bus-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 4px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; }
+    .svg-box.tall { min-height: 220px; }
+    .check-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+    @media (max-width: 960px) { .mode-grid { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">DSP</div>
+          <div class="brand-text">
+            <span class="brand-title">Signals, DSP &amp; Embedded Studio</span>
+            <span class="brand-sub">Fourier, Nyquist, FFT, Filters, UART/SPI/I²C, PWM &amp; PID</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Signals &amp; Spectrum</div>
+        <button class="nav-item active" data-view="fourier"><span class="nav-icon">FS</span><div><div class="nav-label">Fourier Series Builder</div><div class="nav-sub">Harmonics 1–7 &amp; Gibbs</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="sampling"><span class="nav-icon">NQ</span><div><div class="nav-label">Sampling &amp; Nyquist</div><div class="nav-sub">Aliasing &amp; ADC SNR</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="fft"><span class="nav-icon">FFT</span><div><div class="nav-label">FFT Spectrum Analyzer</div><div class="nav-sub">Radix-2 &amp; Windowing</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="filters"><span class="nav-icon">LPF</span><div><div class="nav-label">Digital Filters</div><div class="nav-sub">FIR Avg &amp; IIR Biquad</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Embedded &amp; Control</div>
+        <button class="nav-item" data-view="uart"><span class="nav-icon">TX</span><div><div class="nav-label">UART Frame Decoder</div><div class="nav-sub">Baud, Parity &amp; Timing</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="buses"><span class="nav-icon">BUS</span><div><div class="nav-label">SPI &amp; I²C Protocols</div><div class="nav-sub">CPOL/CPHA &amp; ACK</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="pwm"><span class="nav-icon">PWM</span><div><div class="nav-label">PWM &amp; ADC Scaling</div><div class="nav-sub">Duty Cycle &amp; Sensors</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="pid"><span class="nav-icon">PID</span><div><div class="nav-label">PID Control Tuner</div><div class="nav-sub">Step Response &amp; Windup</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: FOURIER SERIES BUILDER ===================== -->
+        <div class="view active" id="view-fourier">
+          <div class="view-head">
+            <div>
+              <h2>Waveform Generator &amp; Fourier Series Builder</h2>
+              <p>Sum harmonics <code>H1</code>–<code>H7</code> to synthesize Sine, Square, Triangle &amp; Sawtooth waves and observe the <strong>Gibbs phenomenon</strong> live.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm fs-preset" data-preset="sine">Sine</button>
+                <button class="btn btn-seg btn-sm fs-preset active" data-preset="square">Square</button>
+                <button class="btn btn-seg btn-sm fs-preset" data-preset="triangle">Triangle</button>
+                <button class="btn btn-seg btn-sm fs-preset" data-preset="sawtooth">Sawtooth</button>
+              </div>
+              <button id="btnFsZero" class="btn btn-ghost btn-sm">Clear</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">RMS Value</span><span class="kpi-value accent" id="fsRms">0.000</span><span class="kpi-sub">Root-Mean-Square</span></div>
+            <div class="kpi-card"><span class="kpi-label">Peak-to-Peak (Vpp)</span><span class="kpi-value" id="fsVpp">0.000</span><span class="kpi-sub">Max − Min</span></div>
+            <div class="kpi-card"><span class="kpi-label">Crest Factor</span><span class="kpi-value ok" id="fsCrest">0.000</span><span class="kpi-sub">Peak / RMS</span></div>
+            <div class="kpi-card"><span class="kpi-label">THD (%)</span><span class="kpi-value warn" id="fsThd">0.0%</span><span class="kpi-sub">vs Fundamental H1</span></div>
+            <div class="kpi-card"><span class="kpi-label">Peak Overshoot</span><span class="kpi-value" id="fsPeak">0.000</span><span class="kpi-sub" id="fsGibbsNote">Ideal target ±1.00</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span id="fsPlotTitle">Composite Waveform &amp; Individual Harmonics</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>Sum</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>Ideal Target</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#818cf8"></span>Harmonics</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <svg id="fsSvg" viewBox="0 0 760 280" class="svg-box"></svg>
+                <div class="small muted mono mt-8" id="fsFormula"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Harmonic Weights (1st–7th)</span><label class="check-lbl"><input type="checkbox" id="fsShowComps" checked /> Overlay</label></div>
+              <div class="card-body">
+                <div class="slider-row mb-8">
+                  <label for="fsFreq">Freq (Hz)</label>
+                  <input id="fsFreq" type="range" min="1" max="6" step="0.5" value="2" />
+                  <output id="fsFreqVal">2.0</output>
+                </div>
+                <div id="fsSliders" class="slider-stack"></div>
+                <div class="callout mt-12 small" id="fsHint"><strong>Gibbs Phenomenon:</strong> Even with odd harmonics added, sharp discontinuities retain an ~8.95% overshoot ring near every step edge.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Harmonic Magnitude Bar Spectrum</span><span class="tag purple">H1 .. H7</span></div>
+            <div class="card-body"><svg id="fsSpecSvg" viewBox="0 0 760 120" class="svg-box"></svg></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: SAMPLING & NYQUIST ===================== -->
+        <div class="view" id="view-sampling">
+          <div class="view-head">
+            <div>
+              <h2>Sampling, Quantization &amp; Nyquist Aliasing Lab</h2>
+              <p>Test <code>f_s &lt; 2f</code> aliasing, inspect <code>f_alias = |f − k·f_s|</code>, and measure ADC quantization noise against <code>6.02·N + 1.76 dB</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm nq-pre" data-f="20" data-fs="100" data-b="8">Clean (20/100)</button>
+              <button class="btn btn-warn btn-sm nq-pre" data-f="70" data-fs="100" data-b="6">Alias (70/100)</button>
+              <button class="btn btn-ghost btn-sm nq-pre" data-f="115" data-fs="100" data-b="4">Zone 3 (115/100)</button>
+              <button class="btn btn-ghost btn-sm nq-pre" data-f="50" data-fs="100" data-b="8">Exact Nyquist</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Nyquist Limit (f_s / 2)</span><span class="kpi-value" id="nqLimit">50.0 Hz</span><span class="kpi-sub" id="nqStatus">Check ratio</span></div>
+            <div class="kpi-card"><span class="kpi-label">Alias Frequency</span><span class="kpi-value err" id="nqAlias">30.0 Hz</span><span class="kpi-sub" id="nqFormula">|70 − 1·100|</span></div>
+            <div class="kpi-card"><span class="kpi-label">ADC Quantization Levels</span><span class="kpi-value accent" id="nqLevels">64</span><span class="kpi-sub" id="nqLsb">LSB step</span></div>
+            <div class="kpi-card"><span class="kpi-label">Theoretical SNR</span><span class="kpi-value ok" id="nqSnr">37.88 dB</span><span class="kpi-sub">6.02·N + 1.76 dB</span></div>
+            <div class="kpi-card"><span class="kpi-label">Measured SQNR</span><span class="kpi-value" id="nqMeasSnr">-- dB</span><span class="kpi-sub" id="nqRmsErr">RMS err</span></div>
+          </div>
+
+          <div class="callout warn" id="nqBanner"><strong>Nyquist Warning:</strong> Signal frequency exceeds f_s/2 — aliasing detected.</div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Continuous Signal, Sample Stems &amp; Reconstructed Alias</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>Analog x(t)</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#fb7185"></span>Aliased Recon</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>Quantized Stems</span>
+                </div>
+              </div>
+              <div class="card-body"><svg id="nqSvg" viewBox="0 0 760 285" class="svg-box"></svg></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Sampling &amp; ADC Controls</span><span class="tag indigo" id="nqZoneTag">Zone 2</span></div>
+              <div class="card-body slider-stack">
+                <div class="slider-row"><label for="nqFreq">Signal f</label><input id="nqFreq" type="range" min="5" max="140" step="1" value="70" /><output id="nqFreqVal">70 Hz</output></div>
+                <div class="slider-row"><label for="nqFs">Sample f_s</label><input id="nqFs" type="range" min="20" max="250" step="5" value="100" /><output id="nqFsVal">100 Hz</output></div>
+                <div class="slider-row"><label for="nqBits">ADC Bits</label><input id="nqBits" type="range" min="2" max="12" step="1" value="6" /><output id="nqBitsVal">6-bit</output></div>
+                <label class="check-lbl mt-8"><input type="checkbox" id="nqShowLevels" checked /> Show quantization grid lines (when ≤ 5 bits)</label>
+                <div class="kv-list mt-12">
+                  <div><span>Oversampling Ratio (f_s / 2f)</span><code id="nqOsr">0.71×</code></div>
+                  <div><span>Nearest Integer k = round(f/f_s)</span><code id="nqK">1</code></div>
+                  <div><span>Phase Polarity</span><code id="nqPhase">Inverted (−)</code></div>
+                  <div><span>8-bit / 12-bit / 16-bit SNR</span><code>49.92 / 74.00 / 98.08 dB</code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Quantization Error Residual (q[n] − x[n])</span><span class="tag">Uniform ±LSB/2</span></div>
+            <div class="card-body"><svg id="nqErrSvg" viewBox="0 0 760 120" class="svg-box"></svg></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: FFT SPECTRUM ANALYZER ===================== -->
+        <div class="view" id="view-fft">
+          <div class="view-head">
+            <div>
+              <h2>Interactive Cooley–Tukey Radix-2 FFT Spectrum Analyzer</h2>
+              <p>Mix 2 tones + Gaussian noise and switch window functions to watch <strong>spectral leakage</strong> vanish in real time.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm fft-win active" data-win="rectangular">Rectangular</button>
+                <button class="btn btn-seg btn-sm fft-win" data-win="hann">Hann</button>
+                <button class="btn btn-seg btn-sm fft-win" data-win="hamming">Hamming</button>
+                <button class="btn btn-seg btn-sm fft-win" data-win="blackman">Blackman</button>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnFftLeakDemo">Leakage Demo</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Peak Bin &amp; Freq</span><span class="kpi-value ok" id="fftPeak">--</span><span class="kpi-sub" id="fftPeakEst">Parabolic est</span></div>
+            <div class="kpi-card"><span class="kpi-label">Bin Resolution (Δf)</span><span class="kpi-value accent" id="fftDf">2.00 Hz</span><span class="kpi-sub" id="fftMeta">f_s / N</span></div>
+            <div class="kpi-card"><span class="kpi-label">Coherent Gain / ENBW</span><span class="kpi-value" id="fftWinStat">1.00 / 1.00</span><span class="kpi-sub">Window metrics</span></div>
+            <div class="kpi-card"><span class="kpi-label">Parseval Energy Check</span><span class="kpi-value ok" id="fftParseval">EXACT</span><span class="kpi-sub" id="fftParsevalSub">Σ|x|² vs (1/N)Σ|X|²</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Magnitude Spectrum (<span id="fftScaleLabel">dBFS</span>)</span>
+                <div class="btn-group">
+                  <button class="btn btn-seg btn-xs fft-scale active" data-scale="db">dB Log</button>
+                  <button class="btn btn-seg btn-xs fft-scale" data-scale="linear">Linear</button>
+                </div>
+              </div>
+              <div class="card-body"><svg id="fftSpecSvg" viewBox="0 0 760 275" class="svg-box"></svg></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Signal &amp; FFT Parameters</span><span class="tag purple" id="fftNTag">N = 128</span></div>
+              <div class="card-body slider-stack">
+                <div class="field"><label>FFT Size N (Sample Rate f_s = 256 Hz)</label>
+                  <select id="fftSize">
+                    <option value="64">64 points (Δf = 4.00 Hz)</option>
+                    <option value="128" selected>128 points (Δf = 2.00 Hz)</option>
+                    <option value="256">256 points (Δf = 1.00 Hz)</option>
+                  </select>
+                </div>
+                <div class="slider-row"><label for="fftF1">Tone 1 f₁</label><input id="fftF1" type="range" min="2" max="120" step="0.5" value="33" /><output id="fftF1Val">33.0 Hz</output></div>
+                <div class="slider-row"><label for="fftA1">Tone 1 A₁</label><input id="fftA1" type="range" min="0" max="1.2" step="0.05" value="1.0" /><output id="fftA1Val">1.00</output></div>
+                <div class="slider-row"><label for="fftF2">Tone 2 f₂</label><input id="fftF2" type="range" min="2" max="120" step="0.5" value="72" /><output id="fftF2Val">72.0 Hz</output></div>
+                <div class="slider-row"><label for="fftA2">Tone 2 A₂</label><input id="fftA2" type="range" min="0" max="1.2" step="0.05" value="0.4" /><output id="fftA2Val">0.40</output></div>
+                <div class="slider-row"><label for="fftNoise">Noise σ</label><input id="fftNoise" type="range" min="0" max="0.5" step="0.02" value="0.04" /><output id="fftNoiseVal">0.04</output></div>
+                <div class="callout small mt-8"><strong>Tip:</strong> Put Tone 1 at <code>33.0 Hz</code> (halfway between 2 Hz bins) and toggle <strong>Rectangular → Blackman</strong> to see sidelobes drop by ~45 dB.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Windowed Time-Domain Buffer x[n]·w[n]</span><span class="tag">Boundary Taper</span></div>
+            <div class="card-body"><svg id="fftTimeSvg" viewBox="0 0 760 120" class="svg-box"></svg></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: DIGITAL FILTERS ===================== -->
+        <div class="view" id="view-filters">
+          <div class="view-head">
+            <div>
+              <h2>Digital Filters (FIR Moving Average &amp; IIR Biquad)</h2>
+              <p>Design real-time <strong>Moving Avg</strong>, <strong>Low-Pass</strong>, <strong>High-Pass</strong>, and <strong>Band-Pass</strong> filters and inspect magnitude response + filtered waveforms.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm flt-type" data-ft="ma">FIR Moving Avg</button>
+                <button class="btn btn-seg btn-sm flt-type active" data-ft="lowpass">IIR Low-Pass</button>
+                <button class="btn btn-seg btn-sm flt-type" data-ft="highpass">IIR High-Pass</button>
+                <button class="btn btn-seg btn-sm flt-type" data-ft="bandpass">IIR Band-Pass</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Frequency Magnitude Response |H(e<sup>jω</sup>)| (dB)</span><span class="tag" id="fltTag">f_s = 2000 Hz</span></div>
+              <div class="card-body"><svg id="fltRespSvg" viewBox="0 0 760 225" class="svg-box"></svg></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Filter Parameters</span><span class="tag indigo" id="fltOrderTag">2nd-Order IIR</span></div>
+              <div class="card-body slider-stack">
+                <div class="field"><label>Test Signal</label>
+                  <select id="fltSigMode">
+                    <option value="mixed" selected>3-Tone Mix (45 + 260 + 720 Hz)</option>
+                    <option value="noisy">60 Hz + 580 Hz Noise</option>
+                    <option value="step">Step + 650 Hz Ringing</option>
+                  </select>
+                </div>
+                <div class="slider-row" id="fltTapsRow"><label for="fltTaps">FIR Taps M</label><input id="fltTaps" type="range" min="2" max="25" step="1" value="7" /><output id="fltTapsVal">7</output></div>
+                <div class="slider-row" id="fltFcRow"><label for="fltFc">Cutoff f_c</label><input id="fltFc" type="range" min="30" max="900" step="10" value="180" /><output id="fltFcVal">180 Hz</output></div>
+                <div class="slider-row" id="fltQRow"><label for="fltQ">Q Factor</label><input id="fltQ" type="range" min="0.3" max="8.0" step="0.05" value="0.71" /><output id="fltQVal">0.71</output></div>
+                <div class="box small mt-8" id="fltCoeffs"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Before vs After Time-Domain Waveform</span>
+              <div class="legend-row">
+                <span class="leg-item"><span class="leg-dot" style="background:#64748b"></span>Input x[n]</span>
+                <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>Filtered y[n]</span>
+              </div>
+            </div>
+            <div class="card-body"><svg id="fltTimeSvg" viewBox="0 0 760 210" class="svg-box"></svg></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: UART SERIAL FRAME DECODER ===================== -->
+        <div class="view" id="view-uart">
+          <div class="view-head">
+            <div>
+              <h2>UART Serial Frame Decoder &amp; Timing Visualizer</h2>
+              <p>Encode ASCII text into exact <code>IDLE → START → LSB..MSB → PARITY → STOP</code> waveforms with live baud-rate throughput math.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm uart-pre" data-txt="Hi!" data-cfg="8N1" data-baud="115200">Hi! (8N1)</button>
+              <button class="btn btn-ghost btn-sm uart-pre" data-txt="OK" data-cfg="8E1" data-baud="9600">OK (8E1)</button>
+              <button class="btn btn-ghost btn-sm uart-pre" data-txt="A" data-cfg="7O2" data-baud="57600">A (7O2)</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Format / Frame Bits</span><span class="kpi-value accent" id="uartCfgTag">8N1</span><span class="kpi-sub" id="uartBitsSub">10 bits/char</span></div>
+            <div class="kpi-card"><span class="kpi-label">Bit Period</span><span class="kpi-value" id="uartBitTime">8.68 µs</span><span class="kpi-sub">1 / baud</span></div>
+            <div class="kpi-card"><span class="kpi-label">Frame Duration</span><span class="kpi-value" id="uartFrameTime">0.087 ms</span><span class="kpi-sub">Per character</span></div>
+            <div class="kpi-card"><span class="kpi-label">Total Transfer</span><span class="kpi-value warn" id="uartTotalTime">0.260 ms</span><span class="kpi-sub" id="uartTotalSub">3 chars</span></div>
+            <div class="kpi-card"><span class="kpi-label">Frame Efficiency</span><span class="kpi-value ok" id="uartEff">80.0%</span><span class="kpi-sub" id="uartByteRate">11,520 B/s max</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>UART Frame Settings</span><span class="tag ok">LSB Transmitted First</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>ASCII Message</label><input id="uartText" type="text" maxlength="16" value="Hi!" /></div>
+                <div class="field"><label>Baud Rate</label>
+                  <select id="uartBaud">
+                    <option value="2400">2400 baud</option>
+                    <option value="9600">9600 baud</option>
+                    <option value="19200">19200 baud</option>
+                    <option value="57600">57600 baud</option>
+                    <option value="115200" selected>115200 baud</option>
+                    <option value="921600">921600 baud</option>
+                  </select>
+                </div>
+                <div class="field"><label>Data Bits</label>
+                  <select id="uartDataBits"><option value="8" selected>8 bits</option><option value="7">7 bits</option></select>
+                </div>
+                <div class="field"><label>Parity</label>
+                  <select id="uartParity"><option value="none" selected>None (N)</option><option value="even">Even (E)</option><option value="odd">Odd (O)</option></select>
+                </div>
+                <div class="field"><label>Stop Bits</label>
+                  <select id="uartStopBits"><option value="1" selected>1 bit</option><option value="2">2 bits</option></select>
+                </div>
+              </div>
+              <div class="row-gap mt-12">
+                <span class="small muted">Inspect Frame:</span>
+                <div id="uartCharStrip" class="uart-chip-strip"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="uartWaveTitle">Waveform Timing Diagram — 'H' (0x48)</span>
+              <div class="legend-row">
+                <span class="leg-item"><span class="leg-dot" style="background:#fb7185"></span>START (0)</span>
+                <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>DATA (LSB→MSB)</span>
+                <span class="leg-item"><span class="leg-dot" style="background:#c084fc"></span>PARITY</span>
+                <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>STOP (1)</span>
+              </div>
+            </div>
+            <div class="card-body"><svg id="uartSvg" viewBox="0 0 760 220" class="svg-box"></svg></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Decoded Frame Table</span><span class="tag">Bit-Level Breakdown</span></div>
+            <div class="card-body table-wrap" id="uartTable"></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: SPI & I2C BUS PROTOCOLS ===================== -->
+        <div class="view" id="view-buses">
+          <div class="view-head">
+            <div>
+              <h2>SPI &amp; I²C Bus Protocol Timing Visualizer</h2>
+              <p>Inspect full-duplex <strong>SPI Modes 0–3</strong> (<code>CPOL</code>/<code>CPHA</code> sampling edges) and open-drain <strong>I²C</strong> 7-bit address frames with ACK/NACK.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm bus-tab active" data-bt="spi">SPI (4-Wire)</button>
+                <button class="btn btn-seg btn-sm bus-tab" data-bt="i2c">I²C (2-Wire)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- SPI Panel -->
+          <div id="panelSpi" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card">
+              <div class="card-head"><span>SPI Clock Mode &amp; Full-Duplex Bytes</span><span class="tag ok" id="spiEdgeTag">Sample Rising ↑</span></div>
+              <div class="card-body">
+                <div class="mode-grid mb-12" id="spiModeGrid">
+                  <button class="mode-card active" data-mode="0">Mode 0<div class="small muted">CPOL=0 CPHA=0</div></button>
+                  <button class="mode-card" data-mode="1">Mode 1<div class="small muted">CPOL=0 CPHA=1</div></button>
+                  <button class="mode-card" data-mode="2">Mode 2<div class="small muted">CPOL=1 CPHA=0</div></button>
+                  <button class="mode-card" data-mode="3">Mode 3<div class="small muted">CPOL=1 CPHA=1</div></button>
+                </div>
+                <div class="grid-form">
+                  <div class="field"><label>MOSI TX Byte (Hex)</label><input id="spiTx" type="text" value="A5" maxlength="4" class="mono" /></div>
+                  <div class="field"><label>MISO RX Byte (Hex)</label><input id="spiRx" type="text" value="3C" maxlength="4" class="mono" /></div>
+                  <div class="field"><label>Rule Summary</label><div class="box small" id="spiSummary" style="padding:6px 9px;"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <span>SPI Live Timing Diagram (MSB First)</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>Sample Edge</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>MOSI</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>MISO</span>
+                </div>
+              </div>
+              <div class="card-body"><svg id="spiSvg" viewBox="0 0 760 280" class="svg-box"></svg></div>
+            </div>
+          </div>
+
+          <!-- I2C Panel -->
+          <div id="panelI2c" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card">
+              <div class="card-head"><span>I²C Open-Drain Frame Controls</span><span class="tag purple" id="i2cByteTag">Addr+R/W: 0x90</span></div>
+              <div class="card-body">
+                <div class="grid-form">
+                  <div class="field"><label>7-bit Target Addr (Hex)</label><input id="i2cAddr" type="text" value="48" maxlength="4" class="mono" /></div>
+                  <div class="field"><label>Direction (R/W Bit)</label>
+                    <select id="i2cRw"><option value="0" selected>Write (0)</option><option value="1">Read (1)</option></select>
+                  </div>
+                  <div class="field"><label>Data Byte (Hex)</label><input id="i2cData" type="text" value="5A" maxlength="4" class="mono" /></div>
+                  <div class="field"><label>ACK Responses</label>
+                    <div class="row-gap" style="padding-top:4px;">
+                      <label class="check-lbl"><input type="checkbox" id="i2cAckAddr" checked /> Addr ACK</label>
+                      <label class="check-lbl"><input type="checkbox" id="i2cAckData" checked /> Data ACK</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>I²C Timing Diagram (Open-Drain Pull-Up to VDD)</span><span class="tag" id="i2cDecodeTag">S → 0x48(W) → ACK → 0x5A → ACK → P</span></div>
+              <div class="card-body"><svg id="i2cSvg" viewBox="0 0 760 250" class="svg-box"></svg></div>
+            </div>
+            <div class="callout small"><strong>Open-Drain Topology:</strong> Both <code>SDA</code> and <code>SCL</code> are pulled HIGH via external resistors (typically 2.2 kΩ–10 kΩ). Any device may pull LOW to signal <code>0</code> or <code>ACK</code>, preventing bus short-circuits.</div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: PWM & ADC SCALING ===================== -->
+        <div class="view" id="view-pwm">
+          <div class="view-head">
+            <div>
+              <h2>PWM Synthesis &amp; ADC Sensor Scaling Lab</h2>
+              <p>Control frequency &amp; duty cycle to drive LED brightness / motor speed, and bidirectionally convert <strong>ADC Counts ↔ Voltage ↔ Temperature</strong>.</p>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>PWM Waveform &amp; Average Voltage</span><span class="tag ok" id="pwmVavgTag">V_avg = 1.65 V</span></div>
+              <div class="card-body">
+                <svg id="pwmSvg" viewBox="0 0 760 190" class="svg-box"></svg>
+                <div class="hw-preview mt-12">
+                  <div class="row-gap">
+                    <div id="ledBulb" class="led-bulb"></div>
+                    <div><div class="small muted">LED Brightness</div><div class="mono" id="ledPct">50%</div></div>
+                  </div>
+                  <div class="row-gap">
+                    <div id="motorRotor" class="motor-rotor"><div class="motor-blade"></div><div class="motor-blade v"></div></div>
+                    <div><div class="small muted">DC Motor Preview</div><div class="mono" id="motorRpm">50% Speed</div></div>
+                  </div>
+                  <div class="kpi-card" style="flex:1;min-width:140px;padding:7px 10px;"><span class="kpi-label">Timer Compare (OCR)</span><span class="kpi-value accent" style="font-size:16px;" id="pwmOcr">128 / 255</span><span class="kpi-sub" id="pwmTimeSub">t_on / t_off</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>PWM Parameters</span><span class="tag" id="pwmFreqTag">1 kHz</span></div>
+              <div class="card-body slider-stack">
+                <div class="slider-row"><label for="pwmDuty">Duty D%</label><input id="pwmDuty" type="range" min="0" max="100" step="1" value="50" /><output id="pwmDutyVal">50%</output></div>
+                <div class="slider-row"><label for="pwmFreq">Freq (Hz)</label><input id="pwmFreq" type="range" min="100" max="20000" step="100" value="1000" /><output id="pwmFreqVal">1.0 kHz</output></div>
+                <div class="grid-2 mt-8">
+                  <div class="field"><label>Supply V_cc (V)</label><select id="pwmVcc"><option value="3.3" selected>3.3 V</option><option value="5.0">5.0 V</option><option value="12.0">12.0 V</option></select></div>
+                  <div class="field"><label>Timer Bits</label><select id="pwmBits"><option value="8" selected>8-bit (255)</option><option value="10">10-bit (1023)</option><option value="12">12-bit (4095)</option><option value="16">16-bit (65535)</option></select></div>
+                </div>
+                <div class="kv-list mt-8">
+                  <div><span>Average Voltage (D·V_cc)</span><code id="pwmVavg">1.650 V</code></div>
+                  <div><span>RMS Voltage (√D·V_cc)</span><code id="pwmVrms">2.333 V</code></div>
+                  <div><span>Period (T = 1/f)</span><code id="pwmPeriod">1000 µs</code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Bidirectional ADC Converter (Raw Counts ↔ Voltage ↔ Temperature)</span><span class="tag indigo" id="adcResTag">12-bit · 0.806 mV/LSB</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label>ADC Bit Depth</label>
+                  <select id="adcBits">
+                    <option value="10">10-bit (0–1023)</option>
+                    <option value="12" selected>12-bit (0–4095)</option>
+                    <option value="16">16-bit (0–65535)</option>
+                  </select>
+                </div>
+                <div class="field"><label>Reference V_ref (V)</label>
+                  <select id="adcVref">
+                    <option value="3.3" selected>3.3 V</option>
+                    <option value="5.0">5.0 V</option>
+                    <option value="1.1">1.1 V (Internal)</option>
+                  </select>
+                </div>
+                <div class="field"><label>Sensor Curve</label>
+                  <select id="adcSensor">
+                    <option value="tmp36" selected>TMP36 (0.5V + 10mV/°C)</option>
+                    <option value="lm35">LM35 (10mV/°C)</option>
+                    <option value="linear100">Linear 0–100°C Full Scale</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-3">
+                <div class="field"><label>Raw ADC Count</label><input id="adcRaw" type="number" min="0" max="65535" value="931" class="mono" /></div>
+                <div class="field"><label>Voltage (V)</label><input id="adcVolt" type="number" min="0" max="5" step="0.01" value="0.75" class="mono" /></div>
+                <div class="field"><label>Temperature (°C)</label><input id="adcTemp" type="number" min="-50" max="150" step="0.5" value="25" class="mono" /></div>
+              </div>
+              <div class="kpi-row mt-12">
+                <div class="kpi-card"><span class="kpi-label">Hex Register Value</span><span class="kpi-value accent" id="adcHex">0x3A3</span><span class="kpi-sub" id="adcPctFs">22.7% full-scale</span></div>
+                <div class="kpi-card"><span class="kpi-label">Quantized Voltage</span><span class="kpi-value" id="adcQVolt">0.750 V</span><span class="kpi-sub" id="adcLsbSub">LSB = 0.806 mV</span></div>
+                <div class="kpi-card"><span class="kpi-label">Temperature (°F)</span><span class="kpi-value ok" id="adcTempF">77.0 °F</span><span class="kpi-sub" id="adcTempRes">Step ≈ 0.081 °C</span></div>
+                <div class="kpi-card"><span class="kpi-label">Theoretical SNR</span><span class="kpi-value purple" id="adcSnr" style="color:var(--purple);">74.00 dB</span><span class="kpi-sub">6.02·N + 1.76 dB</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: PID CONTROL LOOP TUNER ===================== -->
+        <div class="view" id="view-pid">
+          <div class="view-head">
+            <div>
+              <h2>PID Control Loop Live Tuner</h2>
+              <p>Tune discrete-time <code>Kp</code>, <code>Ki</code>, <code>Kd</code> with <strong>Anti-Windup</strong> and load disturbance rejection across 3 second-order embedded plants.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm pid-pre" data-pre="p_only">P-Only</button>
+                <button class="btn btn-seg btn-sm pid-pre" data-pre="underdamped">Underdamped</button>
+                <button class="btn btn-seg btn-sm pid-pre" data-pre="critically_damped">Critically Damped</button>
+                <button class="btn btn-seg btn-sm pid-pre active" data-pre="pid_tuned">PID Tuned</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Rise Time (10→90%)</span><span class="kpi-value accent" id="pidRise">--</span><span class="kpi-sub">Responsiveness</span></div>
+            <div class="kpi-card"><span class="kpi-label">Overshoot</span><span class="kpi-value" id="pidOs">--</span><span class="kpi-sub" id="pidPeakSub">Peak value</span></div>
+            <div class="kpi-card"><span class="kpi-label">Settling Time (±2%)</span><span class="kpi-value" id="pidSettle">--</span><span class="kpi-sub">2% steady band</span></div>
+            <div class="kpi-card"><span class="kpi-label">Steady-State Error</span><span class="kpi-value ok" id="pidSse">--</span><span class="kpi-sub" id="pidSsePct">% of setpoint</span></div>
+            <div class="kpi-card"><span class="kpi-label">IAE Effort</span><span class="kpi-value" id="pidIae">--</span><span class="kpi-sub">∫|e(t)| dt</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span id="pidPlotTitle">Closed-Loop Step Response — DC Motor Speed</span>
+                <div class="legend-row">
+                  <span class="leg-item"><span class="leg-dot" style="background:#38bdf8"></span>Plant y(t)</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#fbbf24"></span>Setpoint r(t)</span>
+                  <span class="leg-item"><span class="leg-dot" style="background:#34d399"></span>±2% Band</span>
+                </div>
+              </div>
+              <div class="card-body"><svg id="pidSvg" viewBox="0 0 760 280" class="svg-box"></svg></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Controller Gains &amp; Plant</span><span class="tag ok" id="pidPlantTag">Motor</span></div>
+              <div class="card-body slider-stack">
+                <div class="field"><label>Simulated 2nd-Order Plant</label>
+                  <select id="pidPlant">
+                    <option value="motor" selected>DC Motor Speed (RPM)</option>
+                    <option value="oven">Temperature Oven (°C)</option>
+                    <option value="drone">Drone Altitude (m)</option>
+                  </select>
+                </div>
+                <div class="slider-row"><label for="pidKp">Kp (Prop)</label><input id="pidKp" type="range" min="0" max="10" step="0.1" value="2.2" /><output id="pidKpVal">2.2</output></div>
+                <div class="slider-row"><label for="pidKi">Ki (Int)</label><input id="pidKi" type="range" min="0" max="8" step="0.05" value="4.0" /><output id="pidKiVal">4.00</output></div>
+                <div class="slider-row"><label for="pidKd">Kd (Deriv)</label><input id="pidKd" type="range" min="0" max="3" step="0.02" value="0.55" /><output id="pidKdVal">0.55</output></div>
+                <div class="row-gap mt-8">
+                  <label class="check-lbl"><input type="checkbox" id="pidAw" checked /> Anti-Windup Clamping</label>
+                  <label class="check-lbl"><input type="checkbox" id="pidDist" /> Load Disturbance</label>
+                </div>
+                <div class="callout small mt-8"><strong>Anti-Windup:</strong> Disable it on the <code>Underdamped</code> preset to watch actuator saturation wind up the integrator and spike overshoot.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Actuator Control Output u(t) (Saturated)</span><span class="tag" id="pidUMaxTag">0 .. 250</span></div>
+            <div class="card-body"><svg id="pidUSvg" viewBox="0 0 760 120" class="svg-box"></svg></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">DSP ACADEMY</span><h2>Signals, DSP &amp; Embedded Tutorial (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0/18 (0%)</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>DSP &amp; Embedded Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search Fourier, Nyquist, FFT, Blackman, Biquad, UART, SPI, I²C, PWM, PID..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Discrete Math &amp; Linear Algebra Studio — Logic, Sets, Number Theory, Bayes, Matrices &amp; Graphs</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Math-studio-specific styling (shared theme remains untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .tt-t { color: #34d399; font-weight: 700; text-align: center; }
+    .tt-f { color: #fb7185; font-weight: 700; text-align: center; }
+    .tt-res-t { background: rgba(52, 211, 153, 0.12); color: #6ee7b7; font-weight: 800; text-align: center; }
+    .tt-res-f { background: rgba(251, 113, 133, 0.12); color: #fda4af; font-weight: 800; text-align: center; }
+    .mono-table th.center, .mono-table td.center { text-align: center; }
+    .sym-bar { display: flex; flex-wrap: wrap; gap: 4px; }
+    .sym-btn { font-family: var(--font-mono); font-size: 13px; padding: 3px 8px; min-width: 30px; }
+    .mat-bracket {
+      display: inline-grid;
+      gap: 6px;
+      padding: 10px 14px;
+      border-left: 2.5px solid var(--accent);
+      border-right: 2.5px solid var(--indigo);
+      border-radius: 4px;
+      background: #080c13;
+      position: relative;
+    }
+    .mat-bracket::before, .mat-bracket::after {
+      content: ""; position: absolute; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--accent) 0 10px, transparent 10px calc(100% - 10px), var(--indigo) calc(100% - 10px));
+    }
+    .mat-bracket::before { top: 0; }
+    .mat-bracket::after { bottom: 0; }
+    .mat-cell-in { width: 64px; text-align: center; font-family: var(--font-mono); font-size: 13px; padding: 5px 4px; }
+    .mat-static {
+      display: inline-grid; gap: 4px 12px; padding: 8px 14px;
+      border-left: 2px solid var(--accent); border-right: 2px solid var(--indigo);
+      border-radius: 4px; background: #080c13; font-family: var(--font-mono); font-size: 13px;
+    }
+    .mat-static span { text-align: right; min-width: 36px; color: #f1f5f9; }
+    .mat-static span.piv { color: #34d399; font-weight: 700; }
+    .sieve-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+    .sieve-cell {
+      font-family: var(--font-mono); font-size: 11.5px; text-align: center; padding: 5px 2px;
+      border-radius: 4px; border: 1px solid var(--border); background: #0b0f17; color: var(--text-muted);
+    }
+    .sieve-cell.prime { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; font-weight: 700; }
+    .sieve-cell.comp { background: rgba(15, 23, 42, 0.65); color: #475569; text-decoration: line-through; }
+    .sieve-cell.unit { color: #64748b; border-style: dashed; }
+    .crt-row { display: grid; grid-template-columns: 34px 1fr 38px 1fr auto; gap: 6px; align-items: center; margin-bottom: 6px; font-family: var(--font-mono); font-size: 12.5px; }
+    .dot-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 11.5px; color: var(--text-secondary); }
+    .dot-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+    .prop-pill {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 10px; border-radius: 5px; border: 1px solid var(--border); background: #0b0f17; font-size: 12.2px;
+    }
+    .prop-pill.yes { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.06); }
+    .prop-pill.no { border-color: rgba(251, 113, 133, 0.35); background: rgba(251, 113, 133, 0.05); }
+    .step-log { font-family: var(--font-mono); font-size: 11.8px; line-height: 1.65; color: var(--text-secondary); }
+    .step-log div { padding: 2px 6px; border-radius: 3px; }
+    .step-log div:nth-child(odd) { background: rgba(255, 255, 255, 0.02); }
+    .rule-card { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 9px 11px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; transition: border-color 0.12s; }
+    .rule-card:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.05); }
+    .rule-card strong { color: #f8fafc; font-size: 12.5px; }
+    .rule-card code { font-family: var(--font-mono); font-size: 11.5px; color: #7dd3fc; }
+    .matrix-2d-wrap { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+    .vec-label { font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; }
+    .range-row { display: grid; grid-template-columns: 118px 1fr 56px; gap: 8px; align-items: center; font-size: 12px; }
+    .range-row .mono { text-align: right; color: #f8fafc; }
+    .tut-check-lbl { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
+    .tut-check-lbl input { accent-color: var(--green); width: 15px; height: 15px; cursor: pointer; }
+    @media (max-width: 720px) {
+      .sieve-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .matrix-2d-wrap { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">&Sigma;</div>
+          <div class="brand-text">
+            <span class="brand-title">Discrete Math &amp; Linear Algebra Studio</span>
+            <span class="brand-sub">Logic, Sets, Combinatorics, Number Theory, Bayes, Matrices &amp; Graphs</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">EXACT ENGINE</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Discrete Structures</div>
+        <button class="nav-item active" data-view="logic"><span class="nav-icon">&not;&and;</span><div><div class="nav-label">Logic &amp; Truth Tables</div><div class="nav-sub">Parser, CNF/DNF, Equiv</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="sets"><span class="nav-icon">&cup;&cap;</span><div><div class="nav-label">Sets, Venn &amp; Relations</div><div class="nav-sub">2/3-Set SVG, Equiv/Poset</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="combo"><span class="nav-icon">C<sub>n</sub></span><div><div class="nav-label">Combinatorics</div><div class="nav-sub">BigInt, Pascal, Birthday</div></div><span class="nav-lvl">3</span></button>
+        <button class="nav-item" data-view="num"><span class="nav-icon">&equiv;</span><div><div class="nav-label">Number Theory &amp; CRT</div><div class="nav-sub">Sieve, Bézout, &phi;(n)</div></div><span class="nav-lvl">4</span></button>
+
+        <div class="sidebar-group-title">Probability &amp; Linear Algebra</div>
+        <button class="nav-item" data-view="prob"><span class="nav-icon">P|E</span><div><div class="nav-label">Probability &amp; Bayes</div><div class="nav-sub">1,000-Dot Grid, Dist SVG</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="vec2d"><span class="nav-icon">îĵ</span><div><div class="nav-label">2D Vectors &amp; Transform</div><div class="nav-sub">Live Grid, Det, Dot/Proj</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="matrix"><span class="nav-icon">[A]</span><div><div class="nav-label">Matrix RREF &amp; Eigen</div><div class="nav-sub">2&times;2 / 3&times;3, A<sup>&minus;1</sup>, &lambda; Plot</div></div><span class="nav-lvl">7</span></button>
+
+        <div class="sidebar-group-title">Graph Theory</div>
+        <button class="nav-item" data-view="graph"><span class="nav-icon">G</span><div><div class="nav-label">Graph Explorer</div><div class="nav-sub">Bipartite, Euler, Trees</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: LOGIC & TRUTH TABLES ===================== -->
+        <div class="view active" id="view-logic">
+          <div class="view-head">
+            <div>
+              <h2>Propositional Logic &amp; Truth Table Studio</h2>
+              <p>Parse &amp; evaluate formulas with <code>&not;/!</code>, <code>&and;/&amp;</code>, <code>&or;/|</code>, <code>&rarr;/-&gt;</code>, <code>&harr;/&lt;-&gt;</code>, <code>&oplus;/^</code>. Inspect CNF/DNF, tautologies &amp; equivalence.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnEvalLogic" class="btn btn-run btn-sm">&#9654; Evaluate Table</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Formula A (Primary)</span>
+              <div class="sym-bar">
+                <button class="btn btn-ghost btn-xs sym-btn" data-ins="¬" title="NOT">¬</button>
+                <button class="btn btn-ghost btn-xs sym-btn" data-ins="∧" title="AND">∧</button>
+                <button class="btn btn-ghost btn-xs sym-btn" data-ins="∨" title="OR">∨</button>
+                <button class="btn btn-ghost btn-xs sym-btn" data-ins="⊕" title="XOR">⊕</button>
+                <button class="btn btn-ghost btn-xs sym-btn" data-ins="→" title="IMPLIES">→</button>
+                <button class="btn btn-ghost btn-xs sym-btn" data-ins="↔" title="IFF">↔</button>
+                <button class="btn btn-ghost btn-xs logic-pre" data-e="!(P & Q) <-> (!P | !Q)">De Morgan</button>
+                <button class="btn btn-ghost btn-xs logic-pre" data-e="(P -> Q) <-> (!Q -> !P)">Contrapositive</button>
+                <button class="btn btn-ghost btn-xs logic-pre" data-e="((P -> Q) & P) -> Q">Modus Ponens</button>
+                <button class="btn btn-ghost btn-xs logic-pre" data-e="P & !P">Contradiction</button>
+                <button class="btn btn-ghost btn-xs logic-pre" data-e="(P -> Q) & (Q -> R)">Contingency</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-main-side" style="align-items:end;">
+                <div class="field"><label>Logical Expression A</label><input id="logicExprA" type="text" class="full-input" value="!(P & Q) <-> (!P | !Q)" /></div>
+                <div id="logicClassBadge" class="row-gap" style="justify-content:flex-end;"></div>
+              </div>
+              <div id="logicError" class="callout err hidden mt-8"></div>
+              <div class="kpi-row mt-12" id="logicKpis"></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Complete Truth Table</span><span id="logicPrettyTag" class="tag mono">—</span></div>
+              <div class="card-body table-wrap" style="max-height:360px;overflow-y:auto;" id="logicTableWrap"></div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Canonical Normal Forms</span><span class="tag purple">CNF / DNF</span></div>
+                <div class="card-body">
+                  <div class="small muted mb-8"><strong>DNF</strong> (Sum of Minterms — rows with T):</div>
+                  <div id="logicDnf" class="box mb-12" style="font-size:11.5px;max-height:90px;overflow-y:auto;"></div>
+                  <div class="small muted mb-8"><strong>CNF</strong> (Product of Maxterms — rows with F):</div>
+                  <div id="logicCnf" class="box" style="font-size:11.5px;max-height:90px;overflow-y:auto;"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Logical Equivalence Checker (A &equiv; B?)</span><span id="equivBadge" class="tag">—</span></div>
+                <div class="card-body">
+                  <div class="field mb-8"><label>Formula B to compare with A</label><input id="logicExprB" type="text" class="full-input" value="P -> Q" /></div>
+                  <div class="row-gap mb-8">
+                    <button id="btnCheckEquiv" class="btn btn-accent btn-xs">Check A &equiv; B</button>
+                    <button class="btn btn-ghost btn-xs eq-pre" data-a="P -> Q" data-b="!P | Q">Imp ≡ ¬P∨Q</button>
+                    <button class="btn btn-ghost btn-xs eq-pre" data-a="P -> Q" data-b="Q -> P">Converse ≠</button>
+                  </div>
+                  <div id="equivOut" class="small muted">Click Check to verify equivalence or find a counterexample row.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Classic Inference Rules &amp; Laws (Click any card to load &amp; prove tautology)</span><span class="tag ok">8 Rules</span></div>
+            <div class="card-body"><div id="logicRulesGrid" class="grid-4"></div></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: SETS, VENN & RELATIONS ===================== -->
+        <div class="view" id="view-sets">
+          <div class="view-head">
+            <div>
+              <h2>Set Theory, Venn Diagram &amp; Binary Relations Lab</h2>
+              <p>Highlight 2-set or 3-set regions on a live SVG Venn diagram, verify Inclusion–Exclusion, and test relation properties (Equivalence / Partial Order).</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm active" data-venn="2">2-Set Venn</button>
+                <button class="btn btn-seg btn-sm" data-venn="3">3-Set Venn</button>
+              </div>
+              <button id="btnCalcSets" class="btn btn-run btn-sm">&#9654; Compute Sets</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="grid-4">
+                <div class="field"><label>Universe U</label><input id="setU" type="text" class="full-input" value="1, 2, 3, 4, 5, 6, 7, 8, 9, 10" /></div>
+                <div class="field"><label>Set A</label><input id="setA" type="text" class="full-input" value="1, 2, 3, 4, 5" /></div>
+                <div class="field"><label>Set B</label><input id="setB" type="text" class="full-input" value="4, 5, 6, 7" /></div>
+                <div class="field"><label>Set C (3-Set mode)</label><input id="setC" type="text" class="full-input" value="2, 5, 7, 8" /></div>
+              </div>
+              <div class="row-gap mt-12">
+                <span class="small muted">Highlight Operation:</span>
+                <button class="btn btn-seg btn-xs set-op active" data-op="AuB">A &cup; B</button>
+                <button class="btn btn-seg btn-xs set-op" data-op="AnB">A &cap; B</button>
+                <button class="btn btn-seg btn-xs set-op" data-op="AminusB">A \ B</button>
+                <button class="btn btn-seg btn-xs set-op" data-op="AxorB">A &triangle; B</button>
+                <button class="btn btn-seg btn-xs set-op" data-op="Ac">A&#7580;</button>
+                <button class="btn btn-seg btn-xs set-op" data-op="AnBnC">A &cap; B &cap; C</button>
+                <button class="btn btn-seg btn-xs set-op" data-op="AuBuC">A &cup; B &cup; C</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="vennTitle">Interactive 2-Set Venn Diagram</span><span id="vennOpTag" class="tag">A &cup; B</span></div>
+              <div class="card-body"><svg id="vennSvg" viewBox="0 0 600 320" class="svg-box"></svg></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Computed Sets &amp; Inclusion–Exclusion</span><span id="incExcTag" class="tag ok">Verified</span></div>
+              <div class="card-body" id="setResults"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Binary Relation Property Checker</span>
+              <div class="row-gap">
+                <button class="btn btn-ghost btn-xs rel-pre" data-s="1,2,3,4" data-r="(1,1),(2,2),(3,3),(4,4),(1,2),(2,1),(3,4),(4,3)">Equivalence</button>
+                <button class="btn btn-ghost btn-xs rel-pre" data-s="1,2,3,4" data-r="(1,1),(2,2),(3,3),(4,4),(1,2),(1,3),(1,4),(2,4),(3,4)">Partial Order (&le;)</button>
+                <button class="btn btn-ghost btn-xs rel-pre" data-s="1,2,3" data-r="(1,2),(2,3)">Non-Transitive</button>
+                <button class="btn btn-ghost btn-xs rel-pre" data-s="1,2,3" data-r="(1,1),(2,2),(3,3)">Identity (Both!)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-main-side">
+                <div>
+                  <div class="grid-2 mb-8">
+                    <div class="field"><label>Base Set S</label><input id="relS" type="text" class="full-input" value="1, 2, 3, 4" /></div>
+                    <div class="field"><label>Pairs R &sube; S &times; S</label><input id="relR" type="text" class="full-input" value="(1,1),(2,2),(3,3),(4,4),(1,2),(2,1),(3,4),(4,3)" /></div>
+                  </div>
+                  <button id="btnCheckRel" class="btn btn-accent btn-sm mb-12">Check Properties</button>
+                  <div id="relProps" class="grid-2" style="gap:8px;"></div>
+                </div>
+                <div id="relMatrixWrap" class="table-wrap"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: COMBINATORICS ===================== -->
+        <div class="view" id="view-combo">
+          <div class="view-head">
+            <div>
+              <h2>Combinatorics, Pigeonhole &amp; Birthday Paradox</h2>
+              <p>Exact <code>BigInt</code> calculators for <code>n!</code>, <code>P(n,r)</code>, <code>C(n,r)</code>, Stars &amp; Bars, Derangements <code>!n</code>, Pascal’s Triangle &amp; the Birthday Paradox curve.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnCalcCombo" class="btn btn-run btn-sm">&#9654; Compute Exact</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body">
+              <div class="grid-4">
+                <div class="field"><label>n (items / total)</label><input id="comboN" type="number" min="0" max="100" value="10" /></div>
+                <div class="field"><label>r (choose / arrange)</label><input id="comboR" type="number" min="0" max="100" value="3" /></div>
+                <div class="field"><label>k (bins for Stars &amp; Bars)</label><input id="comboK" type="number" min="1" max="50" value="4" /></div>
+                <div class="field"><label>Birthday Group Size</label><input id="bdayN" type="number" min="1" max="80" value="23" /></div>
+              </div>
+              <div class="kpi-row mt-12" id="comboKpis"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Pascal’s Triangle (Exact Binomial Coefficients &amp; Row Sums 2<sup>n</sup>)</span><span id="pascalHighlightTag" class="tag">C(10,3)</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-8">
+                  <label class="inline-lbl small">Rows: <input id="pascalRows" type="range" min="4" max="12" value="9" /><span id="pascalRowsLbl" class="mono">9</span></label>
+                  <span class="small muted">Click any cell to set n, r.</span>
+                </div>
+                <svg id="pascalSvg" viewBox="0 0 600 320" class="svg-box"></svg>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Birthday Paradox Probability Curve (n = 1..80)</span><span id="bdayTag" class="tag warn">n=23 &rarr; 50.73%</span></div>
+              <div class="card-body">
+                <svg id="bdaySvg" viewBox="0 0 560 270" class="svg-box"></svg>
+                <div id="pigeonBox" class="callout mt-12"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Classic Recurrences &amp; Master Theorem Quick Table</span><span class="tag purple">CS Intuition</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>ALGORITHM / SEQUENCE</th><th>RECURRENCE</th><th>MASTER / SOLVED</th><th>GROWTH</th></tr></thead>
+                <tbody>
+                  <tr><td>Binary Search</td><td>T(n) = T(n/2) + O(1)</td><td>a=1, b=2, c=0 (Case 2)</td><td class="text-ok">&Theta;(log n)</td></tr>
+                  <tr><td>Merge Sort</td><td>T(n) = 2T(n/2) + O(n)</td><td>a=2, b=2, c=1 (Case 2)</td><td class="text-accent">&Theta;(n log n)</td></tr>
+                  <tr><td>Karatsuba Mult</td><td>T(n) = 3T(n/2) + O(n)</td><td>a=3, b=2, c&approx;1.585 (Case 1)</td><td class="text-warn">&Theta;(n<sup>1.585</sup>)</td></tr>
+                  <tr><td>Strassen Matrix</td><td>T(n) = 7T(n/2) + O(n&sup2;)</td><td>a=7, b=2, c&approx;2.807 (Case 1)</td><td class="text-warn">&Theta;(n<sup>2.807</sup>)</td></tr>
+                  <tr><td>Tower of Hanoi</td><td>T(n) = 2T(n&minus;1) + 1</td><td>2<sup>n</sup> &minus; 1 moves</td><td class="text-err">&Theta;(2<sup>n</sup>)</td></tr>
+                  <tr><td>Fibonacci (naive)</td><td>F(n) = F(n&minus;1) + F(n&minus;2)</td><td>&phi; = (1+&radic;5)/2 &approx; 1.618</td><td class="text-err">&Theta;(&phi;<sup>n</sup>)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: NUMBER THEORY & CRT ===================== -->
+        <div class="view" id="view-num">
+          <div class="view-head">
+            <div>
+              <h2>Number Theory &amp; Modular Arithmetic Lab</h2>
+              <p>Prime factorization, Sieve of Eratosthenes visualizer, Extended Euclid (<code>ax + by = gcd</code>), Euler’s Totient <code>&phi;(n)</code> &amp; step-by-step CRT solver.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Prime Factorization &amp; Euler’s Totient &phi;(n)</span><span id="ntPrimeTag" class="tag">—</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <label class="inline-lbl">n = <input id="ntN" type="number" min="1" max="9999999" value="12" class="num-input" style="width:110px" /></label>
+                  <button id="btnCalcNT" class="btn btn-run btn-sm">Factor &amp; &phi;(n)</button>
+                  <button class="btn btn-ghost btn-xs nt-pre" data-n="12">12</button>
+                  <button class="btn btn-ghost btn-xs nt-pre" data-n="360">360</button>
+                  <button class="btn btn-ghost btn-xs nt-pre" data-n="97">97 (prime)</button>
+                  <button class="btn btn-ghost btn-xs nt-pre" data-n="3233">3233 (61&times;53)</button>
+                </div>
+                <div id="ntFactorOut"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Euclidean GCD, LCM &amp; Bézout (ax + by = gcd)</span><span id="gcdTag" class="tag ok">—</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <label class="inline-lbl">a = <input id="gcdA" type="number" value="240" class="num-input" /></label>
+                  <label class="inline-lbl">b = <input id="gcdB" type="number" value="46" class="num-input" /></label>
+                  <button id="btnCalcGcd" class="btn btn-accent btn-sm">Run Euclid</button>
+                </div>
+                <div id="gcdOut"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Sieve of Eratosthenes Grid</span>
+                <div class="row-gap">
+                  <label class="inline-lbl small">Limit: <input id="sieveLim" type="number" min="20" max="200" step="10" value="100" class="num-input" style="width:66px" /></label>
+                  <button id="btnRunSieve" class="btn btn-accent btn-xs">Run Sieve</button>
+                  <span id="sieveCountTag" class="tag ok">25 primes</span>
+                </div>
+              </div>
+              <div class="card-body"><div id="sieveGrid" class="sieve-grid"></div></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Chinese Remainder Theorem (CRT) Solver</span><span id="crtTag" class="tag ok">x = 23</span></div>
+              <div class="card-body">
+                <div id="crtInputs">
+                  <div class="crt-row"><span class="muted">x &equiv;</span><input type="number" class="crt-a" value="2" /><span class="muted center">mod</span><input type="number" class="crt-m" value="3" /><span class="tag">#1</span></div>
+                  <div class="crt-row"><span class="muted">x &equiv;</span><input type="number" class="crt-a" value="3" /><span class="muted center">mod</span><input type="number" class="crt-m" value="5" /><span class="tag">#2</span></div>
+                  <div class="crt-row"><span class="muted">x &equiv;</span><input type="number" class="crt-a" value="2" /><span class="muted center">mod</span><input type="number" class="crt-m" value="7" /><span class="tag">#3</span></div>
+                </div>
+                <div class="row-gap mt-8 mb-12">
+                  <button id="btnSolveCrt" class="btn btn-run btn-sm">&#9654; Solve CRT</button>
+                  <button id="btnAddCrt" class="btn btn-ghost btn-xs">+ Equation</button>
+                  <button id="btnRemCrt" class="btn btn-ghost btn-xs">&minus; Remove</button>
+                </div>
+                <div id="crtOut"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: PROBABILITY & BAYES ===================== -->
+        <div class="view" id="view-prob">
+          <div class="view-head">
+            <div>
+              <h2>Probability, Bayes’ Theorem &amp; Distribution Lab</h2>
+              <p>Conquer the base-rate fallacy with a live <strong>1,000-dot natural frequency grid</strong>, and plot exact Binomial, Poisson &amp; Normal distributions.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs bayes-pre" data-p="1" data-s="99" data-f="5">Rare Disease (1%)</button>
+              <button class="btn btn-ghost btn-xs bayes-pre" data-p="20" data-s="90" data-f="5">Spam Filter (20%)</button>
+              <button class="btn btn-ghost btn-xs bayes-pre" data-p="50" data-s="80" data-f="20">Balanced (50%)</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Bayes’ Theorem Calculator — P(H | E)</span><span id="bayesPostTag" class="tag warn">Posterior: 16.67%</span></div>
+              <div class="card-body">
+                <div style="display:flex;flex-direction:column;gap:10px;" class="mb-12">
+                  <div class="range-row"><label>Prior P(H)</label><input id="bayesPrior" type="range" min="0.1" max="90" step="0.1" value="1" /><span class="mono" id="bayesPriorLbl">1.0%</span></div>
+                  <div class="range-row"><label>Sensitivity P(E|H)</label><input id="bayesSens" type="range" min="1" max="100" step="0.5" value="99" /><span class="mono" id="bayesSensLbl">99.0%</span></div>
+                  <div class="range-row"><label>False Pos P(E|&not;H)</label><input id="bayesFpr" type="range" min="0.1" max="50" step="0.1" value="5" /><span class="mono" id="bayesFprLbl">5.0%</span></div>
+                </div>
+                <div class="kpi-row" id="bayesKpis"></div>
+                <div id="bayesExplain" class="callout mt-12"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Natural Frequency (1,000 People Grid)</span><span class="tag">40 &times; 25</span></div>
+              <div class="card-body">
+                <svg id="bayesGridSvg" viewBox="0 0 400 250" class="svg-box"></svg>
+                <div class="dot-legend mt-8" id="bayesLegend"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Distribution Plotter</span>
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm active" data-dist="binomial">Binomial B(n,p)</button>
+                <button class="btn btn-seg btn-sm" data-dist="poisson">Poisson Pois(&lambda;)</button>
+                <button class="btn btn-seg btn-sm" data-dist="normal">Normal N(&mu;,&sigma;&sup2;)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-main-side" style="align-items:start;">
+                <svg id="distSvg" viewBox="0 0 680 280" class="svg-box"></svg>
+                <div>
+                  <div id="distControls" class="mb-12"></div>
+                  <div id="distStats" class="kv-list box"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: 2D VECTORS & LINEAR TRANSFORM ===================== -->
+        <div class="view" id="view-vec2d">
+          <div class="view-head">
+            <div>
+              <h2>2D Vectors, Dot Product &amp; Linear Transform Visualizer</h2>
+              <p>Watch the grid, unit square, basis vectors <code>î</code>/<code>ĵ</code> &amp; vector <code>u</code> morph LIVE under any 2&times;2 matrix <code>[[a,b],[c,d]]</code>.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnAnim2D" class="btn btn-accent btn-sm">&#9654; Animate I &rarr; A</button>
+              <button class="btn btn-ghost btn-xs tx-pre" data-m="1,0,0,1">Identity</button>
+              <button class="btn btn-ghost btn-xs tx-pre" data-m="0.707,-0.707,0.707,0.707">Rot 45&deg;</button>
+              <button class="btn btn-ghost btn-xs tx-pre" data-m="1,1,0,1">Shear</button>
+              <button class="btn btn-ghost btn-xs tx-pre" data-m="1.5,0,0,0.8">Scale</button>
+              <button class="btn btn-ghost btn-xs tx-pre" data-m="-1,0,0,1">Reflect X</button>
+              <button class="btn btn-ghost btn-xs tx-pre" data-m="1,2,0.5,1">Singular!</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Transformed 2D Cartesian Plane</span><span id="txGeomTag" class="tag ok">Pure Rotation</span></div>
+              <div class="card-body">
+                <svg id="plane2dSvg" viewBox="0 0 620 420" class="svg-box"></svg>
+                <div class="dot-legend mt-8">
+                  <span><span class="dot-swatch" style="background:#34d399;"></span>î = A(1,0)</span>
+                  <span><span class="dot-swatch" style="background:#fb7185;"></span>ĵ = A(0,1)</span>
+                  <span><span class="dot-swatch" style="background:#fbbf24;"></span>u (dashed) &rarr; Au (solid)</span>
+                  <span><span class="dot-swatch" style="background:#c084fc;"></span>v &amp; proj<sub>v</sub>(u)</span>
+                  <span><span class="dot-swatch" style="background:rgba(56,189,248,0.45);"></span>Unit Square (Area = |det|)</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>2&times;2 Transformation Matrix A</span><span class="tag mono">[ î | ĵ ]</span></div>
+                <div class="card-body">
+                  <div class="matrix-2d-wrap mb-12">
+                    <div class="mat-bracket" style="grid-template-columns:repeat(2,64px);">
+                      <input id="tA" type="number" step="0.1" value="1" class="mat-cell-in" aria-label="a" />
+                      <input id="tB" type="number" step="0.1" value="0.5" class="mat-cell-in" aria-label="b" />
+                      <input id="tC" type="number" step="0.1" value="0" class="mat-cell-in" aria-label="c" />
+                      <input id="tD" type="number" step="0.1" value="1" class="mat-cell-in" aria-label="d" />
+                    </div>
+                    <div id="txStats" class="kv-list"></div>
+                  </div>
+                  <div class="small muted">Inverse A<sup>&minus;1</sup>:</div>
+                  <div id="txInvOut" class="mt-8"></div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Vectors u &amp; v (Dot, Angle &amp; Projection)</span><span class="tag indigo">Geometry</span></div>
+                <div class="card-body">
+                  <div class="grid-4 mb-8">
+                    <div class="field"><label>u<sub>x</sub></label><input id="ux" type="number" step="0.5" value="2" /></div>
+                    <div class="field"><label>u<sub>y</sub></label><input id="uy" type="number" step="0.5" value="1" /></div>
+                    <div class="field"><label>v<sub>x</sub></label><input id="vx" type="number" step="0.5" value="3" /></div>
+                    <div class="field"><label>v<sub>y</sub></label><input id="vy" type="number" step="0.5" value="0" /></div>
+                  </div>
+                  <div id="vecStats" class="kv-list box"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: MATRIX LAB (RREF & EIGEN) ===================== -->
+        <div class="view" id="view-matrix">
+          <div class="view-head">
+            <div>
+              <h2>Matrix Lab: Exact RREF, Inverse, Multiply &amp; Eigenvalues</h2>
+              <p>Exact rational Gaussian elimination (2&times;2 or 3&times;3) with step-by-step row-operation log, verified <code>A&middot;A<sup>&minus;1</sup> = I</code>, <code>A&middot;B</code> &amp; live eigenvector plot.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm active" data-msize="2">2&times;2</button>
+                <button class="btn btn-seg btn-sm" data-msize="3">3&times;3</button>
+              </div>
+              <button class="btn btn-ghost btn-xs mat-pre" data-sz="2" data-v="2,1,1,2">[[2,1],[1,2]]</button>
+              <button class="btn btn-ghost btn-xs mat-pre" data-sz="2" data-v="0,-1,1,0">Rot 90&deg; (Complex &lambda;)</button>
+              <button class="btn btn-ghost btn-xs mat-pre" data-sz="3" data-v="2,1,-1,-3,-1,2,-2,1,2">3&times;3 Invertible</button>
+              <button class="btn btn-ghost btn-xs mat-pre" data-sz="3" data-v="1,2,3,4,5,6,7,8,9">3&times;3 Singular</button>
+              <button id="btnSolveMat" class="btn btn-run btn-sm">&#9654; Compute</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Matrix A &amp; Matrix B</span><span id="matSizeTag" class="tag">2 &times; 2</span></div>
+              <div class="card-body">
+                <div class="row-gap" style="gap:24px;align-items:flex-start;">
+                  <div>
+                    <div class="small muted mb-8"><strong>Matrix A</strong></div>
+                    <div id="matAGrid" class="mat-bracket"></div>
+                  </div>
+                  <div>
+                    <div class="small muted mb-8"><strong>Matrix B</strong> (for A &middot; B)</div>
+                    <div id="matBGrid" class="mat-bracket"></div>
+                  </div>
+                </div>
+                <div class="kpi-row mt-12" id="matKpis"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Exact RREF, Transpose, A<sup>&minus;1</sup> &amp; A &middot; B</span><span id="matInvTag" class="tag ok">Invertible</span></div>
+              <div class="card-body" id="matResults"></div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Row-Operation Log (Gauss–Jordan Elimination &rarr; RREF)</span><span id="matStepsTag" class="tag">0 ops</span></div>
+              <div class="card-body"><div id="matStepsLog" class="step-log box scroll-y" style="max-height:260px;"></div></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>2&times;2 Eigenvalues &amp; Eigenvectors Plot</span><span id="eigenTag" class="tag purple">A v = &lambda; v</span></div>
+              <div class="card-body">
+                <div id="eigenSummary" class="mb-8 small"></div>
+                <svg id="eigenSvg" viewBox="0 0 380 260" class="svg-box"></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: GRAPH THEORY EXPLORER ===================== -->
+        <div class="view" id="view-graph">
+          <div class="view-head">
+            <div>
+              <h2>Graph Theory Explorer</h2>
+              <p>Inspect Handshaking Lemma (<code>&Sigma;deg = 2|E|</code>), connected components, bipartite 2-coloring, Eulerian circuit/path, trees &amp; matrix representations.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-xs g-pre" data-gp="k5">K<sub>5</sub></button>
+              <button class="btn btn-ghost btn-xs g-pre" data-gp="k33">K<sub>3,3</sub></button>
+              <button class="btn btn-ghost btn-xs g-pre" data-gp="c5">C<sub>5</sub></button>
+              <button class="btn btn-ghost btn-xs g-pre" data-gp="petersen">Petersen</button>
+              <button class="btn btn-ghost btn-xs g-pre" data-gp="tree">Tree</button>
+              <button class="btn btn-ghost btn-xs g-pre" data-gp="eulerPath">Euler Path</button>
+              <button class="btn btn-ghost btn-xs g-pre" data-gp="disconnected">Disconnected</button>
+              <button id="btnAnalyzeGraph" class="btn btn-run btn-sm">&#9654; Analyze</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="graphTitle">Complete Graph K₅</span><span id="graphBiTag" class="tag">—</span></div>
+              <div class="card-body">
+                <svg id="graphSvg" viewBox="0 0 640 340" class="svg-box"></svg>
+                <div id="graphDesc" class="small muted mt-8"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Edge List &amp; Structural Properties</span><span id="graphHandTag" class="tag ok">&Sigma;deg = 2|E|</span></div>
+              <div class="card-body">
+                <div class="field mb-8"><label>Edges (e.g. A-B, B-C; single node = isolated)</label><textarea id="graphEdges" rows="3"></textarea></div>
+                <div class="kpi-row mb-8" id="graphKpis"></div>
+                <div id="graphProps" style="display:flex;flex-direction:column;gap:6px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Adjacency Matrix</span><span class="tag mono">|V| &times; |V|</span></div>
+              <div class="card-body table-wrap" id="graphMatrixWrap"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Adjacency List &amp; Vertex Degrees</span><span class="tag indigo">Degrees</span></div>
+              <div class="card-body" id="graphAdjList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">MATH ACADEMY</span><h2>Discrete Math &amp; Linear Algebra Tutorial (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>Discrete Math &amp; Linear Algebra Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search De Morgan, CRT, Bayes, rank-nullity, SVD, Euler, bipartite..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

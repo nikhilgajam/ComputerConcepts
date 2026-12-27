@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>COA Studio — Computer Organization &amp; Architecture Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* COA Studio lab-specific styles */
+    .pipe-cell { text-align: center; font-weight: 700; font-size: 11px; min-width: 44px; padding: 5px 4px !important; border-radius: 3px; }
+    .stg-IF { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .stg-ID { background: rgba(129, 140, 248, 0.22); color: #c7d2fe; border: 1px solid rgba(129, 140, 248, 0.45); }
+    .stg-EX { background: rgba(251, 191, 36, 0.22); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.45); }
+    .stg-MEM { background: rgba(192, 132, 252, 0.22); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.45); }
+    .stg-WB { background: rgba(52, 211, 153, 0.22); color: #a7f3d0; border: 1px solid rgba(52, 211, 153, 0.45); }
+    .stg-STALL { background: rgba(251, 113, 133, 0.22); color: #fda4af; border: 1px dashed rgba(251, 113, 133, 0.6); }
+    .stg-FLUSH { background: rgba(148, 163, 184, 0.14); color: #94a3b8; border: 1px dashed #475569; text-decoration: line-through; }
+    .pipe-inst-col { white-space: nowrap; font-weight: 600; color: #f8fafc !important; background: #0b0f17; position: sticky; left: 0; z-index: 2; }
+    .pipe-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-family: var(--font-mono); font-size: 10.5px; }
+    .pipe-legend span { padding: 2px 7px; border-radius: 3px; font-weight: 700; }
+
+    .cache-hit { color: var(--green); font-weight: 700; }
+    .cache-miss-comp { color: var(--amber); font-weight: 700; }
+    .cache-miss-conf { color: var(--rose); font-weight: 700; }
+    .cache-miss-cap { color: var(--purple); font-weight: 700; }
+    .addr-split { display: inline-flex; font-family: var(--font-mono); font-size: 11px; border-radius: 4px; overflow: hidden; border: 1px solid var(--border-strong); }
+    .addr-split span { padding: 2px 6px; font-weight: 700; }
+    .addr-tag { background: rgba(251, 113, 133, 0.18); color: #fecdd3; }
+    .addr-idx { background: rgba(56, 189, 248, 0.2); color: #bae6fd; }
+    .addr-off { background: rgba(52, 211, 153, 0.18); color: #a7f3d0; }
+
+    .kmap-btn { min-width: 44px; height: 36px; font-family: var(--font-mono); font-weight: 700; font-size: 14px; }
+    .flag-pill { padding: 4px 10px; border-radius: 5px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted); }
+    .flag-pill.on { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+    .flag-pill.warn-on { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+
+    .mesi-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 2px 8px; border-radius: 4px; font-family: var(--font-mono); font-weight: 800; font-size: 12px; }
+    .mesi-M { background: rgba(251, 113, 133, 0.22); color: #fecdd3; border: 1px solid #fb7185; }
+    .mesi-E { background: rgba(56, 189, 248, 0.22); color: #bae6fd; border: 1px solid #38bdf8; }
+    .mesi-S { background: rgba(52, 211, 153, 0.22); color: #a7f3d0; border: 1px solid #34d399; }
+    .mesi-I { background: rgba(148, 163, 184, 0.14); color: #94a3b8; border: 1px solid #475569; }
+
+    .rv-fields { display: flex; flex-wrap: nowrap; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
+    .rv-field { display: flex; flex-direction: column; align-items: center; border-radius: 5px; padding: 6px 8px; font-family: var(--font-mono); border: 1px solid var(--border-strong); background: #0b0f17; }
+    .rv-field .rv-fname { font-size: 10px; font-weight: 700; text-transform: uppercase; opacity: 0.85; }
+    .rv-field .rv-fbits { font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em; margin: 2px 0; color: #f8fafc; }
+    .rv-field .rv-frange { font-size: 9.5px; color: var(--text-muted); }
+    .rv-f-op { background: rgba(251, 113, 133, 0.15); border-color: rgba(251, 113, 133, 0.5); color: #fda4af; }
+    .rv-f-rd { background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.5); color: #6ee7b7; }
+    .rv-f-f3 { background: rgba(251, 191, 36, 0.15); border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+    .rv-f-rs1 { background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.5); color: #7dd3fc; }
+    .rv-f-rs2 { background: rgba(129, 140, 248, 0.15); border-color: rgba(129, 140, 248, 0.5); color: #a5b4fc; }
+    .rv-f-f7 { background: rgba(192, 132, 252, 0.15); border-color: rgba(192, 132, 252, 0.5); color: #d8b4fe; }
+    .rv-f-imm { background: rgba(251, 146, 60, 0.16); border-color: rgba(251, 146, 60, 0.5); color: #fdba74; }
+
+    .byte-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 6px; }
+    .byte-box { background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 5px; padding: 6px; text-align: center; font-family: var(--font-mono); }
+    .byte-addr { font-size: 9.5px; color: var(--text-muted); }
+    .byte-val { font-size: 16px; font-weight: 800; color: #38bdf8; margin: 2px 0; }
+    .byte-sub { font-size: 10px; color: var(--text-secondary); }
+    .byte-box.msb { border-color: var(--rose); }
+    .byte-box.msb .byte-val { color: var(--rose); }
+    .byte-box.lsb { border-color: var(--green); }
+    .byte-box.lsb .byte-val { color: var(--green); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">COA</div>
+          <div class="brand-text">
+            <span class="brand-title">COA Studio</span>
+            <span class="brand-sub">Computer Organization &amp; Architecture Lab</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm" title="Toggle sidebar">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">9 LABS READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8981; Jump <span class="muted small mono">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Architecture Reference (? )">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Core Execution</div>
+        <button class="nav-item active" data-view="pipeline"><span class="nav-icon">5S</span><div><div class="nav-label">RISC Pipeline</div><div class="nav-sub">Hazards, forwarding &amp; BTB</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="rv32i"><span class="nav-icon">RV</span><div><div class="nav-label">RV32I &amp; Endianness</div><div class="nav-sub">Decoder &amp; byte order</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="perf"><span class="nav-icon">AW</span><div><div class="nav-label">Perf &amp; Amdahl's Law</div><div class="nav-sub">Iron Law, power &amp; speedup</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Memory Hierarchy</div>
+        <button class="nav-item" data-view="cache"><span class="nav-icon">L1</span><div><div class="nav-label">Cache &amp; AMAT</div><div class="nav-sub">Mapping, LRU/FIFO &amp; 3C's</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="vmem"><span class="nav-icon">VM</span><div><div class="nav-label">Virtual Memory &amp; TLB</div><div class="nav-sub">VPN split, EAT &amp; levels</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="mesi"><span class="nav-icon">MC</span><div><div class="nav-label">MESI Coherence</div><div class="nav-sub">2-core bus &amp; false sharing</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Digital Foundations</div>
+        <button class="nav-item" data-view="gates"><span class="nav-icon">&amp;|</span><div><div class="nav-label">Logic, ALU &amp; K-Map</div><div class="nav-sub">7 gates, 4-bit adder, SOP</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="ieee"><span class="nav-icon">FP</span><div><div class="nav-label">IEEE 754 Float</div><div class="nav-sub">Float32 / Float64 bits</div></div><span class="nav-lvl">8</span></button>
+        <button class="nav-item" data-view="bases"><span class="nav-icon">0x</span><div><div class="nav-label">Number Systems</div><div class="nav-sub">Bases, 2's comp &amp; carries</div></div><span class="nav-lvl">9</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Press <code>1</code>–<code>9</code> to switch labs, <code>Ctrl+K</code> to Quick Jump, <code>?</code> for Reference, and <code>Esc</code> to close modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ================= LAB 1: PIPELINE ================= -->
+        <div class="view active" id="view-pipeline">
+          <div class="view-head">
+            <div>
+              <h2>5-Stage RISC Pipeline &amp; Branch Prediction</h2>
+              <p>Parse editable RISC assembly (<code>ADD SUB AND OR XOR LW SW BEQ BNE ADDI NOP</code>), detect RAW / load-use hazards, toggle forwarding, and simulate branch flushes.</p>
+            </div>
+            <div class="view-actions">
+              <select id="pipePreset">
+                <option value="loaduse">Preset: Load-Use + RAW</option>
+                <option value="raw">Preset: ALU RAW Chain</option>
+                <option value="branch">Preset: Taken BEQ Flush</option>
+                <option value="independent">Preset: Ideal (No Hazards)</option>
+              </select>
+              <button id="btnPipeFwd" class="btn btn-run btn-sm">Forwarding: ON</button>
+              <button id="btnPipeBranchTaken" class="btn btn-warn btn-sm">BEQ: Taken</button>
+              <button id="btnPipeRun" class="btn btn-accent btn-sm">&#9654; Simulate</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="pipeKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>RISC Instruction Sequence (1 instruction per line)</span>
+                <span class="tag">Editable</span>
+              </div>
+              <div class="card-body">
+                <textarea id="pipeCode" rows="7" spellcheck="false">LW R1, 0(R2)
+ADD R3, R1, R4
+SUB R5, R3, R6
+OR R7, R5, R1
+SW R7, 8(R2)</textarea>
+                <div class="small muted mt-8">Supported: <code>ADD/SUB/AND/OR/XOR rd, rs1, rs2</code> &middot; <code>ADDI rd, rs1, imm</code> &middot; <code>LW/SW rt, off(rs)</code> &middot; <code>BEQ/BNE rs1, rs2, label</code> &middot; <code>NOP</code></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Detected Hazards &amp; Forwarding Log</span><span id="pipeHazCount" class="tag warn">0</span></div>
+              <div class="card-body tight"><div id="pipeHazards" class="box scroll-y" style="max-height:190px"></div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Cycle-by-Cycle Pipeline Timing Diagram</span>
+              <div class="pipe-legend">
+                <span class="stg-IF">IF</span><span class="stg-ID">ID</span><span class="stg-EX">EX</span><span class="stg-MEM">MEM</span><span class="stg-WB">WB</span><span class="stg-STALL">STALL</span><span class="stg-FLUSH">FLUSH</span>
+              </div>
+            </div>
+            <div class="card-body table-wrap" id="pipeBody"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>2-Bit Saturating Branch Predictor (FSM)</span>
+              <span id="bpStats" class="tag">Accuracy: –</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-main-side">
+                <div>
+                  <svg id="bpSvg" viewBox="0 0 640 155" class="svg-box" aria-label="2-bit saturating counter FSM"></svg>
+                </div>
+                <div class="flex-col">
+                  <div class="row-gap mb-8">
+                    <button id="btnBpTaken" class="btn btn-run btn-sm">Actual: TAKEN</button>
+                    <button id="btnBpNot" class="btn btn-ghost btn-sm">Actual: NOT TAKEN</button>
+                    <button id="btnBpLoop" class="btn btn-accent btn-xs">Run Loop (TTTNT×2)</button>
+                    <button id="btnBpReset" class="btn btn-ghost btn-xs">Reset</button>
+                  </div>
+                  <div id="bpOut" class="box scroll-y" style="max-height:115px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 2: RV32I & ENDIANNESS ================= -->
+        <div class="view" id="view-rv32i">
+          <div class="view-head">
+            <div>
+              <h2>RV32I Instruction Decoder &amp; Endianness Visualizer</h2>
+              <p>Decode any 32-bit hex RISC-V instruction across <code>R, I, S, B, U, J</code> formats and inspect Little-Endian vs Big-Endian byte layout in memory.</p>
+            </div>
+            <div class="view-actions">
+              <select id="rvPreset">
+                <option value="0x003100b3">add x1, x2, x3 (R)</option>
+                <option value="0x407302b3">sub x5, x6, x7 (R)</option>
+                <option value="0x02a00093">addi x1, x0, 42 (I)</option>
+                <option value="0x00812503">lw x10, 8(x2) (I)</option>
+                <option value="0x00a12623">sw x10, 12(x2) (S)</option>
+                <option value="0x00208863">beq x1, x2, 16 (B)</option>
+                <option value="0x123452b7">lui x5, 0x12345 (U)</option>
+                <option value="0x018000ef">jal x1, 24 (J)</option>
+              </select>
+              <input id="rvHexInput" type="text" class="num-input" style="width:130px" value="0x003100b3" />
+              <button id="btnRvDecode" class="btn btn-accent btn-sm">Decode</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="rvKpis"></div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>32-Bit Instruction Bit-Field Breakdown</span>
+              <span id="rvAsmTag" class="tag ok">add x1, x2, x3</span>
+            </div>
+            <div class="card-body">
+              <div id="rvFieldVisual" class="rv-fields"></div>
+              <div id="rvSvgWrap" class="mt-12"><svg id="rvSvg" viewBox="0 0 800 84" class="svg-box" aria-label="RV32I 32-bit encoding diagram"></svg></div>
+              <div id="rvDetails" class="grid-2 mt-12"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Little-Endian vs Big-Endian Byte Layout</span>
+              <div class="row-gap">
+                <select id="endWidth">
+                  <option value="4">32-bit (4 bytes)</option>
+                  <option value="8">64-bit (8 bytes)</option>
+                </select>
+                <input id="endHexInput" type="text" class="num-input" style="width:190px" value="0x12345678" />
+                <button id="btnEndUpdate" class="btn btn-accent btn-xs">Inspect</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div>
+                  <div class="small muted mb-8"><strong>Little-Endian</strong> (x86-64, RISC-V, ARM default) — <span class="text-ok">LSB</span> at lowest address</div>
+                  <div id="endLittle" class="byte-grid"></div>
+                </div>
+                <div>
+                  <div class="small muted mb-8"><strong>Big-Endian</strong> (Network byte order, SPARC) — <span class="text-err">MSB</span> at lowest address</div>
+                  <div id="endBig" class="byte-grid"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 3: PERFORMANCE & AMDAHL ================= -->
+        <div class="view" id="view-perf">
+          <div class="view-head">
+            <div>
+              <h2>Performance, Iron Law, Amdahl's Law &amp; Power</h2>
+              <p>Model CPU execution time (<code>IC &times; CPI &times; Tclk</code>), parallel speedup limits (Amdahl vs Gustafson), and dynamic CMOS power (<code>&alpha;&middot;C&middot;V&sup2;&middot;f</code>).</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Iron Law of Processor Performance</span><span class="tag">CPU Time</span></div>
+              <div class="card-body">
+                <div class="grid-form">
+                  <div class="field"><label>Instructions (M)</label><input id="perfIC" type="number" min="1" step="10" value="500" /></div>
+                  <div class="field"><label>Clock Rate (GHz)</label><input id="perfFreq" type="number" min="0.1" step="0.1" value="3.2" /></div>
+                  <div class="field"><label>ALU % (CPI=1)</label><input id="perfAluPct" type="number" min="0" max="100" value="55" /></div>
+                  <div class="field"><label>Load/Store % (CPI=3)</label><input id="perfMemPct" type="number" min="0" max="100" value="25" /></div>
+                  <div class="field"><label>Branch % (CPI=2)</label><input id="perfBrPct" type="number" min="0" max="100" value="15" /></div>
+                  <div class="field"><label>FP/Mul % (CPI=4)</label><input id="perfFpPct" type="number" min="0" max="100" value="5" /></div>
+                </div>
+                <div id="perfIronOut" class="kpi-row mt-12"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Dynamic CMOS Power &amp; DVFS</span><span class="tag warn">P = &alpha;CV&sup2;f</span></div>
+              <div class="card-body">
+                <div class="grid-form">
+                  <div class="field"><label>Activity (&alpha;)</label><input id="pwrAlpha" type="number" min="0.05" max="1" step="0.05" value="0.35" /></div>
+                  <div class="field"><label>Capacitance (nF)</label><input id="pwrCap" type="number" min="1" step="5" value="40" /></div>
+                  <div class="field"><label>Voltage V (V)</label><input id="pwrVolt" type="number" min="0.4" max="2.5" step="0.05" value="1.1" /></div>
+                  <div class="field"><label>Frequency f (GHz)</label><input id="pwrFreq" type="number" min="0.2" max="6" step="0.1" value="3.2" /></div>
+                </div>
+                <div class="small muted mt-8">Baseline comparison: <code>1.20 V @ 3.5 GHz</code> — notice how lowering voltage yields quadratic power savings!</div>
+                <div id="pwrOut" class="kpi-row mt-12"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Amdahl's Law vs Gustafson's Law Speedup Curves</span>
+              <div class="row-gap">
+                <label class="inline-lbl">Parallelizable Fraction (p): <strong id="amdahlPLbl" class="mono text-accent">90%</strong></label>
+                <input id="amdahlP" type="range" min="10" max="99" value="90" style="width:160px" />
+                <label class="inline-lbl">Cores (N): <strong id="amdahlNLbl" class="mono text-accent">16</strong></label>
+                <input id="amdahlN" type="range" min="1" max="128" value="16" style="width:140px" />
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="amdahlKpis" class="kpi-row mb-12"></div>
+              <svg id="amdahlSvg" viewBox="0 0 820 260" class="svg-box" aria-label="Amdahl and Gustafson speedup curves"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 4: CACHE & AMAT ================= -->
+        <div class="view" id="view-cache">
+          <div class="view-head">
+            <div>
+              <h2>Cache Simulator (Direct / Set / Fully Assoc) &amp; AMAT</h2>
+              <p>Analyze Tag/Index/Offset decomposition, <strong>LRU / FIFO</strong> replacement, <strong>Compulsory / Conflict / Capacity</strong> misses (3 C's), and multi-level AMAT.</p>
+            </div>
+            <div class="view-actions">
+              <select id="cachePreset">
+                <option value="0, 16, 32, 0, 16, 4, 20, 36, 4, 0, 16, 64, 0">Thrashing / Conflict Demo</option>
+                <option value="0, 4, 8, 12, 16, 20, 0, 4, 8, 12, 16, 20">Sequential Scan (Spatial)</option>
+                <option value="0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7">Same-Block Hits</option>
+                <option value="0, 64, 128, 192, 0, 64, 128, 192, 256, 0">Power-of-2 Stride</option>
+              </select>
+              <button id="btnRunCache" class="btn btn-accent btn-sm">&#9654; Simulate</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Cache Geometry &amp; Byte Address Trace</span><span id="cacheGeomTag" class="tag">Tag | Index | Offset</span></div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label>Associativity</label>
+                  <select id="cacheAssoc">
+                    <option value="1">Direct-Mapped (1-Way)</option>
+                    <option value="2">2-Way Set-Assoc</option>
+                    <option value="4">4-Way Set-Assoc</option>
+                    <option value="full">Fully Associative</option>
+                  </select>
+                </div>
+                <div class="field"><label>Total Lines</label>
+                  <select id="cacheLines"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option><option value="16">16</option></select>
+                </div>
+                <div class="field"><label>Block Size (bytes)</label>
+                  <select id="cacheBlockSize"><option value="4" selected>4 B</option><option value="8">8 B</option><option value="16">16 B</option><option value="32">32 B</option></select>
+                </div>
+                <div class="field"><label>Replacement</label>
+                  <select id="cacheRepl"><option value="LRU">LRU</option><option value="FIFO">FIFO</option></select>
+                </div>
+                <div class="field"><label>Addr Bits</label>
+                  <select id="cacheAddrBits"><option value="8">8-bit</option><option value="12" selected>12-bit</option><option value="16">16-bit</option><option value="32">32-bit</option></select>
+                </div>
+              </div>
+              <div class="field">
+                <label>Byte Address Sequence (decimal or 0x hex, comma/space separated)</label>
+                <input id="cacheInput" type="text" class="full-input" value="0, 16, 32, 0, 16, 4, 20, 36, 4, 0, 16, 64, 0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="cacheKpis"></div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Access Trace (with 3 C's Miss Classification)</span><span id="cacheStats" class="tag">Hits: 0 | Misses: 0</span></div>
+              <div class="card-body table-wrap" id="cacheOut" style="max-height:330px;overflow-y:auto"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Final Cache State</span><span class="tag indigo">Tags (hex)</span></div>
+              <div class="card-body table-wrap" id="cacheStateOut"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Multi-Level Memory Hierarchy AMAT Calculator</span><span id="amatBadge" class="tag ok">AMAT: –</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label>L1 Hit Time (cyc)</label><input id="amL1T" type="number" step="0.5" min="1" value="1" /></div>
+                <div class="field"><label>L1 Hit Rate (%)</label><input id="amL1H" type="number" step="0.1" min="0" max="100" value="95" /></div>
+                <div class="field"><label>L2 Hit Time (cyc)</label><input id="amL2T" type="number" step="1" min="0" value="12" /></div>
+                <div class="field"><label>L2 Hit Rate (%)</label><input id="amL2H" type="number" step="0.5" min="0" max="100" value="85" /></div>
+                <div class="field"><label>L3 Hit Time (cyc)</label><input id="amL3T" type="number" step="1" min="0" value="40" /></div>
+                <div class="field"><label>L3 Hit Rate (%)</label><input id="amL3H" type="number" step="0.5" min="0" max="100" value="80" /></div>
+                <div class="field"><label>RAM Penalty (cyc)</label><input id="amRamT" type="number" step="10" min="1" value="200" /></div>
+              </div>
+              <div id="amatOut" class="box mt-12"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 5: VIRTUAL MEMORY & TLB ================= -->
+        <div class="view" id="view-vmem">
+          <div class="view-head">
+            <div>
+              <h2>Virtual Memory, TLB Translation &amp; Multi-Level Page Tables</h2>
+              <p>Split virtual addresses into <code>VPN | Offset</code>, simulate TLB + Page Table lookups, compute Effective Access Time (EAT), and compare multi-level table footprints.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnVmemRun" class="btn btn-accent btn-sm">&#9654; Translate</button>
+              <button id="btnVmemReset" class="btn btn-ghost btn-sm">Clear TLB</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Address Configuration &amp; Lookup</span><span id="vmSplitTag" class="tag">VPN | Offset</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field"><label>VA Width (bits)</label><select id="vmVaBits"><option value="16" selected>16-bit (64 KB)</option><option value="32">32-bit (4 GB)</option><option value="48">48-bit (256 TB)</option></select></div>
+                  <div class="field"><label>Page Size</label><select id="vmPageSize"><option value="256">256 B</option><option value="1024">1 KB</option><option value="4096" selected>4 KB</option><option value="16384">16 KB</option><option value="65536">64 KB</option></select></div>
+                  <div class="field"><label>TLB Entries</label><select id="vmTlbSize"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select></div>
+                  <div class="field"><label>Virtual Addr (hex)</label><input id="vmAddrInput" type="text" value="0x2A3F" /></div>
+                </div>
+                <div class="row-gap mb-12">
+                  <button class="btn btn-ghost btn-xs vm-pre" data-a="0x2A3F">0x2A3F</button>
+                  <button class="btn btn-ghost btn-xs vm-pre" data-a="0x2F04">0x2F04 (same page)</button>
+                  <button class="btn btn-ghost btn-xs vm-pre" data-a="0x1100">0x1100</button>
+                  <button class="btn btn-ghost btn-xs vm-pre" data-a="0x5010">0x5010</button>
+                  <button class="btn btn-ghost btn-xs vm-pre" data-a="0x7ABC">0x7ABC (fault)</button>
+                  <button class="btn btn-ghost btn-xs vm-pre" data-a="0x9120">0x9120</button>
+                </div>
+                <svg id="vmSvg" viewBox="0 0 760 155" class="svg-box" aria-label="TLB and page table translation flow"></svg>
+                <div id="vmResult" class="box mt-12"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>TLB Entries (LRU) &amp; Page Table</span></div>
+              <div class="card-body">
+                <div class="small muted mb-8"><strong>TLB Cache</strong></div>
+                <div id="vmTlbTable" class="table-wrap mb-12"></div>
+                <div class="small muted mb-8"><strong>Recent Access Log</strong></div>
+                <div id="vmLog" class="box scroll-y" style="max-height:175px"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Effective Access Time (EAT) Calculator</span><span id="eatTag" class="tag ok">EAT: –</span></div>
+              <div class="card-body">
+                <div class="grid-form">
+                  <div class="field"><label>TLB Lookup (ns)</label><input id="eatTlbT" type="number" step="0.5" value="1" /></div>
+                  <div class="field"><label>TLB Hit Rate (%)</label><input id="eatTlbH" type="number" step="0.1" max="100" value="98" /></div>
+                  <div class="field"><label>RAM Access (ns)</label><input id="eatMemT" type="number" step="5" value="80" /></div>
+                  <div class="field"><label>PT Levels (walk)</label><input id="eatLevels" type="number" min="1" max="5" value="4" /></div>
+                  <div class="field"><label>Page Fault %</label><input id="eatPfRate" type="number" step="0.001" min="0" value="0.001" /></div>
+                  <div class="field"><label>SSD Fault (ms)</label><input id="eatDiskMs" type="number" step="0.1" value="0.1" /></div>
+                </div>
+                <div id="eatOut" class="box mt-12"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>1-Level vs Multi-Level Page Table Size</span><span class="tag indigo">48-bit VA / 4KB</span></div>
+              <div class="card-body table-wrap" id="ptCompareOut"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 6: MESI COHERENCE ================= -->
+        <div class="view" id="view-mesi">
+          <div class="view-head">
+            <div>
+              <h2>MESI Multi-Core Cache Coherence Simulator</h2>
+              <p>Observe private L1 states (<code>Modified · Exclusive · Shared · Invalid</code>) and snoopy bus messages (<code>BusRd · BusRdX · Flush · Invalidate</code>) across 2 cores.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnMesiFalseShare" class="btn btn-warn btn-sm">&#9889; False Sharing Demo</button>
+              <button id="btnMesiReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>2-Core Snoopy Bus Topology</span>
+              <div class="row-gap">
+                <label class="inline-lbl">
+                  <input id="mesiSameLine" type="checkbox" checked />
+                  <span>X &amp; Y share the same 64B cache line (False Sharing mode)</span>
+                </label>
+              </div>
+            </div>
+            <div class="card-body">
+              <svg id="mesiSvg" viewBox="0 0 800 205" class="svg-box" aria-label="MESI 2-core snoopy bus diagram"></svg>
+              <div class="grid-2 mt-12">
+                <div class="card">
+                  <div class="card-head"><span>Core 0 Actions</span><span class="tag">L1 #0</span></div>
+                  <div class="card-body row-gap">
+                    <button class="btn btn-accent btn-sm mesi-act" data-c="0" data-op="R" data-v="X">Read X</button>
+                    <button class="btn btn-danger btn-sm mesi-act" data-c="0" data-op="W" data-v="X">Write X</button>
+                    <button class="btn btn-accent btn-sm mesi-act" data-c="0" data-op="R" data-v="Y">Read Y</button>
+                    <button class="btn btn-danger btn-sm mesi-act" data-c="0" data-op="W" data-v="Y">Write Y</button>
+                  </div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><span>Core 1 Actions</span><span class="tag indigo">L1 #1</span></div>
+                  <div class="card-body row-gap">
+                    <button class="btn btn-accent btn-sm mesi-act" data-c="1" data-op="R" data-v="X">Read X</button>
+                    <button class="btn btn-danger btn-sm mesi-act" data-c="1" data-op="W" data-v="X">Write X</button>
+                    <button class="btn btn-accent btn-sm mesi-act" data-c="1" data-op="R" data-v="Y">Read Y</button>
+                    <button class="btn btn-danger btn-sm mesi-act" data-c="1" data-op="W" data-v="Y">Write Y</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="mesiKpis"></div>
+
+          <div class="card">
+            <div class="card-head"><span>Bus Snoop &amp; Transition Log</span><span id="mesiCount" class="tag">0 ops</span></div>
+            <div class="card-body table-wrap" id="mesiLog" style="max-height:260px;overflow-y:auto"></div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 7: LOGIC, 4-BIT ADDER & K-MAP ================= -->
+        <div class="view" id="view-gates">
+          <div class="view-head">
+            <div>
+              <h2>Logic Gates, 4-Bit Ripple-Carry Adder/Subtractor &amp; K-Map</h2>
+              <p>Toggle inputs to inspect all 7 gates, live Full-Adder schematic, 4-bit two's-complement ALU flags (<code>C, V, Z, N</code>), and 2-/3-variable K-Map SOP simplifier.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>1-Bit Gate Inputs</span><span class="tag">Interactive</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-12">
+                  <button id="btnGateA" class="btn btn-accent">A = 1</button>
+                  <button id="btnGateB" class="btn btn-accent">B = 0</button>
+                  <button id="btnGateC" class="btn btn-ghost">Cin = 0</button>
+                </div>
+                <div id="gateOut" class="chip-row"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Live Full-Adder Schematic</span><span class="tag ok">Green = 1</span></div>
+              <div class="card-body"><svg id="gateSvg" viewBox="0 0 640 165" class="svg-box" aria-label="Full Adder logic schematic"></svg></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>4-Bit Ripple-Carry Adder / Subtractor (Two's Complement ALU)</span>
+              <div class="row-gap">
+                <label class="inline-lbl">A (0..15): <input id="aluA" type="number" min="-8" max="15" value="7" class="num-input" /></label>
+                <label class="inline-lbl">B (0..15): <input id="aluB" type="number" min="-8" max="15" value="3" class="num-input" /></label>
+                <button id="btnAluMode" class="btn btn-accent btn-sm">Op: ADD (A + B)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="aluFlags" class="row-gap mb-12"></div>
+              <div id="aluTable" class="table-wrap"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive K-Map SOP Simplifier</span>
+              <div class="row-gap">
+                <button id="btnKm2" class="btn btn-accent btn-xs">2-Var (A, B)</button>
+                <button id="btnKm3" class="btn btn-ghost btn-xs">3-Var (A, B, C)</button>
+                <button id="btnKmClear" class="btn btn-ghost btn-xs">Clear</button>
+                <span id="kmExpr" class="tag ok">F = A</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="kmGrid" class="table-wrap"></div>
+              <div id="kmMinterms" class="small muted mono mt-8"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 8: IEEE 754 FLOAT32 / FLOAT64 ================= -->
+        <div class="view" id="view-ieee">
+          <div class="view-head">
+            <div>
+              <h2>IEEE 754 Floating-Point Inspector (Float32 &amp; Float64)</h2>
+              <p>Exact hardware <code>DataView</code> bit decomposition: Sign, Exponent, Bias, Mantissa, Normal/Subnormal/Inf/NaN/Zero classification, and rounding error.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnFp32" class="btn btn-accent btn-sm">Float32 (Single)</button>
+              <button id="btnFp64" class="btn btn-ghost btn-sm">Float64 (Double)</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Input &amp; Famous Edge Cases</span>
+              <div class="row-gap">
+                <button class="btn btn-ghost btn-xs fp-pre" data-v="-13.625">-13.625</button>
+                <button class="btn btn-ghost btn-xs fp-pre" data-v="0.1">0.1</button>
+                <button class="btn btn-ghost btn-xs fp-pre" data-v="0.2">0.2</button>
+                <button class="btn btn-ghost btn-xs fp-pre" data-v="0.1+0.2">0.1 + 0.2</button>
+                <button class="btn btn-ghost btn-xs fp-pre" data-v="-0">-0</button>
+                <button class="btn btn-ghost btn-xs fp-pre" data-v="1e-40">1e-40 (subnormal)</button>
+                <button class="btn btn-ghost btn-xs fp-pre" data-v="Infinity">Infinity</button>
+                <button class="btn btn-ghost btn-xs fp-pre" data-v="NaN">NaN</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="row-gap mb-12">
+                <input id="fpInput" type="text" class="num-input" style="width:200px" value="-13.625" />
+                <button id="btnFpCalc" class="btn btn-accent btn-sm">Inspect Bits</button>
+                <span id="fpClassTag" class="tag ok">Normal</span>
+              </div>
+              <div id="fpBitStrip" class="bit-strip mb-12"></div>
+              <div id="fpKpis" class="kpi-row mb-12"></div>
+              <div id="fpOut" class="box"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= LAB 9: NUMBER SYSTEMS & ARITHMETIC ================= -->
+        <div class="view" id="view-bases">
+          <div class="view-head">
+            <div>
+              <h2>Number Systems, Signed Representations &amp; Binary Arithmetic</h2>
+              <p>Convert across Base 2/8/10/16, compare Sign-Magnitude / One's / Two's Complement (8/16/32-bit), and trace binary add/sub carry tables with overflow checks.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Integer Representation Converter</span>
+              <div class="row-gap">
+                <select id="baseBits"><option value="8" selected>8-bit</option><option value="16">16-bit</option><option value="32">32-bit</option></select>
+                <select id="baseRadix"><option value="10" selected>Dec</option><option value="16">Hex</option><option value="2">Bin</option><option value="8">Oct</option></select>
+                <input id="baseInput" type="text" class="num-input" style="width:160px" value="-42" />
+                <button id="btnBaseCalc" class="btn btn-accent btn-sm">Convert</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="baseKpis" class="kpi-row mb-12"></div>
+              <div id="baseOut" class="table-wrap"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Step-by-Step 8-Bit Binary Add / Subtract Carry Table</span>
+              <div class="row-gap">
+                <input id="binA" type="number" min="-128" max="127" value="75" class="num-input" />
+                <select id="binOp"><option value="+">+</option><option value="-">&minus;</option></select>
+                <input id="binB" type="number" min="-128" max="127" value="60" class="num-input" />
+                <button id="btnBinCalc" class="btn btn-accent btn-xs">Compute</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="binFlags" class="row-gap mb-12"></div>
+              <div id="binTable" class="table-wrap"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= TUTORIAL MODAL (18 Lessons) ================= -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">COA ACADEMY</span><h2>Computer Organization &amp; Architecture (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+            <button id="btnTutOpenLab" class="btn btn-run btn-sm">&#9654; Open Live Lab</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= REFERENCE MODAL ================= -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag indigo">REFERENCE</span><h2>COA Quick Reference Sheet</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search RV32I, MESI, IEEE 754, cache, AMAT, hazard, flags..." />
+        <div id="refCatBtns" class="btn-group"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ================= COMMAND PALETTE ================= -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to lab, lesson, or reference topic..." autocomplete="off" />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

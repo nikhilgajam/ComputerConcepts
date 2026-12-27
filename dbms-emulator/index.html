@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DBMS Studio — Databases, SQL, Storage Engines, ACID &amp; Distributed DBs</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <style>
+    /* Minimal DBMS-specific enhancements (shared theme stays untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .sql-layout { display: grid; grid-template-columns: 225px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .schema-tree { display: flex; flex-direction: column; gap: 6px; max-height: 520px; overflow-y: auto; }
+    .schema-tbl { background: #0b0f17; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+    .schema-tbl-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 9px; background: #101622; cursor: pointer; font-family: var(--font-mono); font-size: 11.8px; color: var(--accent); font-weight: 700; }
+    .schema-tbl-head:hover { background: var(--bg-hover); }
+    .schema-cols { padding: 4px 9px 7px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); display: flex; flex-direction: column; gap: 2px; }
+    .schema-col-btn { background: none; border: none; color: inherit; font: inherit; text-align: left; padding: 1px 2px; cursor: pointer; display: flex; justify-content: space-between; }
+    .schema-col-btn:hover { color: #f8fafc; }
+    .plan-node { font-family: var(--font-mono); font-size: 11.8px; padding: 6px 9px; border-left: 2px solid var(--accent); background: #0b0f17; border-radius: 0 4px 4px 0; margin-bottom: 5px; }
+    .plan-node small { display: block; color: var(--text-muted); margin-top: 2px; }
+    .null-pill { color: #64748b; font-style: italic; font-size: 11px; }
+    .lsm-levels { display: flex; flex-direction: column; gap: 9px; }
+    .lsm-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: stretch; }
+    .lsm-label { background: #0b0f17; border: 1px solid var(--border); border-radius: 5px; padding: 8px; display: flex; flex-direction: column; justify-content: center; font-family: var(--font-mono); font-size: 11px; }
+    .lsm-label strong { color: var(--accent); font-size: 12px; }
+    .lsm-cells { display: flex; flex-wrap: wrap; gap: 6px; padding: 7px; background: #070a0f; border: 1px dashed var(--border-strong); border-radius: 5px; min-height: 52px; align-items: center; }
+    .sst-box { background: #131c2b; border: 1px solid var(--border-strong); border-radius: 5px; padding: 5px 8px; font-family: var(--font-mono); font-size: 11px; min-width: 118px; }
+    .sst-box.l0 { border-color: #fbbf24; }
+    .sst-box.l1 { border-color: #38bdf8; }
+    .sst-box.l2 { border-color: #34d399; }
+    .sst-box .sst-id { font-weight: 700; color: #f8fafc; display: flex; justify-content: space-between; gap: 8px; }
+    .sst-box .sst-kv { color: var(--text-secondary); font-size: 10.5px; margin-top: 2px; }
+    .tomb { color: var(--rose); font-weight: 700; }
+    .rep-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .node-card { background: #0b0f17; border: 1px solid var(--border-strong); border-radius: 6px; padding: 11px; text-align: center; }
+    .node-card.primary { border-color: #34d399; }
+    .node-card.stale { border-color: #fbbf24; background: rgba(251,191,36,0.06); }
+    .node-card h4 { margin: 0 0 4px; font-size: 13px; color: #f8fafc; }
+    .wal-row.crash { background: rgba(251,113,133,0.14); color: #fecdd3; font-weight: 700; }
+    .wal-row.ckpt { background: rgba(56,189,248,0.12); color: #bae6fd; }
+    .wal-row.commit { background: rgba(52,211,153,0.12); color: #a7f3d0; }
+    .order-step { display: grid; grid-template-columns: 32px 128px 72px 1fr; gap: 10px; align-items: center; padding: 7px 10px; border: 1px solid var(--border); border-radius: 5px; background: #0b0f17; font-size: 12.2px; cursor: pointer; }
+    .order-step:hover, .order-step.active { border-color: var(--accent); background: var(--accent-dim); }
+    .er-ent { cursor: pointer; transition: filter 0.12s; }
+    .er-ent:hover { filter: brightness(1.14); }
+    @media (max-width: 960px) {
+      .sql-layout, .rep-grid, .lsm-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">DB</div>
+          <div class="brand-text">
+            <span class="brand-title">DBMS Studio</span>
+            <span class="brand-sub">SQL, Storage Engines, ACID &amp; Distributed DBs</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">ENGINE READY</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">SQL &amp; Modeling</div>
+        <button class="nav-item active" data-view="sql"><span class="nav-icon">SQL</span><div><div class="nav-label">SQL Playground</div><div class="nav-sub">5 tables, JOIN, EXPLAIN</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="er"><span class="nav-icon">ER</span><div><div class="nav-label">ER Modeling &amp; DDL</div><div class="nav-sub">Keys, SVG &amp; CREATE SQL</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="norm"><span class="nav-icon">NF</span><div><div class="nav-label">Normalization &amp; FDs</div><div class="nav-sub">1NF→BCNF &amp; Key Calc</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Storage &amp; Execution</div>
+        <button class="nav-item" data-view="btree"><span class="nav-icon">B+</span><div><div class="nav-label">B+ Tree Index</div><div class="nav-sub">Order 3–5, Range Scan</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="lsm"><span class="nav-icon">LSM</span><div><div class="nav-label">LSM-Tree &amp; Storage</div><div class="nav-sub">MemTable, SST, RUM</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="exec"><span class="nav-icon">JO</span><div><div class="nav-label">Execution &amp; Joins</div><div class="nav-sub">NLJ, Hash, Sort-Merge</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Transactions &amp; Scale</div>
+        <button class="nav-item" data-view="acid"><span class="nav-icon">TX</span><div><div class="nav-label">ACID, 2PL &amp; MVCC</div><div class="nav-sub">Deadlocks &amp; Snapshots</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="wal"><span class="nav-icon">WAL</span><div><div class="nav-label">WAL &amp; ARIES</div><div class="nav-sub">Analysis, Redo &amp; Undo</div></div><span class="nav-lvl">8</span></button>
+        <button class="nav-item" data-view="dist"><span class="nav-icon">DS</span><div><div class="nav-label">Replication &amp; Scale</div><div class="nav-sub">Lag, Shards &amp; Advisor</div></div><span class="nav-lvl">9</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">9</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: SQL PLAYGROUND ===================== -->
+        <div class="view active" id="view-sql">
+          <div class="view-head">
+            <div>
+              <h2>Interactive SQL Playground &amp; Optimizer</h2>
+              <p>Query 5 live tables (<code>departments</code>, <code>students</code>, <code>courses</code>, <code>enrollments</code>, <code>payments</code>) with <code>NULL</code> edge cases, <code>JOIN</code>, <code>GROUP BY/HAVING</code>, DDL/DML &amp; live <code>EXPLAIN</code> trees.</p>
+            </div>
+            <div class="view-actions">
+              <button id="btnResetDb" class="btn btn-ghost btn-xs">Reset DB</button>
+              <button id="btnExplainSql" class="btn btn-accent btn-sm">EXPLAIN</button>
+              <button id="btnRunSql" class="btn btn-run btn-sm">&#9654; Run SQL</button>
+            </div>
+          </div>
+
+          <div class="sql-layout">
+            <div class="card">
+              <div class="card-head"><span>Schema Browser</span><span id="schemaCountTag" class="tag">5 tables</span></div>
+              <div class="card-body tight"><div id="schemaBrowser" class="schema-tree"></div></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;min-width:0;">
+              <div class="card">
+                <div class="card-head">
+                  <span>Query Editor <span class="muted small">(Ctrl+Enter to run)</span></span>
+                  <div class="row-gap">
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="SELECT s.id, s.name, s.dept, s.gpa, s.email FROM students s WHERE s.gpa IS NOT NULL ORDER BY s.gpa DESC LIMIT 6">Top GPA</button>
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="SELECT s.name, d.name AS department, c.code, e.grade, e.score FROM students s INNER JOIN departments d ON s.dept_id = d.id LEFT JOIN enrollments e ON s.id = e.student_id LEFT JOIN courses c ON c.id = e.course_id ORDER BY s.name LIMIT 14">4-Table JOIN</button>
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="SELECT dept, COUNT(*) AS rows_all, COUNT(gpa) AS non_null_gpa, AVG(gpa) AS avg_gpa FROM students GROUP BY dept HAVING COUNT(*) >= 2 ORDER BY avg_gpa DESC">GROUP BY + HAVING</button>
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="SELECT name, email, advisor_id FROM students WHERE email IS NULL OR advisor_id IS NULL">NULL Check</button>
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="SELECT name, dept, gpa FROM students WHERE dept IN ('CS', 'AI') AND gpa BETWEEN 3.7 AND 4.0 AND name LIKE '%a%'">IN / BETWEEN / LIKE</button>
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="SELECT p.status, COUNT(*) AS cnt, SUM(p.amount) AS total_usd FROM payments p GROUP BY p.status">Payments</button>
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="INSERT INTO students (name, dept_id, dept, gpa, email, enrolled_year) VALUES ('Kiran Verma', 2, 'AI', 3.95, 'kiran@uni.edu', 2026)">INSERT</button>
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="UPDATE students SET gpa = 3.60 WHERE id = 11">UPDATE</button>
+                    <button class="btn btn-ghost btn-xs sql-pre" data-q="DELETE FROM students WHERE id = 10">DELETE</button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <textarea id="sqlInput" rows="4">SELECT s.name, d.name AS department, c.code, e.grade, e.score
+FROM students s
+INNER JOIN departments d ON s.dept_id = d.id
+LEFT JOIN enrollments e ON s.id = e.student_id
+LEFT JOIN courses c ON c.id = e.course_id
+ORDER BY s.name
+LIMIT 12</textarea>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Query Results</span><span id="sqlCountTag" class="tag ok">Ready</span></div>
+                <div class="card-body table-wrap" id="sqlResults"></div>
+              </div>
+
+              <div class="grid-2">
+                <div class="card">
+                  <div class="card-head"><span>Execution Plan (EXPLAIN)</span><span id="sqlPlanTag" class="tag">Seq Scan</span></div>
+                  <div class="card-body"><div id="sqlPlanTree"></div></div>
+                </div>
+                <div class="card">
+                  <div class="card-head"><span>Query Plan Cost Estimator (1M Rows)</span><span class="tag indigo">Optimizer</span></div>
+                  <div class="card-body">
+                    <div class="grid-form mb-8">
+                      <div class="field"><label>Selectivity %</label><input id="selPct" type="number" min="0.05" max="100" step="0.5" value="2" /></div>
+                      <div class="field"><label>Rows / Page</label><input id="rowsPerPage" type="number" min="10" max="500" step="10" value="100" /></div>
+                      <div class="field"><label>Buffer Cache %</label><input id="cacheHitPct" type="number" min="0" max="95" step="5" value="20" /></div>
+                    </div>
+                    <button id="btnCalcPlan" class="btn btn-accent btn-xs mb-8">Estimate Plan Costs</button>
+                    <div id="planCostOut"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: ER MODELING & DDL ===================== -->
+        <div class="view" id="view-er">
+          <div class="view-head">
+            <div>
+              <h2>ER Modeling, Keys &amp; SQL DDL Generator</h2>
+              <p>Inspect interactive entities, <code>1:1</code> / <code>1:N</code> / <code>M:N</code> relationships, all 7 relational key types, and copy-ready <code>CREATE TABLE</code> DDL.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-seg btn-sm active" data-er="university">University</button>
+                <button class="btn btn-seg btn-sm" data-er="ecommerce">E-Commerce</button>
+              </div>
+              <select id="ddlDialect" aria-label="SQL Dialect">
+                <option value="postgres">PostgreSQL</option>
+                <option value="mysql">MySQL (InnoDB)</option>
+                <option value="sqlite">SQLite</option>
+              </select>
+              <button id="btnCopyDdl" class="btn btn-accent btn-sm">Copy DDL</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="erTitle">University System (3NF / BCNF)</span><span class="tag">Click any entity to inspect</span></div>
+              <div class="card-body"><svg id="erSvg" viewBox="0 0 760 315" class="svg-box"></svg></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Selected Entity Details</span><span id="erSelTag" class="tag ok">students</span></div>
+              <div class="card-body" id="erDetail"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Generated CREATE TABLE DDL</span><span id="ddlDialectTag" class="tag">PostgreSQL</span></div>
+              <div class="card-body"><pre id="ddlOut" class="code-block" style="max-height:280px;overflow-y:auto;margin:0;"></pre></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Relational Keys &amp; Cardinality Guide</span><span class="tag purple">Fundamentals</span></div>
+              <div class="card-body table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>KEY TYPE</th><th>ROLE</th><th>EXAMPLE</th></tr></thead>
+                  <tbody>
+                    <tr><td>Superkey</td><td>Any unique column set</td><td>{id, email}</td></tr>
+                    <tr><td>Candidate</td><td>Minimal unique set</td><td>{id} or {email}</td></tr>
+                    <tr><td>Primary (PK)</td><td>Chosen non-null identifier</td><td>students.id</td></tr>
+                    <tr><td>Alternate</td><td>Unused candidate key</td><td>students.email</td></tr>
+                    <tr><td>Composite</td><td>Multi-column PK</td><td>(student_id, course_id)</td></tr>
+                    <tr><td>Surrogate</td><td>Synthetic sequence/UUID</td><td>BIGINT IDENTITY</td></tr>
+                    <tr><td>Foreign (FK)</td><td>Links to parent PK</td><td>enrollments.student_id</td></tr>
+                  </tbody>
+                </table>
+                <div class="callout mt-12"><strong>Cardinality Mapping:</strong> <code>1:1</code> UNIQUE FK &bull; <code>1:N</code> FK on the N-side &bull; <code>M:N</code> Junction table with composite PK.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: NORMALIZATION & FDs ===================== -->
+        <div class="view" id="view-norm">
+          <div class="view-head">
+            <div>
+              <h2>Normalization Stepper &amp; Functional Dependency Calculator</h2>
+              <p>Step from <code>UNF → BCNF</code> to see exact anomalies removed, or compute <code>X⁺</code> closure, ALL minimal Candidate Keys &amp; normal form violations.</p>
+            </div>
+          </div>
+
+          <div class="row-gap" id="normTabs">
+            <button class="btn btn-accent btn-sm nf-btn" data-nf="0">Unnormalized</button>
+            <button class="btn btn-ghost btn-sm nf-btn" data-nf="1">1NF (Atomic)</button>
+            <button class="btn btn-ghost btn-sm nf-btn" data-nf="2">2NF (No Partial)</button>
+            <button class="btn btn-ghost btn-sm nf-btn" data-nf="3">3NF (No Transitive)</button>
+            <button class="btn btn-ghost btn-sm nf-btn" data-nf="4">BCNF (Strict)</button>
+          </div>
+          <div class="card">
+            <div class="card-head"><span id="nfTitle">UNF — Unnormalized Table</span><span class="tag warn" id="nfRule">Anomalies Present</span></div>
+            <div class="card-body" id="nfBody"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Live Attribute Closure X⁺, Candidate Keys &amp; NF Checker</span>
+              <div class="row-gap">
+                <button class="btn btn-ghost btn-xs fd-pre" data-a="A,B,C,D,E" data-f="A->B, BC->D, D->E" data-x="AC">Example 1 (1NF)</button>
+                <button class="btn btn-ghost btn-xs fd-pre" data-a="A,B,C" data-f="AB->C, C->B" data-x="AC">BCNF Violation</button>
+                <button class="btn btn-ghost btn-xs fd-pre" data-a="A,B,C,D" data-f="A->B, B->C, C->D" data-x="A">Transitive (2NF)</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-3 mb-12">
+                <div class="field"><label>Relation Attributes</label><input id="fdAttrs" type="text" class="full-input" value="A,B,C,D,E" /></div>
+                <div class="field"><label>Functional Dependencies (comma-sep)</label><input id="fdList" type="text" class="full-input" value="A->B, BC->D, D->E" /></div>
+                <div class="field"><label>Closure Target X</label><input id="fdTarget" type="text" class="full-input" value="AC" /></div>
+              </div>
+              <button id="btnCalcFd" class="btn btn-run btn-sm mb-12">&#9654; Compute X⁺, Candidate Keys &amp; NF Check</button>
+              <div id="fdOut" class="grid-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: B+ TREE INDEX ===================== -->
+        <div class="view" id="view-btree">
+          <div class="view-head">
+            <div>
+              <h2>B+ Tree Index Visualizer &amp; Capacity Calculator</h2>
+              <p>Insert/delete keys, watch splits preserve balance, trace point searches &amp; execute <strong>Range Scans</strong> across linked leaf pages.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">Order:
+                <select id="btOrder">
+                  <option value="3">3 (max 2 keys)</option>
+                  <option value="4" selected>4 (max 3 keys)</option>
+                  <option value="5">5 (max 4 keys)</option>
+                </select>
+              </label>
+              <input id="btVal" type="number" class="num-input" value="27" />
+              <button id="btnBtIns" class="btn btn-run btn-sm">Insert</button>
+              <button id="btnBtDel" class="btn btn-danger btn-sm">Delete</button>
+              <button id="btnBtSearch" class="btn btn-accent btn-sm">Search</button>
+              <button id="btnBtReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Balanced B+ Tree Pages (Leaf Sibling Links →)</span>
+              <div class="row-gap">
+                <label class="inline-lbl small">Range: <input id="btLow" type="number" class="num-input" style="width:58px" value="15" /> to <input id="btHigh" type="number" class="num-input" style="width:58px" value="42" /></label>
+                <button id="btnBtRange" class="btn btn-warn btn-xs">Range Scan</button>
+                <span id="btMeta" class="tag">Keys: 0</span>
+              </div>
+            </div>
+            <div class="card-body">
+              <svg id="btSvg" viewBox="0 0 820 265" class="svg-box"></svg>
+              <div id="btTrace" class="box mt-12"></div>
+              <div class="muted small mt-8">Note: Deletions cleanly rebuild the tree from remaining sorted keys to focus visualization on split invariants and leaf-link traversal.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>B+ Tree Capacity &amp; Height Calculator</span><span class="tag indigo">Real Engine Sizing</span></div>
+            <div class="card-body">
+              <div class="grid-4 mb-12">
+                <div class="field"><label>Total Rows</label><input id="bcRows" type="number" value="10000000" /></div>
+                <div class="field"><label>Page Size (bytes)</label><select id="bcPage"><option value="4096">4 KB (SQLite)</option><option value="8192" selected>8 KB (PostgreSQL)</option><option value="16384">16 KB (InnoDB)</option></select></div>
+                <div class="field"><label>Key Size (bytes)</label><input id="bcKey" type="number" value="8" /></div>
+                <div class="field"><label>Child Ptr (bytes)</label><input id="bcPtr" type="number" value="6" /></div>
+              </div>
+              <div id="bcOut" class="kpi-row"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: LSM-TREE & STORAGE ===================== -->
+        <div class="view" id="view-lsm">
+          <div class="view-head">
+            <div>
+              <h2>LSM-Tree &amp; Storage Engine Lab</h2>
+              <p>Simulate RocksDB/Cassandra writes: <code>WAL + MemTable → Immutable SSTables (L0 → L1 → L2)</code> with tombstones, Bloom filter skips &amp; RUM trade-offs.</p>
+            </div>
+            <div class="view-actions">
+              <input id="lsmKey" type="text" placeholder="key" value="user:42" style="width:105px" class="mono" />
+              <input id="lsmVal" type="text" placeholder="value" value="alice" style="width:105px" class="mono" />
+              <button id="btnLsmPut" class="btn btn-run btn-sm">PUT</button>
+              <button id="btnLsmGet" class="btn btn-accent btn-sm">GET</button>
+              <button id="btnLsmDel" class="btn btn-danger btn-sm">DELETE ⟂</button>
+              <button id="btnLsmFlush" class="btn btn-warn btn-sm">Flush</button>
+              <button id="btnLsmCompact" class="btn btn-accent btn-sm">Compact</button>
+              <button id="btnLsmSeed" class="btn btn-ghost btn-xs">Seed</button>
+              <button id="btnLsmReset" class="btn btn-ghost btn-xs">Reset</button>
+            </div>
+          </div>
+
+          <div id="lsmKpis" class="kpi-row"></div>
+
+          <div class="card">
+            <div class="card-head"><span>LSM-Tree Storage Hierarchy (MemTable Limit = 4 keys)</span><span class="tag">Append-Only + Compaction</span></div>
+            <div class="card-body">
+              <div id="lsmBoard" class="lsm-levels"></div>
+              <div id="lsmTrace" class="box mt-12"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>RUM Conjecture: LSM-Tree vs B+ Tree vs Columnar</span><span class="tag purple">Storage Trade-offs</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>ENGINE</th><th>READ AMP (RA)</th><th>WRITE AMP (WA)</th><th>SPACE AMP (SA)</th><th>IDEAL WORKLOAD</th></tr></thead>
+                <tbody>
+                  <tr><td>B+ Tree (Postgres/InnoDB)</td><td class="text-ok">Low (O(log n))</td><td class="text-warn">High (random page rewrite)</td><td class="text-warn">~1.3–2× (page fill)</td><td>Read-heavy OLTP, point &amp; range SQL</td></tr>
+                  <tr><td>LSM-Tree (RocksDB/Cassandra)</td><td class="text-warn">Higher (Bloom mitigates)</td><td class="text-ok">Low (seq append + batch)</td><td class="text-ok">~1.1× (leveled)</td><td>Write-heavy logs, messaging, KV</td></tr>
+                  <tr><td>Columnar (ClickHouse/Parquet)</td><td class="text-ok">Tiny for scans (SIMD)</td><td class="text-err">Poor for single-row</td><td class="text-ok">Tiny (5–15× compress)</td><td>OLAP analytics &amp; aggregations</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: EXECUTION & JOINS ===================== -->
+        <div class="view" id="view-exec">
+          <div class="view-head">
+            <div>
+              <h2>Query Execution Engine &amp; Join Algorithms</h2>
+              <p>Compare I/O costs of 5 join operators (<code>NLJ</code>, <code>Block NLJ</code>, <code>Index NLJ</code>, <code>Sort-Merge</code>, <code>Grace Hash</code>) &amp; trace SQL logical execution order.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Join Algorithm I/O Cost Comparator</span><span id="joinWinnerTag" class="tag ok">Winner: Grace Hash Join</span></div>
+            <div class="card-body">
+              <div class="grid-4 mb-12">
+                <div class="field"><label>Table R Pages (Outer)</label><input id="jnR" type="number" value="1000" min="10" /></div>
+                <div class="field"><label>Table S Pages (Inner)</label><input id="jnS" type="number" value="5000" min="10" /></div>
+                <div class="field"><label>Buffer Frames (B)</label><input id="jnB" type="number" value="52" min="4" /></div>
+                <div class="field"><label>Rows per Page (R)</label><input id="jnRpp" type="number" value="50" min="1" /></div>
+              </div>
+              <div class="row-gap mb-12">
+                <label class="inline-lbl"><input id="jnIdx" type="checkbox" checked /> B+ Tree Index exists on S.join_key</label>
+                <button id="btnCalcJoin" class="btn btn-run btn-sm">Recalculate I/O Costs</button>
+              </div>
+              <div id="joinOut"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>SQL Logical Execution Order Pipeline</span><span class="tag">Click any step</span></div>
+            <div class="card-body">
+              <div class="grid-2">
+                <div id="orderList" style="display:flex;flex-direction:column;gap:5px;"></div>
+                <div>
+                  <pre class="code-block mt-0">SELECT c.title, COUNT(*) AS enrolled
+FROM enrollments e
+JOIN courses c ON e.course_id = c.id
+WHERE e.grade IS NOT NULL
+GROUP BY c.title
+HAVING COUNT(*) &gt;= 2
+ORDER BY enrolled DESC
+LIMIT 5;</pre>
+                  <div id="orderDetail" class="callout mt-12">Click any clause on the left to see why <code>WHERE</code> cannot reference <code>SELECT</code> aliases while <code>ORDER BY</code> can!</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: ACID, 2PL & MVCC ===================== -->
+        <div class="view" id="view-acid">
+          <div class="view-head">
+            <div>
+              <h2>ACID Transactions, 2PL Deadlocks &amp; MVCC</h2>
+              <p>Test Bank Transfer Atomicity, reproduce a <strong>2PL Deadlock Wait-For Graph</strong> cycle, and inspect <strong>MVCC Snapshot Isolation</strong> timelines.</p>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Bank Transfer Atomicity &amp; WAL Simulator</span><span id="txTag" class="tag">Ready</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-8">
+                  <button id="btnTxCommit" class="btn btn-run btn-xs">Transfer $200 (COMMIT)</button>
+                  <button id="btnTxFail" class="btn btn-danger btn-xs">Fail Mid-Way (ROLLBACK)</button>
+                  <button id="btnTxReset" class="btn btn-ghost btn-xs">Reset Accounts</button>
+                </div>
+                <div id="txBox" class="box"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>SQL Isolation Levels (ANSI vs Real Engines)</span><span class="tag indigo">Concurrency</span></div>
+              <div class="card-body table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>LEVEL</th><th>DIRTY</th><th>NON-REPEAT</th><th>PHANTOM</th></tr></thead>
+                  <tbody>
+                    <tr><td>Read Uncommitted</td><td class="text-err">Possible</td><td class="text-err">Possible</td><td class="text-err">Possible</td></tr>
+                    <tr><td>Read Committed</td><td class="text-ok">Prevented</td><td class="text-err">Possible</td><td class="text-err">Possible</td></tr>
+                    <tr><td>Repeatable Read</td><td class="text-ok">Prevented</td><td class="text-ok">Prevented</td><td class="text-warn">PG: Prevented*</td></tr>
+                    <tr><td>Serializable</td><td class="text-ok">Prevented</td><td class="text-ok">Prevented</td><td class="text-ok">Prevented</td></tr>
+                  </tbody>
+                </table>
+                <div class="muted small mt-8">*PostgreSQL implements Repeatable Read via MVCC Snapshot Isolation (blocks phantoms too, though write skew requires Serializable SSI).</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive 2PL Lock Conflict Matrix &amp; Deadlock Wait-For Graph</span>
+              <span id="lockTag" class="tag ok">No Deadlock</span>
+            </div>
+            <div class="card-body">
+              <div class="grid-main-side">
+                <div>
+                  <div class="row-gap mb-8">
+                    <button class="btn btn-accent btn-xs lk-btn" data-tx="TX1" data-row="A" data-mode="S">TX1 S(A)</button>
+                    <button class="btn btn-run btn-xs lk-btn" data-tx="TX1" data-row="A" data-mode="X">TX1 X(A)</button>
+                    <button class="btn btn-accent btn-xs lk-btn" data-tx="TX1" data-row="B" data-mode="S">TX1 S(B)</button>
+                    <button class="btn btn-run btn-xs lk-btn" data-tx="TX1" data-row="B" data-mode="X">TX1 X(B)</button>
+                    <button class="btn btn-accent btn-xs lk-btn" data-tx="TX2" data-row="A" data-mode="S">TX2 S(A)</button>
+                    <button class="btn btn-run btn-xs lk-btn" data-tx="TX2" data-row="A" data-mode="X">TX2 X(A)</button>
+                    <button class="btn btn-accent btn-xs lk-btn" data-tx="TX2" data-row="B" data-mode="S">TX2 S(B)</button>
+                    <button class="btn btn-run btn-xs lk-btn" data-tx="TX2" data-row="B" data-mode="X">TX2 X(B)</button>
+                  </div>
+                  <div class="row-gap mb-8">
+                    <button id="btnDemoDeadlock" class="btn btn-warn btn-xs">Demo Deadlock Cycle</button>
+                    <button id="btnAbortTx1" class="btn btn-danger btn-xs">Abort TX1</button>
+                    <button id="btnAbortTx2" class="btn btn-danger btn-xs">Abort TX2</button>
+                    <button id="btnLockClear" class="btn btn-ghost btn-xs">Release All</button>
+                  </div>
+                  <div id="lockBox" class="box scroll-y" style="max-height:145px;"></div>
+                </div>
+                <div>
+                  <svg id="wfgSvg" viewBox="0 0 320 175" class="svg-box"></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>MVCC Snapshot Isolation Timeline (Readers Never Block Writers)</span>
+              <div class="btn-group">
+                <button class="btn btn-seg btn-xs mvcc-btn active" data-mi="0">Snapshot</button>
+                <button class="btn btn-seg btn-xs mvcc-btn" data-mi="1">No Dirty Read</button>
+                <button class="btn btn-seg btn-xs mvcc-btn" data-mi="2">Write Conflict</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="mvccExplain" class="callout mb-12"></div>
+              <svg id="mvccSvg" viewBox="0 0 760 145" class="svg-box mb-12"></svg>
+              <div id="mvccTuples" class="table-wrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: WAL & ARIES RECOVERY ===================== -->
+        <div class="view" id="view-wal">
+          <div class="view-head">
+            <div>
+              <h2>WAL &amp; ARIES Crash Recovery Lab</h2>
+              <p>Step through <strong>Steal / No-Force</strong> Write-Ahead Logging recovery: <code>Analysis → Redo (Repeating History) → Undo (CLRs)</code>.</p>
+            </div>
+            <div class="view-actions">
+              <select id="ariesScenario">
+                <option value="standard">Standard Steal/No-Force Crash</option>
+                <option value="doubletx">Multi-Loser Nested Crash</option>
+              </select>
+              <button id="btnAriesCrash" class="btn btn-danger btn-sm">Inject Crash</button>
+              <button id="btnAriesAnalysis" class="btn btn-accent btn-sm">1. Analysis</button>
+              <button id="btnAriesRedo" class="btn btn-warn btn-sm">2. Redo</button>
+              <button id="btnAriesUndo" class="btn btn-run btn-sm">3. Undo</button>
+            </div>
+          </div>
+
+          <div id="ariesPhaseBanner" class="callout">Select a scenario and click <strong>Inject Crash</strong>, then step through <strong>Analysis → Redo → Undo</strong>.</div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Write-Ahead Log (WAL Records)</span><span id="ariesTag" class="tag">Pre-Crash</span></div>
+              <div class="card-body table-wrap" id="ariesLogTable"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Recovery State (ATT, DPT &amp; Disk Pages)</span><span class="tag purple">ARIES</span></div>
+              <div class="card-body" id="ariesState"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Recovery Step Trace</span></div>
+            <div class="card-body"><div id="ariesTrace" class="box"></div></div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 9: REPLICATION, SHARDING & ADVISOR ===================== -->
+        <div class="view" id="view-dist">
+          <div class="view-head">
+            <div>
+              <h2>Replication, Sharding &amp; Workload Advisor</h2>
+              <p>Simulate <code>Sync / Semi-Sync / Async</code> replication lag, compare sharding strategies on rescale, and pick the right SQL / NoSQL / Vector DB.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Primary → Replica Replication Lag Simulator</span>
+              <div class="btn-group">
+                <button class="btn btn-seg btn-xs rep-mode active" data-rm="async">Async</button>
+                <button class="btn btn-seg btn-xs rep-mode" data-rm="semi">Semi-Sync</button>
+                <button class="btn btn-seg btn-xs rep-mode" data-rm="sync">Sync</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="row-gap mb-12">
+                <button id="btnRepWrite" class="btn btn-run btn-sm">Write to Primary</button>
+                <button id="btnRepTick" class="btn btn-accent btn-sm">Advance Network Tick</button>
+                <button id="btnRepReadA" class="btn btn-ghost btn-sm">Read Replica A</button>
+                <button id="btnRepReadB" class="btn btn-ghost btn-sm">Read Replica B</button>
+                <button id="btnRepReset" class="btn btn-ghost btn-xs">Reset</button>
+              </div>
+              <div id="repNodes" class="rep-grid mb-12"></div>
+              <div id="repLog" class="box scroll-y" style="max-height:130px;"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Sharding Strategy &amp; Resharding Impact (N → N+1)</span><span id="shardMoveTag" class="tag warn">0 moved</span></div>
+              <div class="card-body">
+                <div class="row-gap mb-8">
+                  <select id="shardStrat">
+                    <option value="hash">Hash (mod N)</option>
+                    <option value="consistent" selected>Consistent Hashing (Ring)</option>
+                    <option value="range">Range (A–Z)</option>
+                    <option value="directory">Directory / Lookup</option>
+                  </select>
+                  <label class="inline-lbl">Shards: <input id="shardN" type="number" min="2" max="8" value="4" class="num-input" style="width:56px" /></label>
+                  <button id="btnShardCalc" class="btn btn-accent btn-xs">Route Keys</button>
+                </div>
+                <div id="shardOut" class="table-wrap"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>“Which DB Fits My Workload?” Advisor</span><span class="tag ok">SQL / NoSQL / Vector</span></div>
+              <div class="card-body">
+                <div class="grid-2 mb-8">
+                  <div class="field"><label>Primary Data Model</label><select id="advModel"><option value="relational">Relational / Tabular</option><option value="document">Nested JSON Docs</option><option value="kv">Key-Value / Cache</option><option value="graph">Connected Graph</option><option value="analytics">Time-Series / OLAP</option></select></div>
+                  <div class="field"><label>Consistency Need</label><select id="advCons"><option value="acid">Strict ACID</option><option value="eventual">Eventual / High Avail</option></select></div>
+                  <div class="field"><label>Scale Pattern</label><select id="advScale"><option value="single">Single Primary / Moderate</option><option value="massive-write">Massive Write Throughput</option><option value="global">Global Multi-Region</option></select></div>
+                  <div class="field"><label>AI / Vector Embeddings?</label><select id="advVec"><option value="no">No</option><option value="yes">Yes (RAG / Semantic Search)</option></select></div>
+                </div>
+                <div id="advOut"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL (18 LESSONS) ===================== -->
+  <div id="tutModal" class="modal-backdrop hidden">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">DBMS ACADEMY</span><h2>Complete Databases Tutorial (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0%</span><button id="btnResetTut" class="btn-link">Reset Progress</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev Lesson</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div id="refModal" class="modal-backdrop hidden">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag purple">CHEAT SHEET</span><h2>DBMS Quick Reference</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Search SQL, window functions, GIN, BRIN, MVCC, ARIES, BCNF..." />
+        <div id="refCats" class="row-gap"></div>
+      </div>
+      <div id="refBody" class="ref-body"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE MODAL ===================== -->
+  <div id="palModal" class="modal-backdrop hidden">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference topic..." />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

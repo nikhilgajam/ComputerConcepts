@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>i18n, Localization &amp; Design Systems Studio — Intl, DST, CLDR, BiDi, ICU, Fluid Type &amp; Tokens</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Compact studio-specific styles (shared theme unmodified) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 140px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+
+    /* BiDi & RTL Preview Cards */
+    .bidi-preview { background: #0a0f18; border: 1px solid var(--border-strong); border-radius: 8px; padding: 14px; }
+    .bidi-card-demo { background: #131c2b; border: 1px solid var(--border); border-radius: 7px; padding: 12px 14px; }
+    .bidi-logical .bidi-accent-bar { border-inline-start: 4px solid var(--green); padding-inline-start: 12px; text-align: start; }
+    .bidi-logical .bidi-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; }
+    .bidi-logical .bidi-badge { margin-inline-start: auto; }
+    .bidi-physical .bidi-accent-bar { border-left: 4px solid var(--rose); padding-left: 12px; text-align: left; }
+    .bidi-physical .bidi-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .bidi-physical .bidi-badge { margin-left: auto; }
+    .bidi-cells { display: flex; flex-wrap: wrap; gap: 4px; direction: ltr; }
+    .bidi-cell { min-width: 28px; padding: 3px 4px; border-radius: 4px; border: 1px solid var(--border-strong); background: #090d14; text-align: center; font-family: var(--font-mono); font-size: 11px; }
+    .bidi-cell.cls-R { border-color: rgba(192,132,252,0.65); background: rgba(192,132,252,0.12); color: #e9d5ff; }
+    .bidi-cell.cls-L { border-color: rgba(56,189,248,0.65); background: rgba(56,189,248,0.12); color: #bae6fd; }
+    .bidi-cell.cls-EN, .bidi-cell.cls-AN { border-color: rgba(52,211,153,0.65); background: rgba(52,211,153,0.12); color: #a7f3d0; }
+    .bidi-cell.cls-ON { border-color: rgba(251,191,36,0.55); background: rgba(251,191,36,0.10); color: #fde68a; }
+    .bidi-cell .idx { display: block; font-size: 9px; color: var(--text-muted); }
+    .bidi-cell .cls { display: block; font-size: 8.5px; opacity: 0.85; }
+    .bidi-visual-run { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 5px; border: 1px solid var(--border-strong); font-size: 13px; margin: 2px; }
+    .bidi-visual-run.rtl { background: rgba(192,132,252,0.12); border-color: rgba(192,132,252,0.5); }
+    .bidi-visual-run.ltr { background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.5); }
+    .bidi-visual-run.en { background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.5); }
+
+    /* Plural strip */
+    .plural-strip { display: flex; flex-wrap: wrap; gap: 2px; }
+    .plural-band { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 9.5px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.06); }
+    .cat-zero { background: rgba(148,163,184,0.22); color: #e2e8f0; }
+    .cat-one { background: rgba(52,211,153,0.25); color: #a7f3d0; border-color: rgba(52,211,153,0.45); }
+    .cat-two { background: rgba(56,189,248,0.25); color: #bae6fd; border-color: rgba(56,189,248,0.45); }
+    .cat-few { background: rgba(251,191,36,0.25); color: #fef3c7; border-color: rgba(251,191,36,0.45); }
+    .cat-many { background: rgba(192,132,252,0.25); color: #e9d5ff; border-color: rgba(192,132,252,0.45); }
+    .cat-other { background: rgba(251,113,133,0.18); color: #fecdd3; border-color: rgba(251,113,133,0.38); }
+    .plural-band.active { outline: 2px solid #fff; font-weight: 800; z-index: 1; }
+
+    /* Intl formatToParts chips */
+    .part-chip { display: inline-flex; flex-direction: column; align-items: center; padding: 3px 6px; border-radius: 4px; background: #0a0f18; border: 1px solid var(--border-strong); font-family: var(--font-mono); margin: 2px; }
+    .part-chip .pval { font-size: 13px; color: #f8fafc; font-weight: 700; }
+    .part-chip .ptype { font-size: 9px; color: var(--text-muted); text-transform: uppercase; }
+    .part-chip.t-group { border-color: var(--amber); background: rgba(251,191,36,0.1); }
+    .part-chip.t-decimal { border-color: var(--rose); background: rgba(251,113,133,0.1); }
+    .part-chip.t-currency { border-color: var(--green); background: rgba(52,211,153,0.1); }
+
+    /* Pseudo-Loc button check */
+    .trunc-btn { display: inline-block; padding: 8px 14px; border-radius: 6px; font-weight: 600; font-size: 13px; background: var(--accent-dim); border: 1px solid var(--accent); color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: width 0.1s; }
+    .trunc-btn.overflow { border-color: var(--rose); background: rgba(251,113,133,0.18); }
+
+    /* Design token live preview */
+    .tok-preview { border-radius: 9px; padding: 18px; border: 1px solid rgba(148,163,184,0.28); transition: background 0.15s, color 0.15s; }
+    .tok-swatch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; background: #0a0f18; border: 1px solid var(--border); border-radius: 5px; font-family: var(--font-mono); font-size: 11.5px; }
+    .tok-swatch-row input[type="color"] { width: 32px; height: 24px; padding: 0; border: 1px solid var(--border-strong); border-radius: 4px; background: transparent; cursor: pointer; }
+    .color-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.25); vertical-align: -2px; }
+
+    /* Verdict banner */
+    .verdict-banner { font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; padding: 9px 14px; border-radius: 6px; border: 1px solid var(--border-strong); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .verdict-banner.ok { background: var(--green-dim); border-color: var(--green); color: #a7f3d0; }
+    .verdict-banner.warn { background: var(--amber-dim); border-color: var(--amber); color: #fde68a; }
+    .verdict-banner.err { background: var(--rose-dim); border-color: var(--rose); color: #fecdd3; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">i18n</div>
+          <div class="brand-text">
+            <span class="brand-title">i18n, Localization &amp; Design Systems Studio</span>
+            <span class="brand-sub">Intl APIs, DST Traps, CLDR Plurals, BiDi/RTL, ICU, Fluid Type &amp; Design Tokens</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">OFFLINE INTL LAB</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Time, Numbers &amp; Plurals</div>
+        <button class="nav-item active" data-view="tz"><span class="nav-icon">TZ</span><div><div class="nav-label">Timezones &amp; DST</div><div class="nav-sub">8 IANA Zones &amp; ISO Traps</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="plural"><span class="nav-icon">CLDR</span><div><div class="nav-label">Plural Rules</div><div class="nav-sub">Intl.PluralRules Explorer</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="num"><span class="nav-icon">NUM</span><div><div class="nav-label">Numbers &amp; Money</div><div class="nav-sub">Locales, Float &amp; Rounding</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Scripts &amp; Messaging</div>
+        <button class="nav-item" data-view="bidi"><span class="nav-icon">RTL</span><div><div class="nav-label">BiDi &amp; RTL Layout</div><div class="nav-sub">Logical CSS &amp; &lt;bdi&gt;</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="icu"><span class="nav-icon">ICU</span><div><div class="nav-label">ICU &amp; Pseudo-Loc</div><div class="nav-sub">Select, Plural &amp; Truncation</div></div><span class="nav-lvl">5</span></button>
+
+        <div class="sidebar-group-title">Design Systems &amp; Sorting</div>
+        <button class="nav-item" data-view="type"><span class="nav-icon">TYPE</span><div><div class="nav-label">Fluid Typography</div><div class="nav-sub">clamp() &amp; Spacing Scale</div></div><span class="nav-lvl">6</span></button>
+        <button class="nav-item" data-view="tokens"><span class="nav-icon">TOK</span><div><div class="nav-label">Design Tokens</div><div class="nav-sub">3-Tier &amp; WCAG 2.2</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="collate"><span class="nav-icon">SORT</span><div><div class="nav-label">Collation &amp; Width</div><div class="nav-sub">Intl.Collator &amp; Expansion</div></div><span class="nav-lvl">8</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: TIMEZONE & DST ===================== -->
+        <div class="view active" id="view-tz">
+          <div class="view-head">
+            <div>
+              <h2>Timezone, DST &amp; ISO-8601 Trap Simulator</h2>
+              <p>Convert a UTC instant across <strong>8 global IANA zones</strong>, inspect <strong>Spring-Forward gaps</strong> &amp; <strong>Fall-Back ambiguous hours</strong>, and catch <code>YYYY</code> vs <code>yyyy</code> bugs.</p>
+            </div>
+            <div class="view-actions">
+              <input type="text" id="tzUtcInput" class="mono" value="2026-03-08T07:30:00Z" style="width:210px;" aria-label="UTC ISO timestamp" />
+              <button id="tzNowBtn" class="btn btn-ghost btn-sm">Use Now (UTC)</button>
+              <button id="tzApplyBtn" class="btn btn-accent btn-sm">Convert</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>24-Hour Global Instant Timeline</span><span id="tzUtcBadge" class="tag">UTC</span></div>
+            <div class="card-body">
+              <svg id="tzSvg" class="svg-box" viewBox="0 0 860 220" preserveAspectRatio="xMidYMid meet"></svg>
+              <div class="table-wrap mt-12">
+                <table class="mono-table" id="tzTable">
+                  <thead>
+                    <tr><th>IANA Zone</th><th>Local Date &amp; Time</th><th>Offset</th><th>Day Shift</th><th>DST</th><th>Notes</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>DST Wall-Clock Trap Detector</span><span id="dstStatusTag" class="tag">CHECK</span></div>
+              <div class="card-body">
+                <div class="chip-row mb-8" id="dstPresetChips"></div>
+                <div class="grid-form">
+                  <div class="field"><label for="dstZone">IANA Timezone</label><select id="dstZone"></select></div>
+                  <div class="field"><label for="dstDate">Local Date</label><input id="dstDate" type="text" value="2026-03-08" class="mono" /></div>
+                  <div class="field"><label for="dstTime">Local Time (HH:MM)</label><input id="dstTime" type="text" value="02:30" class="mono" /></div>
+                </div>
+                <div class="mt-8"><button id="dstAnalyzeBtn" class="btn btn-run btn-sm">Inspect Local Time</button></div>
+                <div id="dstVerdict" class="verdict-banner mt-12"></div>
+                <div id="dstDetails" class="box mt-8"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>ISO-8601 Week-Year (YYYY vs yyyy) Trap</span><span class="tag warn">BUG DEMO</span></div>
+              <div class="card-body">
+                <div class="ctrl-row">
+                  <div class="field" style="flex:1;"><label for="isoDateInput">Test Calendar Date (YYYY-MM-DD)</label><input id="isoDateInput" type="text" value="2025-12-29" class="mono" /></div>
+                  <div class="chip-row" style="align-self:flex-end;">
+                    <button class="chip muted iso-preset" data-date="2025-12-29">2025-12-29</button>
+                    <button class="chip muted iso-preset" data-date="2024-12-30">2024-12-30</button>
+                    <button class="chip muted iso-preset" data-date="2027-01-01">2027-01-01</button>
+                  </div>
+                </div>
+                <div id="isoTrapOutput" class="mt-12"></div>
+                <div class="callout warn mt-12">
+                  <strong>Half &amp; Quarter-Hour Offsets:</strong> Naive code like <code>Math.floor(offsetMin / 60)</code> truncates India (<code>+05:30</code>) to <code>+05</code> and Nepal (<code>+05:45</code>) to <code>+05</code>, creating 30–45 minute drift on every timestamp!
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: CLDR PLURAL RULES ===================== -->
+        <div class="view" id="view-plural">
+          <div class="view-head">
+            <div>
+              <h2>CLDR Plural Rules (<code>Intl.PluralRules</code>) Explorer</h2>
+              <p>Test how <strong>en, fr, ru, pl, ar (all 6 CLDR categories!) &amp; ja</strong> classify counts and ordinals using the browser’s real CLDR data.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-ptype="cardinal">Cardinal (items)</button>
+                <button class="btn btn-sm btn-seg" data-ptype="ordinal">Ordinal (1st/2nd)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Live Count Control &amp; Quick Presets</span><span id="plActiveVal" class="tag ok">n = 2</span></div>
+            <div class="card-body">
+              <div class="ctrl-row">
+                <div class="field" style="width:120px;"><label for="plNumber">Count n</label><input id="plNumber" type="number" step="0.5" value="2" class="mono" /></div>
+                <div class="slider-field" style="max-width:360px;"><label for="plSlider"><span>Range 0 → 105</span><strong id="plSliderVal">2</strong></label><input id="plSlider" type="range" min="0" max="105" step="1" value="2" /></div>
+                <div class="chip-row" id="plChips"></div>
+              </div>
+              <div class="grid-3 mt-12" id="plLocaleCards"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Category Band Map (Integers 0 → 50)</span>
+              <select id="plBandLocale" class="mono" style="font-size:12px;">
+                <option value="ar">ar — Arabic (6 categories)</option>
+                <option value="ru">ru — Russian</option>
+                <option value="pl">pl — Polish</option>
+                <option value="fr">fr — French</option>
+                <option value="en">en — English</option>
+                <option value="ja">ja — Japanese</option>
+              </select>
+            </div>
+            <div class="card-body">
+              <div id="plBandStrip" class="plural-strip"></div>
+              <div class="chip-row mt-8 small">
+                <span class="chip muted">zero</span><span class="chip ok">one</span><span class="chip">two</span><span class="chip warn">few</span><span class="chip purple">many</span><span class="chip err">other</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Cross-Locale CLDR Matrix</span><span class="tag">0 · 1 · 2 · 3 · 4 · 5 · 11 · 21 · 100 · 1.5</span></div>
+            <div class="card-body tight">
+              <div class="table-wrap"><table class="mono-table" id="plMatrixTable"></table></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: NUMBERS, MONEY & ROUNDING ===================== -->
+        <div class="view" id="view-num">
+          <div class="view-head">
+            <div>
+              <h2>Numbers, Currencies, Float Traps &amp; Rounding Lab</h2>
+              <p>Inspect <code>en-IN</code> lakh/crore grouping, <code>ja-JP</code> 0-decimal Yen, <code>formatToParts()</code>, <strong>IEEE-754 float money bugs</strong>, and <strong>Banker’s Rounding</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <input id="numInput" type="number" step="0.01" value="1234567.89" class="mono" style="width:155px;" />
+              <select id="numStyle">
+                <option value="currency">Currency</option>
+                <option value="decimal">Decimal</option>
+                <option value="percent">Percent</option>
+              </select>
+              <select id="numNotation">
+                <option value="standard">Standard</option>
+                <option value="compact">Compact</option>
+              </select>
+              <select id="numCurrDisp">
+                <option value="symbol">Symbol ($ / ₹)</option>
+                <option value="code">Code (USD / INR)</option>
+                <option value="name">Full Name</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Locale Formatting Matrix &amp; Separator Comparison</span><span class="tag">7 LOCALES</span></div>
+            <div class="card-body tight">
+              <div class="table-wrap">
+                <table class="mono-table" id="numTable">
+                  <thead><tr><th>Locale</th><th>Formatted Output</th><th>Group Sep</th><th>Decimal Sep</th><th>Minor Units</th><th>Notes</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span><code>Intl.NumberFormat.formatToParts()</code> Inspector</span>
+              <select id="numPartsLocale" class="mono" style="font-size:12px;">
+                <option value="en-IN">en-IN (INR)</option>
+                <option value="de-DE">de-DE (EUR)</option>
+                <option value="fr-FR">fr-FR (EUR)</option>
+                <option value="en-US">en-US (USD)</option>
+                <option value="ja-JP">ja-JP (JPY)</option>
+                <option value="ar-EG">ar-EG (EGP)</option>
+                <option value="zh-CN">zh-CN (CNY)</option>
+              </select>
+            </div>
+            <div class="card-body">
+              <div id="numPartsChips"></div>
+              <div class="callout warn mt-12">
+                <strong>Naive Parsing Trap:</strong> Running JavaScript <code>parseFloat("1.234,56")</code> on a German price stops at the comma and returns <strong class="mono">1.234</strong> — off by <strong>1,000×</strong>!
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Floating-Point Money vs Integer Minor Units</span><span class="tag err">IEEE-754</span></div>
+              <div class="card-body tight">
+                <div class="table-wrap"><table class="mono-table" id="floatMoneyTable"></table></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Banker’s Rounding (Half-Even) vs Half-Up</span>
+                <div class="row-gap">
+                  <input id="rndCustom" type="text" value="2.5" class="mono" style="width:76px;" aria-label="Custom number to round" />
+                  <select id="rndDecimals" class="mono" style="font-size:12px;">
+                    <option value="0">0 dec</option>
+                    <option value="1">1 dec</option>
+                    <option value="2">2 dec</option>
+                  </select>
+                </div>
+              </div>
+              <div class="card-body tight">
+                <div class="table-wrap"><table class="mono-table" id="roundingTable"></table></div>
+                <div id="rndBiasNote" class="small muted" style="padding:8px 10px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: BIDI & RTL LAYOUT ===================== -->
+        <div class="view" id="view-bidi">
+          <div class="view-head">
+            <div>
+              <h2>BiDi (Bidirectional) &amp; RTL Layout Simulator</h2>
+              <p>Compare <strong>CSS Logical Properties</strong> vs broken physical CSS under <code>dir="ltr"</code> / <code>dir="rtl"</code>, and inspect mixed Unicode runs with <code>&lt;bdi&gt;</code> isolation.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-dir="ltr">dir="ltr"</button>
+                <button class="btn btn-sm btn-seg" data-dir="rtl">dir="rtl"</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Logical Properties (Mirrors Cleanly)</span><span class="tag ok">RECOMMENDED</span></div>
+              <div class="card-body">
+                <div class="bidi-preview bidi-logical" id="bidiLogicalPreview" dir="ltr">
+                  <div class="bidi-card-demo">
+                    <div class="bidi-accent-bar">
+                      <strong id="bidiLogTitle">Order Notification</strong>
+                      <div class="small muted mt-8" id="bidiLogBody">Your package from Acme Store shipped today.</div>
+                    </div>
+                    <div class="bidi-row">
+                      <button class="btn btn-accent btn-sm" id="bidiLogBtn">Track Order &rarr;</button>
+                      <span class="tag ok bidi-badge" id="bidiLogBadge">IN TRANSIT</span>
+                    </div>
+                  </div>
+                </div>
+                <pre class="code-block mt-8">border-inline-start: 4px solid var(--green);
+padding-inline-start: 12px;
+margin-inline-start: auto;
+text-align: start;</pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Physical Properties (Breaks in RTL)</span><span class="tag err">BROKEN</span></div>
+              <div class="card-body">
+                <div class="bidi-preview bidi-physical" id="bidiPhysicalPreview" dir="ltr">
+                  <div class="bidi-card-demo">
+                    <div class="bidi-accent-bar">
+                      <strong id="bidiPhysTitle">Order Notification</strong>
+                      <div class="small muted mt-8" id="bidiPhysBody">Your package from Acme Store shipped today.</div>
+                    </div>
+                    <div class="bidi-row">
+                      <button class="btn btn-danger btn-sm" id="bidiPhysBtn">Track Order &rarr;</button>
+                      <span class="tag err bidi-badge" id="bidiPhysBadge">IN TRANSIT</span>
+                    </div>
+                  </div>
+                </div>
+                <pre class="code-block mt-8">border-left: 4px solid var(--rose);
+padding-left: 12px;
+margin-left: auto;
+text-align: left;</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Mixed BiDi String: Logical Memory vs Visual Reordering</span><span class="tag purple">UAX #9</span></div>
+            <div class="card-body">
+              <div class="chip-row mb-8" id="bidiPresets"></div>
+              <div class="ctrl-row">
+                <input id="bidiInput" type="text" class="full-input" style="flex:1;" value='تم شحن طلبك من Acme Store رقم #4821 بنجاح!' />
+                <label class="check-row"><input id="bidiIsolate" type="checkbox" checked /> Wrap embedded name in <code>&lt;bdi&gt;</code></label>
+              </div>
+              <div class="grid-2 mt-12">
+                <div>
+                  <div class="small muted mb-8"><strong>1. Logical Memory Order</strong> (index 0 → N, colored by BiDi class)</div>
+                  <div id="bidiLogicalCells" class="bidi-cells"></div>
+                  <div class="chip-row mt-8 small">
+                    <span class="chip purple">R: Arabic/Hebrew</span><span class="chip">L: Latin</span><span class="chip ok">EN: Digit</span><span class="chip warn">ON: Neutral/Punct</span>
+                  </div>
+                </div>
+                <div>
+                  <div class="small muted mb-8"><strong>2. Visual Run Order</strong> (reordered for base direction)</div>
+                  <div id="bidiVisualRuns" class="box"></div>
+                  <div class="small muted mt-8 mb-8"><strong>&lt;bdi&gt; Isolation Demo:</strong></div>
+                  <div id="bidiIsolationDemo" class="box" style="font-size:14px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: ICU & PSEUDO-LOC ===================== -->
+        <div class="view" id="view-icu">
+          <div class="view-head">
+            <div>
+              <h2>ICU MessageFormat &amp; Pseudo-Localization Tester</h2>
+              <p>Parse and evaluate nested <code>plural</code> / <code>select</code> ICU patterns live, then stress-test UI widths with <strong>+35% accented pseudo-localization</strong>.</p>
+            </div>
+            <div class="view-actions" id="icuPresetBar"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>ICU Pattern Editor &amp; Live Evaluator</span><span id="icuStatus" class="tag ok">VALID</span></div>
+              <div class="card-body">
+                <textarea id="icuPattern" rows="4"></textarea>
+                <div class="grid-form mt-8">
+                  <div class="field"><label for="icuLocale">Locale</label>
+                    <select id="icuLocale"><option value="en">en</option><option value="ru">ru</option><option value="ar">ar</option><option value="fr">fr</option><option value="pl">pl</option></select>
+                  </div>
+                  <div class="field"><label for="icuName">{name}</label><input id="icuName" type="text" value="Maya" /></div>
+                  <div class="field"><label for="icuCount">{count}</label><input id="icuCount" type="number" value="3" class="mono" /></div>
+                  <div class="field"><label for="icuGender">{gender}</label>
+                    <select id="icuGender"><option value="female">female</option><option value="male">male</option><option value="other">other</option></select>
+                  </div>
+                </div>
+                <div class="small muted mt-12">Formatted Output:</div>
+                <div id="icuOutput" class="box mt-8" style="font-size:15px;color:#f8fafc;"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Pseudo-Localization &amp; Button Truncation Checker</span><span id="pseudoExpTag" class="tag warn">+35%</span></div>
+              <div class="card-body">
+                <div class="field"><label for="pseudoInput">Source String (placeholders &amp; &lt;tags&gt; stay intact!)</label><input id="pseudoInput" type="text" value="Save changes for {name}" /></div>
+                <div class="ctrl-row mt-8">
+                  <div class="slider-field"><label for="pseudoExpand"><span>Expansion</span><strong id="pseudoExpandVal">+35%</strong></label><input id="pseudoExpand" type="range" min="0" max="100" step="5" value="35" /></div>
+                  <div class="slider-field"><label for="pseudoBtnW"><span>Hardcoded Width</span><strong id="pseudoBtnWVal">160px</strong></label><input id="pseudoBtnW" type="range" min="80" max="360" step="10" value="160" /></div>
+                  <label class="check-row"><input id="pseudoBrackets" type="checkbox" checked /> [Brackets]</label>
+                </div>
+                <div class="box mt-8" id="pseudoOutput"></div>
+                <div class="mt-12" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start;">
+                  <div class="small muted">English Baseline Button:</div>
+                  <div class="trunc-btn" id="truncOrigBtn" style="width:160px;">Save changes</div>
+                  <div class="small muted">Pseudo-Localized Button (same hardcoded width):</div>
+                  <div class="trunc-btn" id="truncPseudoBtn" style="width:160px;"></div>
+                  <div id="truncVerdict" class="verdict-banner mt-8" style="width:100%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: FLUID TYPOGRAPHY ===================== -->
+        <div class="view" id="view-type">
+          <div class="view-head">
+            <div>
+              <h2>Fluid Typography (<code>clamp()</code>) &amp; Spacing Scale Builder</h2>
+              <p>Design harmonic modular type scales, scrub viewport width (<strong>320px → 1440px</strong>), plot the exact <code>clamp()</code> curve, and export CSS Custom Properties.</p>
+            </div>
+            <div class="view-actions">
+              <button id="typeCopyCss" class="btn btn-accent btn-sm">Copy CSS Variables</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Fluid <code>clamp()</code> Curve Calculator</span><span id="clampCurTag" class="tag ok">28px @ 768px</span></div>
+            <div class="card-body">
+              <div class="grid-form">
+                <div class="field"><label for="tyMinPx">Min Font (px)</label><input id="tyMinPx" type="number" value="20" min="10" max="96" class="mono" /></div>
+                <div class="field"><label for="tyMaxPx">Max Font (px)</label><input id="tyMaxPx" type="number" value="44" min="12" max="120" class="mono" /></div>
+                <div class="field"><label for="tyMinVw">Min Viewport (px)</label><input id="tyMinVw" type="number" value="320" min="240" max="1000" class="mono" /></div>
+                <div class="field"><label for="tyMaxVw">Max Viewport (px)</label><input id="tyMaxVw" type="number" value="1440" min="600" max="2560" class="mono" /></div>
+                <div class="field"><label for="tyRootPx">Root 1rem (px)</label><input id="tyRootPx" type="number" value="16" min="10" max="24" class="mono" /></div>
+              </div>
+              <div class="slider-field mt-12">
+                <label for="tyVwScrub"><span>Scrub Viewport Width (320px → 1440px)</span><strong id="tyVwScrubVal">768px</strong></label>
+                <input id="tyVwScrub" type="range" min="320" max="1440" step="1" value="768" />
+              </div>
+              <svg id="tyCurveSvg" class="svg-box mt-8" viewBox="0 0 820 220" preserveAspectRatio="xMidYMid meet"></svg>
+              <div class="box mt-8" id="tyClampOut" style="color:#7dd3fc;"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Modular Type Scale</span>
+                <div class="row-gap">
+                  <select id="tyRatio"></select>
+                  <input id="tyBasePx" type="number" value="16" min="12" max="24" class="mono" style="width:68px;" />
+                </div>
+              </div>
+              <div class="card-body tight">
+                <div class="table-wrap"><table class="mono-table" id="tyScaleTable"></table></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Spacing Scale &amp; Copy-Ready CSS</span>
+                <select id="tySpaceGrid" class="mono" style="font-size:12px;">
+                  <option value="4">4px Base Grid</option>
+                  <option value="8">8px Base Grid</option>
+                </select>
+              </div>
+              <div class="card-body">
+                <div id="tySpacingBars"></div>
+                <pre class="code-block mt-12" id="tyCssExport" style="max-height:210px;overflow-y:auto;"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: DESIGN TOKENS & WCAG 2.2 ===================== -->
+        <div class="view" id="view-tokens">
+          <div class="view-head">
+            <div>
+              <h2>Design Tokens &amp; Multi-Theme Architecture Lab</h2>
+              <p>Edit Tier-1 <strong>Primitives</strong> that cascade through <strong>Semantic → Component</strong> tokens across <strong>Dark, Light &amp; High-Contrast</strong> themes with exact <strong>WCAG 2.2 contrast</strong> checks.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-theme="dark">Dark</button>
+                <button class="btn btn-sm btn-seg" data-theme="light">Light</button>
+                <button class="btn btn-sm btn-seg" data-theme="highContrast">High-Contrast</button>
+              </div>
+              <button id="tokResetBtn" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Live Multi-Theme Component Preview</span><span id="tokThemeTag" class="tag">DARK</span></div>
+                <div class="card-body">
+                  <div id="tokPreview" class="tok-preview">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                      <div>
+                        <div style="font-size:18px;font-weight:700;" id="tokPrevTitle">Design System Card</div>
+                        <div style="font-size:13px;margin-top:4px;" id="tokPrevMuted">Semantic tokens automatically re-skin every component surface.</div>
+                      </div>
+                      <button type="button" id="tokPrevBtn" style="padding:8px 16px;border-radius:6px;border:none;font-weight:700;cursor:pointer;">Primary Action</button>
+                    </div>
+                    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;font-family:var(--font-mono);font-size:12px;font-weight:700;">
+                      <span id="tokPrevOk">&#10003; Sync completed</span>
+                      <span id="tokPrevErr">&#9888; Token contrast warning</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>WCAG 2.2 Contrast Validation Matrix</span><span id="tokPassTag" class="tag ok">5/5 PASS</span></div>
+                <div class="card-body tight">
+                  <div class="table-wrap"><table class="mono-table" id="tokWcagTable"></table></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Tier 1: Primitive Palette Editor</span><span class="tag purple">CASCADE</span></div>
+              <div class="card-body">
+                <div id="tokEditors" style="display:flex;flex-direction:column;gap:7px;"></div>
+                <div class="mt-12" style="display:flex;gap:6px;">
+                  <button class="btn btn-sm btn-seg active" data-tokexp="css">CSS Vars</button>
+                  <button class="btn btn-sm btn-seg" data-tokexp="json">W3C JSON</button>
+                  <button class="btn btn-accent btn-sm" id="tokCopyExport" style="margin-left:auto;">Copy</button>
+                </div>
+                <pre class="code-block mt-8" id="tokExportBox" style="max-height:220px;overflow-y:auto;"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: COLLATION & TEXT EXPANSION ===================== -->
+        <div class="view" id="view-collate">
+          <div class="view-head">
+            <div>
+              <h2>Locale Collation, Sorting &amp; Text Expansion Inspector</h2>
+              <p>Compare naive JS UTF-16 sorting against <code>Intl.Collator</code> across <strong>en-US, de-DE, sv-SE &amp; natural numbers</strong>, and plan UI space for language expansion.</p>
+            </div>
+            <div class="view-actions" id="colPresetBar"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span><code>Intl.Collator</code> Side-by-Side Comparison</span><span class="tag">SORT</span></div>
+            <div class="card-body">
+              <div class="ctrl-row mb-12">
+                <div class="field" style="flex:1;"><label for="colItems">Comma-separated strings</label><input id="colItems" type="text" class="mono" value="zoology, apple, öresund, älv, orange, äpple, banan, zebra" /></div>
+                <div class="field" style="width:140px;"><label for="colSensitivity">Sensitivity</label>
+                  <select id="colSensitivity"><option value="variant">variant (all)</option><option value="base">base (a = á = A)</option><option value="accent">accent (a ≠ á)</option><option value="case">case (a ≠ A)</option></select>
+                </div>
+                <label class="check-row" style="margin-top:14px;"><input id="colNumeric" type="checkbox" checked /> numeric: true</label>
+                <label class="check-row" style="margin-top:14px;"><input id="colIgnorePunct" type="checkbox" /> ignorePunctuation</label>
+              </div>
+              <div class="grid-4" id="colResults"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>UI Language Expansion % Estimator</span><span id="expLenTag" class="tag warn">Short UI Boost</span></div>
+            <div class="card-body">
+              <div class="ctrl-row mb-12">
+                <div class="field" style="flex:1;"><label for="expInput">English UI Label or Message</label><input id="expInput" type="text" value="Save" /></div>
+                <div class="chip-row" style="margin-top:14px;">
+                  <button class="chip muted exp-preset" data-txt="OK">OK</button>
+                  <button class="chip muted exp-preset" data-txt="Save">Save</button>
+                  <button class="chip muted exp-preset" data-txt="Settings">Settings</button>
+                  <button class="chip muted exp-preset" data-txt="Delete selected items">Delete selected items</button>
+                </div>
+              </div>
+              <svg id="expSvg" class="svg-box" viewBox="0 0 820 260" preserveAspectRatio="xMidYMid meet"></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; i18n &amp; Design Systems Handbook</h2><span class="tag ok">18 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 18</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 18 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? i18n &amp; Design Systems Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter BCP 47, CLDR, DST, ICU, logical CSS, clamp(), WCAG 2.2, Collator..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AppSec &amp; Defensive CTF Studio — Hands-On Vulnerability Patching Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd {
+      font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px;
+      border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted);
+    }
+    /* Scorecard Banner */
+    .scorecard {
+      display: flex; flex-direction: column; gap: 10px;
+      max-width: 1480px; margin-bottom: 16px; padding: 12px 15px;
+      background: linear-gradient(135deg, #0d1421 0%, #101929 100%);
+      border: 1px solid var(--border-strong); border-radius: var(--radius);
+    }
+    .scorecard-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    .scorecard-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .scorecard-count { font-family: var(--font-mono); font-size: 17px; font-weight: 800; color: #f8fafc; letter-spacing: -0.01em; }
+    .scorecard-count.all { color: var(--green); }
+    .scorecard-bar { height: 7px; background: #080c13; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .scorecard-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #fb7185, #fbbf24 50%, #34d399); transition: width 0.28s ease; }
+    .scorecard-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sc-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
+      border-radius: 5px; font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      background: #0b0f17; border: 1px solid var(--border-strong); color: var(--text-secondary); cursor: pointer;
+    }
+    .sc-pill:hover { border-color: var(--accent); color: #f8fafc; }
+    .sc-pill.current { box-shadow: 0 0 0 1px var(--accent); border-color: var(--accent); }
+    .sc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rose); flex-shrink: 0; }
+    .sc-pill.patched { border-color: rgba(52, 211, 153, 0.48); background: rgba(52, 211, 153, 0.08); color: #a7f3d0; }
+    .sc-pill.patched .sc-dot { background: var(--green); }
+    .sc-pill.partial { border-color: rgba(251, 191, 36, 0.48); background: rgba(251, 191, 36, 0.08); color: #fde68a; }
+    .sc-pill.partial .sc-dot { background: var(--amber); }
+    /* Sidebar status dot */
+    .nav-status { width: 7px; height: 7px; border-radius: 50%; background: var(--rose); flex-shrink: 0; margin-left: 4px; }
+    .nav-status.patched { background: var(--green); box-shadow: 0 0 6px rgba(52, 211, 153, 0.55); }
+    .nav-status.partial { background: var(--amber); }
+    /* Config option cards */
+    .opt-list { display: flex; flex-direction: column; gap: 7px; }
+    .opt-item {
+      display: flex; align-items: flex-start; gap: 9px; padding: 8px 10px;
+      background: #0b0f17; border: 1px solid var(--border); border-radius: 5px; cursor: pointer;
+      font-size: 12.5px; color: var(--text-secondary); transition: border-color 0.12s, background 0.12s;
+    }
+    .opt-item:hover { border-color: var(--border-strong); background: #101724; }
+    .opt-item.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); color: #f8fafc; }
+    .opt-item.safe.active { border-color: rgba(52, 211, 153, 0.55); background: rgba(52, 211, 153, 0.08); }
+    .opt-item input { margin-top: 3px; accent-color: var(--accent); }
+    .opt-title { font-weight: 600; color: #f8fafc; display: block; line-height: 1.25; }
+    .opt-desc { font-size: 11.5px; color: var(--text-muted); display: block; margin-top: 2px; }
+    /* Test suite list */
+    .test-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .test-list { display: flex; flex-direction: column; gap: 6px; }
+    .test-row {
+      display: grid; grid-template-columns: 58px 52px minmax(0, 1fr); gap: 8px; align-items: start;
+      padding: 7px 10px; border-radius: 5px; background: #0a0f17; border: 1px solid var(--border); font-size: 12px;
+    }
+    .test-row.pass { border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.05); }
+    .test-row.fail { border-color: rgba(251, 113, 133, 0.38); background: rgba(251, 113, 133, 0.05); }
+    .test-badge { font-family: var(--font-mono); font-size: 10px; font-weight: 800; text-align: center; padding: 2px 5px; border-radius: 3px; }
+    .test-badge.pass { background: var(--green-dim); color: var(--green); }
+    .test-badge.fail { background: var(--rose-dim); color: var(--rose); }
+    .test-kind { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; padding-top: 2px; }
+    .test-label { color: #f8fafc; font-weight: 600; }
+    .test-detail { color: var(--text-muted); font-family: var(--font-mono); font-size: 11.2px; margin-top: 2px; word-break: break-word; }
+    /* AST token styling */
+    .ast-wrap { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 10px; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; font-family: var(--font-mono); font-size: 12px; }
+    .ast-tok { padding: 3px 7px; border-radius: 4px; border: 1px solid var(--border-strong); word-break: break-all; }
+    .ast-tok.CODE { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4); color: #bae6fd; }
+    .ast-tok.DATA { background: rgba(148, 163, 184, 0.12); border-color: var(--border-strong); color: #e2e8f0; }
+    .ast-tok.PARAM { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.5); color: #a7f3d0; }
+    .ast-tok.INJECTED { background: rgba(251, 113, 133, 0.18); border-color: rgba(251, 113, 133, 0.55); color: #fecdd3; font-weight: 700; }
+    /* XSS safe preview */
+    .xss-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+    .xss-card { background: #0a0f17; border: 1px solid var(--border); border-radius: 6px; padding: 10px 11px; display: flex; flex-direction: column; gap: 7px; }
+    .xss-card.safe { border-color: rgba(52, 211, 153, 0.42); }
+    .xss-card.unsafe { border-color: rgba(251, 113, 133, 0.45); }
+    .xss-preview { background: #06090e; border: 1px dashed var(--border-strong); border-radius: 4px; padding: 7px 9px; font-family: var(--font-mono); font-size: 11.4px; color: #e2e8f0; word-break: break-word; white-space: pre-wrap; }
+    /* JWT token parts */
+    .jwt-raw { font-family: var(--font-mono); font-size: 11.5px; word-break: break-all; line-height: 1.55; padding: 9px 11px; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; }
+    .jwt-h { color: #fda4af; }
+    .jwt-p { color: #c4b5fd; }
+    .jwt-s { color: #7dd3fc; }
+    .jwt-sample-btn {
+      width: 100%; text-align: left; padding: 7px 9px; border-radius: 5px; border: 1px solid var(--border);
+      background: #0b0f17; color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;
+    }
+    .jwt-sample-btn:hover { background: var(--bg-hover); }
+    .jwt-sample-btn.active { border-color: var(--accent); background: var(--accent-dim); color: #f8fafc; }
+    /* Hint box */
+    .hint-panel { display: none; }
+    .hint-panel.open { display: block; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">CTF</div>
+          <div class="brand-text">
+            <span class="brand-title">AppSec &amp; Defensive CTF Studio</span>
+            <span class="brand-sub">Hands-On Vulnerability Patching &amp; Test Verification Lab</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm" type="button">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span id="scoreBadge" class="status-badge err">0 / 8 PATCHED</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" type="button" title="Command Palette (Ctrl+K)">&#8981; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" type="button">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm" type="button">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Injection &amp; Output</div>
+        <button class="nav-item active" data-view="sqli" type="button">
+          <span class="nav-icon">SQL</span>
+          <div><div class="nav-label">SQLi Defense</div><div class="nav-sub">AST &amp; prepared statements</div></div>
+          <span class="nav-lvl">1</span><span class="nav-status" id="navDot-sqli"></span>
+        </button>
+        <button class="nav-item" data-view="xss" type="button">
+          <span class="nav-icon">XSS</span>
+          <div><div class="nav-label">XSS 4-Context</div><div class="nav-sub">HTML, attr, JS &amp; href</div></div>
+          <span class="nav-lvl">2</span><span class="nav-status" id="navDot-xss"></span>
+        </button>
+        <button class="nav-item" data-view="cmdi" type="button">
+          <span class="nav-icon">SH</span>
+          <div><div class="nav-label">Command Injection</div><div class="nav-sub">Allowlist &amp; argv array</div></div>
+          <span class="nav-lvl">8</span><span class="nav-status" id="navDot-cmdi"></span>
+        </button>
+
+        <div class="sidebar-group-title">Identity &amp; Access</div>
+        <button class="nav-item" data-view="jwt" type="button">
+          <span class="nav-icon">JWT</span>
+          <div><div class="nav-label">JWT Audit</div><div class="nav-sub">alg, HMAC, exp, iss/aud</div></div>
+          <span class="nav-lvl">3</span><span class="nav-status" id="navDot-jwt"></span>
+        </button>
+        <button class="nav-item" data-view="idor" type="button">
+          <span class="nav-icon">ACL</span>
+          <div><div class="nav-label">IDOR / RBAC</div><div class="nav-sub">AuthN, ownership &amp; role</div></div>
+          <span class="nav-lvl">6</span><span class="nav-status" id="navDot-idor"></span>
+        </button>
+
+        <div class="sidebar-group-title">Boundaries &amp; Egress</div>
+        <button class="nav-item" data-view="path" type="button">
+          <span class="nav-icon">FS</span>
+          <div><div class="nav-label">Path Traversal</div><div class="nav-sub">Decode &amp; canonicalize</div></div>
+          <span class="nav-lvl">4</span><span class="nav-status" id="navDot-path"></span>
+        </button>
+        <button class="nav-item" data-view="ssrf" type="button">
+          <span class="nav-icon">URL</span>
+          <div><div class="nav-label">SSRF Guard</div><div class="nav-sub">CIDRs &amp; host allowlist</div></div>
+          <span class="nav-lvl">5</span><span class="nav-status" id="navDot-ssrf"></span>
+        </button>
+        <button class="nav-item" data-view="cors" type="button">
+          <span class="nav-icon">SOP</span>
+          <div><div class="nav-label">CORS / CSRF</div><div class="nav-sub">Origin tuple &amp; SameSite</div></div>
+          <span class="nav-lvl">7</span><span class="nav-status" id="navDot-cors"></span>
+        </button>
+
+        <div class="sidebar-tips">
+          <p><strong>Defensive Only:</strong> 100% offline deterministic simulators. No real targets or active payloads. Press <strong>1&ndash;8</strong> to switch labs, <strong>Ctrl+K</strong> to jump, <strong>Esc</strong> to close modals.</p>
+        </div>
+      </aside>
+
+      <!-- Main Stage -->
+      <section class="stage" id="stage">
+        <!-- Live Security Scorecard Banner -->
+        <div class="scorecard" id="scorecardBanner">
+          <div class="scorecard-top">
+            <div class="scorecard-title">
+              <span class="tag indigo">LIVE SCORECARD</span>
+              <span class="scorecard-count" id="scorecardText">0 / 8 Labs Patched</span>
+              <span class="muted small" id="scorecardSub">Configure each lab so all functional &amp; security tests pass.</span>
+            </div>
+            <div class="row-gap">
+              <button id="btnResetAll" class="btn btn-ghost btn-xs" type="button">Reset All Labs</button>
+            </div>
+          </div>
+          <div class="scorecard-bar"><div class="scorecard-fill" id="scorecardFill"></div></div>
+          <div class="scorecard-pills" id="scorecardPills"></div>
+        </div>
+
+        <!-- ── Lab 1: SQL Injection Defense ──────────────────────────────── -->
+        <div class="view active" id="view-sqli">
+          <div class="view-head">
+            <div>
+              <h2>SQL Injection Defense Lab</h2>
+              <p>Separate untrusted lookup input from SQL grammar. Inspect the live AST diff and make all 7 tests pass.</p>
+            </div>
+            <div class="view-actions">
+              <span class="status-badge err" id="status-sqli">VULNERABLE</span>
+              <button class="btn btn-ghost btn-sm" data-hint="sqli" type="button">Hint</button>
+              <button class="btn btn-ghost btn-sm" data-reset="sqli" type="button">Reset Vulnerable</button>
+              <button class="btn btn-run btn-sm" data-patch="sqli" type="button">Apply Reference Fix</button>
+            </div>
+          </div>
+          <div class="callout warn hint-panel" id="hint-sqli">
+            <strong>Guided Hint:</strong> String concatenation mixes data into the SQL parser, and naive stripping (<code>--</code>, uppercase <code>OR</code>) is defeated by mixed-case probes like <code>' oR 1=1--</code> or <code>UNION SELECT</code>. Switch to <strong>Parameterized Query ($1)</strong> so input is bound strictly as literal data.
+          </div>
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Interactive Query Sandbox &amp; AST Diff</span><span class="tag" id="sqliAstTag">CONCAT</span></div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label for="sqliInput">Username Lookup Input</label>
+                  <input id="sqliInput" type="text" class="full-input" value="alice" placeholder="Enter username or test probe" />
+                </div>
+                <div class="chip-row mb-12" id="sqliPresets">
+                  <button class="chip muted" data-sqli-preset="alice" type="button">alice</button>
+                  <button class="chip muted" data-sqli-preset="' OR '1'='1" type="button">' OR '1'='1</button>
+                  <button class="chip muted" data-sqli-preset="admin'--" type="button">admin'--</button>
+                  <button class="chip muted" data-sqli-preset="' oR 1=1--" type="button">' oR 1=1--</button>
+                  <button class="chip muted" data-sqli-preset="' UNION SELECT 1,2,3,4,5--" type="button">UNION probe</button>
+                </div>
+                <div class="small muted mb-8">Generated Statement</div>
+                <div class="box mb-12" id="sqliQueryBox"></div>
+                <div class="small muted mb-8">Parsed AST Token Channels</div>
+                <div class="ast-wrap mb-12" id="sqliAstBox"></div>
+                <div class="callout mb-12" id="sqliVerdict"></div>
+                <div class="table-wrap">
+                  <table class="mono-table" id="sqliRowsTable">
+                    <thead><tr><th>ID</th><th>Username</th><th>Role</th><th>Dept</th><th>Email</th></tr></thead>
+                    <tbody id="sqliRowsBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Defense Strategy</span></div>
+              <div class="card-body">
+                <div class="opt-list" id="sqliModes">
+                  <label class="opt-item active"><input type="radio" name="sqliMode" value="concat" checked /><span><span class="opt-title">Raw String Concatenation</span><span class="opt-desc">Directly embeds input inside single quotes (vulnerable baseline).</span></span></label>
+                  <label class="opt-item"><input type="radio" name="sqliMode" value="naive" /><span><span class="opt-title">Naive Blocklist Strip</span><span class="opt-desc">Removes <code>--</code> and uppercase <code>OR</code> only (bypassable).</span></span></label>
+                  <label class="opt-item safe"><input type="radio" name="sqliMode" value="param" /><span><span class="opt-title">Parameterized Query ($1)</span><span class="opt-desc">Separates compiled SQL syntax from bound literal parameter.</span></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Automated Test Suite</span><div class="test-summary" id="summary-sqli"></div></div>
+            <div class="card-body"><div class="test-list" id="tests-sqli"></div></div>
+          </div>
+        </div>
+
+        <!-- ── Lab 2: XSS 4-Context Escaping ─────────────────────────────── -->
+        <div class="view" id="view-xss">
+          <div class="view-head">
+            <div>
+              <h2>XSS 4-Context Escaping Lab</h2>
+              <p>Match each output sink with its exact encoder. Previews are strictly non-executing escaped text.</p>
+            </div>
+            <div class="view-actions">
+              <span class="status-badge err" id="status-xss">VULNERABLE</span>
+              <button class="btn btn-ghost btn-sm" data-hint="xss" type="button">Hint</button>
+              <button class="btn btn-ghost btn-sm" data-reset="xss" type="button">Reset Vulnerable</button>
+              <button class="btn btn-run btn-sm" data-patch="xss" type="button">Apply Reference Fix</button>
+            </div>
+          </div>
+          <div class="callout warn hint-panel" id="hint-xss">
+            <strong>Guided Hint:</strong> Each sink needs a matching defense: <strong>HTML Body</strong> &rarr; Strict HTML Entities; <strong>HTML Attribute</strong> &rarr; Strict HTML Entities (must encode <code>&quot;</code>); <strong>JS String Literal</strong> &rarr; JS Hex/String Escape; <strong>URL href</strong> &rarr; URL Scheme Allowlist (<code>https/http/mailto</code> + attribute encoding).
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Safe Probe Input</span><span class="tag ok">NON-EXECUTING PREVIEW</span></div>
+            <div class="card-body">
+              <div class="field mb-8">
+                <label for="xssProbe">Shared Test Value (applied to HTML/Attr/JS/href inspection cards below)</label>
+                <input id="xssProbe" type="text" class="full-input" value="<img src=x onerror=alert(1)>" />
+              </div>
+              <div class="chip-row" id="xssPresets">
+                <button class="chip muted" data-xss-preset="Hello Team" type="button">Safe text</button>
+                <button class="chip muted" data-xss-preset="<img src=x onerror=alert(1)>" type="button">&lt;img onerror&gt;</button>
+                <button class="chip muted" data-xss-preset='" autofocus onfocus="alert(1)' type="button">Attr quote</button>
+                <button class="chip muted" data-xss-preset='"; alert(1); // </script>' type="button">JS breakout</button>
+                <button class="chip muted" data-xss-preset="  JaVaScRiPt:alert(1)" type="button">javascript: URI</button>
+                <button class="chip muted" data-xss-preset="data:text/html,<svg/onload=alert(1)>" type="button">data: URI</button>
+                <button class="chip muted" data-xss-preset="https://example.com/docs" type="button">Safe HTTPS</button>
+              </div>
+            </div>
+          </div>
+          <div class="xss-grid" id="xssCards">
+            <div class="xss-card" id="xssCard-html">
+              <div class="row-gap" style="justify-content:space-between"><strong>1. HTML Body Sink</strong><span class="tag" id="xssStatus-html"></span></div>
+              <select id="xssPolicy-html" aria-label="HTML body policy">
+                <option value="none">None (raw interpolation)</option>
+                <option value="htmlBasic">Basic (&lt; and &gt; only)</option>
+                <option value="htmlStrict">Strict HTML Entities (&amp; &lt; &gt; &quot; ')</option>
+                <option value="jsEscape">JS String Escape</option>
+                <option value="urlAllowlist">URL Scheme Allowlist</option>
+              </select>
+              <div class="xss-preview" id="xssPreview-html"></div>
+              <div class="small muted" id="xssReason-html"></div>
+            </div>
+            <div class="xss-card" id="xssCard-attr">
+              <div class="row-gap" style="justify-content:space-between"><strong>2. HTML Attribute Sink</strong><span class="tag" id="xssStatus-attr"></span></div>
+              <select id="xssPolicy-attr" aria-label="HTML attribute policy">
+                <option value="none">None (raw interpolation)</option>
+                <option value="htmlBasic">Basic (&lt; and &gt; only)</option>
+                <option value="htmlStrict">Strict HTML Entities (&amp; &lt; &gt; &quot; ')</option>
+                <option value="jsEscape">JS String Escape</option>
+                <option value="urlAllowlist">URL Scheme Allowlist</option>
+              </select>
+              <div class="xss-preview" id="xssPreview-attr"></div>
+              <div class="small muted" id="xssReason-attr"></div>
+            </div>
+            <div class="xss-card" id="xssCard-js">
+              <div class="row-gap" style="justify-content:space-between"><strong>3. JS String Literal Sink</strong><span class="tag" id="xssStatus-js"></span></div>
+              <select id="xssPolicy-js" aria-label="JS string policy">
+                <option value="none">None (raw interpolation)</option>
+                <option value="htmlBasic">Basic (&lt; and &gt; only)</option>
+                <option value="htmlStrict">Strict HTML Entities (&amp; &lt; &gt; &quot; ')</option>
+                <option value="jsEscape">JS String Escape</option>
+                <option value="urlAllowlist">URL Scheme Allowlist</option>
+              </select>
+              <div class="xss-preview" id="xssPreview-js"></div>
+              <div class="small muted" id="xssReason-js"></div>
+            </div>
+            <div class="xss-card" id="xssCard-href">
+              <div class="row-gap" style="justify-content:space-between"><strong>4. URL href Sink</strong><span class="tag" id="xssStatus-href"></span></div>
+              <select id="xssPolicy-href" aria-label="URL href policy">
+                <option value="none">None (raw interpolation)</option>
+                <option value="htmlBasic">Basic (&lt; and &gt; only)</option>
+                <option value="htmlStrict">Strict HTML Entities (&amp; &lt; &gt; &quot; ')</option>
+                <option value="jsEscape">JS String Escape</option>
+                <option value="urlAllowlist">URL Scheme Allowlist</option>
+              </select>
+              <div class="xss-preview" id="xssPreview-href"></div>
+              <div class="small muted" id="xssReason-href"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Automated Test Suite</span><div class="test-summary" id="summary-xss"></div></div>
+            <div class="card-body"><div class="test-list" id="tests-xss"></div></div>
+          </div>
+        </div>
+
+        <!-- ── Lab 3: JWT Security Audit ─────────────────────────────────── -->
+        <div class="view" id="view-jwt">
+          <div class="view-head">
+            <div>
+              <h2>JWT Security Audit Lab</h2>
+              <p>Harden the verifier to accept the valid reference token and reject forged, weak-key, expired, and cross-service tokens.</p>
+            </div>
+            <div class="view-actions">
+              <span class="status-badge err" id="status-jwt">VULNERABLE</span>
+              <button class="btn btn-ghost btn-sm" data-hint="jwt" type="button">Hint</button>
+              <button class="btn btn-ghost btn-sm" data-reset="jwt" type="button">Reset Vulnerable</button>
+              <button class="btn btn-run btn-sm" data-patch="jwt" type="button">Apply Reference Fix</button>
+            </div>
+          </div>
+          <div class="callout warn hint-panel" id="hint-jwt">
+            <strong>Guided Hint:</strong> Never trust the JWT header to pick the verifier. Enable <strong>all 5 controls</strong>: pin <code>HS256</code> allowlist (blocks <code>alg:none</code>), verify HMAC-SHA256 signature, reject weak dictionary secrets, enforce <code>exp</code>, and check exact <code>iss</code>/<code>aud</code>.
+          </div>
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Token Inspector &amp; Live Verifier</span><span class="tag mono" id="jwtClockTag"></span></div>
+              <div class="card-body">
+                <div class="small muted mb-8">Select a Fixture Token</div>
+                <div class="opt-list mb-12" id="jwtSampleList"></div>
+                <div class="small muted mb-8">Raw Base64URL Segments (<span class="jwt-h">header</span>.<span class="jwt-p">payload</span>.<span class="jwt-s">signature</span>)</div>
+                <div class="jwt-raw mb-12" id="jwtRawBox"></div>
+                <div class="grid-2 mb-12">
+                  <div><div class="small muted mb-8">Decoded Header</div><div class="box" id="jwtHeaderBox"></div></div>
+                  <div><div class="small muted mb-8">Decoded Payload</div><div class="box" id="jwtPayloadBox"></div></div>
+                </div>
+                <div class="callout" id="jwtVerdict"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Verifier Policy Rules</span></div>
+              <div class="card-body">
+                <div class="opt-list" id="jwtRules">
+                  <label class="opt-item safe"><input type="checkbox" id="jwtRule-allowlistAlg" /><span><span class="opt-title">Pin Algorithm Allowlist (HS256)</span><span class="opt-desc">Reject <code>alg:none</code> and unexpected algorithms.</span></span></label>
+                  <label class="opt-item safe"><input type="checkbox" id="jwtRule-verifySignature" /><span><span class="opt-title">Verify HMAC-SHA256 Signature</span><span class="opt-desc">Constant-time compare against rotated server secret.</span></span></label>
+                  <label class="opt-item safe"><input type="checkbox" id="jwtRule-rejectWeakSecret" /><span><span class="opt-title">Reject Weak Dictionary Secret</span><span class="opt-desc">Flag tokens signed with low-entropy keys (e.g., <code>secret</code>).</span></span></label>
+                  <label class="opt-item safe"><input type="checkbox" id="jwtRule-checkExp" /><span><span class="opt-title">Enforce Expiration (exp &gt; now)</span><span class="opt-desc">Reject stale tokens past expiration timestamp.</span></span></label>
+                  <label class="opt-item safe"><input type="checkbox" id="jwtRule-checkAudIss" /><span><span class="opt-title">Validate iss &amp; aud Claims</span><span class="opt-desc">Require exact issuer &amp; audience match for this API.</span></span></label>
+                </div>
+                <div class="kv-list mt-12">
+                  <div><span>Expected iss</span><code id="jwtExpIss"></code></div>
+                  <div><span>Expected aud</span><code id="jwtExpAud"></code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Automated Test Suite</span><div class="test-summary" id="summary-jwt"></div></div>
+            <div class="card-body"><div class="test-list" id="tests-jwt"></div></div>
+          </div>
+        </div>
+
+        <!-- ── Lab 4: Path Traversal Canonicalization ────────────────────── -->
+        <div class="view" id="view-path">
+          <div class="view-head">
+            <div>
+              <h2>Path Traversal Canonicalization Lab</h2>
+              <p>Keep file reads strictly inside <code>/srv/uploads/</code> against backslashes, double encoding, null bytes, and sibling prefixes.</p>
+            </div>
+            <div class="view-actions">
+              <span class="status-badge err" id="status-path">VULNERABLE</span>
+              <button class="btn btn-ghost btn-sm" data-hint="path" type="button">Hint</button>
+              <button class="btn btn-ghost btn-sm" data-reset="path" type="button">Reset Vulnerable</button>
+              <button class="btn btn-run btn-sm" data-patch="path" type="button">Apply Reference Fix</button>
+            </div>
+          </div>
+          <div class="callout warn hint-panel" id="hint-path">
+            <strong>Guided Hint:</strong> Stripping <code>../</code> once is bypassed by <code>....//</code>, <code>..\</code>, or <code>%252e%252e%252f</code>. Select <strong>Canonicalize &amp; Boundary Prefix Check</strong> to reject null bytes, multi-pass decode, normalize separators, resolve segments, and verify the path starts with <code>/srv/uploads/</code> (including the trailing slash!).
+          </div>
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Virtual Filesystem Sandbox</span><span class="tag">BASE: /srv/uploads/</span></div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label for="pathInput">Requested File Key</label>
+                  <input id="pathInput" type="text" class="full-input" value="reports/report.pdf" />
+                </div>
+                <div class="chip-row mb-12" id="pathPresets">
+                  <button class="chip muted" data-path-preset="reports/report.pdf" type="button">report.pdf</button>
+                  <button class="chip muted" data-path-preset="../../etc/passwd" type="button">../../etc/passwd</button>
+                  <button class="chip muted" data-path-preset="..\..\secret\config.env" type="button">..\\config.env</button>
+                  <button class="chip muted" data-path-preset="%252e%252e%252f%252e%252e%252fetc/passwd" type="button">%252e%252e%252f</button>
+                  <button class="chip muted" data-path-preset="....//....//etc/passwd" type="button">....//</button>
+                  <button class="chip muted" data-path-preset="report.pdf%00.png" type="button">null byte</button>
+                  <button class="chip muted" data-path-preset="../uploads-private/key.txt" type="button">sibling prefix</button>
+                </div>
+                <div class="kv-list mb-12">
+                  <div><span>Resolved Path</span><code id="pathResolved"></code></div>
+                  <div><span>Decision</span><code id="pathDecision"></code></div>
+                </div>
+                <div class="callout mb-12" id="pathVerdict"></div>
+                <div class="small muted mb-8">Simulated File Output</div>
+                <div class="box" id="pathContent"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Path Validation Mode</span></div>
+              <div class="card-body">
+                <div class="opt-list" id="pathModes">
+                  <label class="opt-item active"><input type="radio" name="pathMode" value="vulnerable" checked /><span><span class="opt-title">Direct Join (No Check)</span><span class="opt-desc">Concatenates user key onto base directory without checks.</span></span></label>
+                  <label class="opt-item"><input type="radio" name="pathMode" value="naive" /><span><span class="opt-title">Naive Single-Pass Strip</span><span class="opt-desc">Calls <code>.replace('../','')</code> before decoding (bypassable).</span></span></label>
+                  <label class="opt-item safe"><input type="radio" name="pathMode" value="canonical" /><span><span class="opt-title">Canonicalize &amp; Boundary Prefix</span><span class="opt-desc">Rejects nulls/absolutes, decodes multi-pass, enforces <code>/srv/uploads/</code>.</span></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Automated Test Suite</span><div class="test-summary" id="summary-path"></div></div>
+            <div class="card-body"><div class="test-list" id="tests-path"></div></div>
+          </div>
+        </div>
+
+        <!-- ── Lab 5: SSRF URL-Parser & Allowlist ────────────────────────── -->
+        <div class="view" id="view-ssrf">
+          <div class="view-head">
+            <div>
+              <h2>SSRF URL-Parser &amp; Allowlist Lab</h2>
+              <p>Prevent server-side fetches from reaching loopback, IMDS, alternate IP notations, or userinfo-confused hosts.</p>
+            </div>
+            <div class="view-actions">
+              <span class="status-badge err" id="status-ssrf">VULNERABLE</span>
+              <button class="btn btn-ghost btn-sm" data-hint="ssrf" type="button">Hint</button>
+              <button class="btn btn-ghost btn-sm" data-reset="ssrf" type="button">Reset Vulnerable</button>
+              <button class="btn btn-run btn-sm" data-patch="ssrf" type="button">Apply Reference Fix</button>
+            </div>
+          </div>
+          <div class="callout warn hint-panel" id="hint-ssrf">
+            <strong>Guided Hint:</strong> Weak regexes only look for literal <code>localhost</code> or <code>127.0.0.1</code> and miss <code>127.1</code>, <code>0x7f000001</code>, decimal <code>2130706433</code>, <code>[::1]</code>, <code>file://</code>, and <code>api.example.com@evil.test</code>. Switch to <strong>Strict Parser + CIDR + Host Allowlist</strong>.
+          </div>
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Outbound Fetch Guard Sandbox</span><span class="tag">ALLOW: public/api.example.com</span></div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label for="ssrfInput">Webhook / Target URL</label>
+                  <input id="ssrfInput" type="text" class="full-input" value="https://api.example.com/health" />
+                </div>
+                <div class="chip-row mb-12" id="ssrfPresets">
+                  <button class="chip muted" data-ssrf-preset="https://public.example.com/ok" type="button">public.example.com</button>
+                  <button class="chip muted" data-ssrf-preset="http://169.254.169.254/latest/meta-data/" type="button">IMDS</button>
+                  <button class="chip muted" data-ssrf-preset="http://127.1" type="button">127.1</button>
+                  <button class="chip muted" data-ssrf-preset="http://0x7f000001" type="button">0x7f000001</button>
+                  <button class="chip muted" data-ssrf-preset="http://2130706433/" type="button">2130706433</button>
+                  <button class="chip muted" data-ssrf-preset="http://[::1]:8080/" type="button">[::1]</button>
+                  <button class="chip muted" data-ssrf-preset="https://api.example.com@evil.test" type="button">@evil.test</button>
+                  <button class="chip muted" data-ssrf-preset="file:///etc/passwd" type="button">file://</button>
+                </div>
+                <div class="kv-list mb-12">
+                  <div><span>Parsed Scheme</span><code id="ssrfScheme"></code></div>
+                  <div><span>Parsed Host</span><code id="ssrfHost"></code></div>
+                  <div><span>Userinfo (@) Present</span><code id="ssrfUserinfo"></code></div>
+                </div>
+                <div class="callout" id="ssrfVerdict"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Egress Guard Policy</span></div>
+              <div class="card-body">
+                <div class="opt-list" id="ssrfModes">
+                  <label class="opt-item active"><input type="radio" name="ssrfMode" value="weak" checked /><span><span class="opt-title">Naive Regex Blocklist</span><span class="opt-desc">Blocks literal <code>localhost</code>, <code>127.0.0.1</code>, and <code>169.254.169.254</code> only.</span></span></label>
+                  <label class="opt-item safe"><input type="radio" name="ssrfMode" value="strict" /><span><span class="opt-title">Strict Parser + CIDR + Allowlist</span><span class="opt-desc">Requires <code>https:</code>, rejects <code>@</code> userinfo, normalizes IPs, enforces exact host allowlist.</span></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Automated Test Suite</span><div class="test-summary" id="summary-ssrf"></div></div>
+            <div class="card-body"><div class="test-list" id="tests-ssrf"></div></div>
+          </div>
+        </div>
+
+        <!-- ── Lab 6: IDOR / RBAC ────────────────────────────────────────── -->
+        <div class="view" id="view-idor">
+          <div class="view-head">
+            <div>
+              <h2>IDOR &amp; Broken Access Control Lab</h2>
+              <p>Enforce server-trusted authentication, object ownership, and admin role checks on every route.</p>
+            </div>
+            <div class="view-actions">
+              <span class="status-badge err" id="status-idor">VULNERABLE</span>
+              <button class="btn btn-ghost btn-sm" data-hint="idor" type="button">Hint</button>
+              <button class="btn btn-ghost btn-sm" data-reset="idor" type="button">Reset Vulnerable</button>
+              <button class="btn btn-run btn-sm" data-patch="idor" type="button">Apply Reference Fix</button>
+            </div>
+          </div>
+          <div class="callout warn hint-panel" id="hint-idor">
+            <strong>Guided Hint:</strong> Authentication alone doesn't stop horizontal (Alice reading Bob's invoice <code>#201</code>) or vertical escalation (Alice calling <code>/admin/audit</code>). Enable <strong>all 4 controls</strong> so the server requires a session, checks ownership/admin role, and ignores spoofed client role headers.
+          </div>
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>API Request Simulator</span><span class="tag" id="idorHttpTag">HTTP 200</span></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field">
+                    <label for="idorActor">Caller Session</label>
+                    <select id="idorActor">
+                      <option value="alice">Alice (user)</option>
+                      <option value="bob">Bob (user)</option>
+                      <option value="admin">Admin (admin)</option>
+                      <option value="anon">Unauthenticated</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="idorEndpoint">Endpoint</label>
+                    <select id="idorEndpoint">
+                      <option value="/invoices/:id">GET /invoices/:id</option>
+                      <option value="/admin/audit">GET /admin/audit</option>
+                    </select>
+                  </div>
+                  <div class="field" id="idorInvWrap">
+                    <label for="idorInvoice">Invoice ID</label>
+                    <select id="idorInvoice">
+                      <option value="101">#101 (Alice, $1,250)</option>
+                      <option value="102">#102 (Alice, $480)</option>
+                      <option value="201" selected>#201 (Bob, $9,800)</option>
+                      <option value="202">#202 (Bob, $3,100)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="idorSpoof">Client Header Spoof</label>
+                    <select id="idorSpoof">
+                      <option value="">None</option>
+                      <option value="admin">X-Role: admin</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="callout mb-12" id="idorVerdict"></div>
+                <div class="small muted mb-8">Simulated Response Body</div>
+                <div class="box" id="idorResponseBox"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Authorization Middleware</span></div>
+              <div class="card-body">
+                <div class="opt-list">
+                  <label class="opt-item safe"><input type="checkbox" id="idorPol-requireAuth" /><span><span class="opt-title">Require Verified Session (401)</span><span class="opt-desc">Reject anonymous callers before hitting route handlers.</span></span></label>
+                  <label class="opt-item safe"><input type="checkbox" id="idorPol-checkOwnership" /><span><span class="opt-title">Check Object Ownership (403)</span><span class="opt-desc">Require <code>ownerId === session.id || role === 'admin'</code>.</span></span></label>
+                  <label class="opt-item safe"><input type="checkbox" id="idorPol-checkAdminRole" /><span><span class="opt-title">Enforce Admin Role on /admin/audit</span><span class="opt-desc">Deny non-admin users from privileged endpoints.</span></span></label>
+                  <label class="opt-item safe"><input type="checkbox" id="idorPol-ignoreClientRole" /><span><span class="opt-title">Ignore Client Role/User Headers</span><span class="opt-desc">Read identity strictly from server session state.</span></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Automated Test Suite</span><div class="test-summary" id="summary-idor"></div></div>
+            <div class="card-body"><div class="test-list" id="tests-idor"></div></div>
+          </div>
+        </div>
+
+        <!-- ── Lab 7: CORS / CSRF Hardening ──────────────────────────────── -->
+        <div class="view" id="view-cors">
+          <div class="view-head">
+            <div>
+              <h2>CORS Misconfiguration &amp; CSRF Lab</h2>
+              <p>Eliminate lookalike origin bypasses, <code>null</code> origins, and ambient-cookie cross-site mutations.</p>
+            </div>
+            <div class="view-actions">
+              <span class="status-badge err" id="status-cors">VULNERABLE</span>
+              <button class="btn btn-ghost btn-sm" data-hint="cors" type="button">Hint</button>
+              <button class="btn btn-ghost btn-sm" data-reset="cors" type="button">Reset Vulnerable</button>
+              <button class="btn btn-run btn-sm" data-patch="cors" type="button">Apply Reference Fix</button>
+            </div>
+          </div>
+          <div class="callout warn hint-panel" id="hint-cors">
+            <strong>Guided Hint:</strong> Unanchored regexes like <code>/app\.example\.com/</code> match <code>app.example.com.evil.com</code> and <code>evil-app.example.com</code>. Set CORS to <strong>Exact Origin Allowlist</strong>, set cookies to <strong>SameSite=Lax</strong> (or <strong>Strict</strong>), and enable <strong>Anti-CSRF Token Check</strong>.
+          </div>
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Cross-Origin &amp; Cookie Inspector</span></div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label for="corsOrigin">Incoming Origin Header</label>
+                  <input id="corsOrigin" type="text" class="full-input" value="https://app.example.com.evil.com" />
+                </div>
+                <div class="chip-row mb-12" id="corsPresets">
+                  <button class="chip muted" data-cors-preset="https://app.example.com" type="button">app.example.com</button>
+                  <button class="chip muted" data-cors-preset="https://app.example.com.evil.com" type="button">suffix bypass</button>
+                  <button class="chip muted" data-cors-preset="https://evil-app.example.com" type="button">prefix bypass</button>
+                  <button class="chip muted" data-cors-preset="null" type="button">null origin</button>
+                  <button class="chip muted" data-cors-preset="http://app.example.com" type="button">http:// downgrade</button>
+                </div>
+                <div class="kv-list mb-12">
+                  <div><span>Access-Control-Allow-Origin</span><code id="corsAcao"></code></div>
+                  <div><span>Access-Control-Allow-Credentials</span><code id="corsAcac"></code></div>
+                  <div><span>Cross-Site POST (no token)</span><code id="csrfSimResult"></code></div>
+                </div>
+                <div class="callout" id="corsVerdict"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>CORS &amp; Cookie Policy</span></div>
+              <div class="card-body">
+                <div class="field mb-12">
+                  <label for="corsPolicy">CORS Origin Matching</label>
+                  <select id="corsPolicy">
+                    <option value="reflect">Reflect arbitrary Origin header</option>
+                    <option value="wildcard">Wildcard (*)</option>
+                    <option value="regexWeak">Unanchored regex (/app\.example\.com/)</option>
+                    <option value="exact">Exact origin tuple allowlist</option>
+                  </select>
+                </div>
+                <div class="field mb-12">
+                  <label for="corsSameSite">Session Cookie SameSite</label>
+                  <select id="corsSameSite">
+                    <option value="None">SameSite=None</option>
+                    <option value="Lax">SameSite=Lax</option>
+                    <option value="Strict">SameSite=Strict</option>
+                  </select>
+                </div>
+                <div class="opt-list">
+                  <label class="opt-item"><input type="checkbox" id="corsCredentials" checked /><span><span class="opt-title">Access-Control-Allow-Credentials: true</span><span class="opt-desc">Permits credentialed cross-origin reads (dangerous if Origin is loose).</span></span></label>
+                  <label class="opt-item safe"><input type="checkbox" id="corsCsrfToken" /><span><span class="opt-title">Verify Anti-CSRF Token on State Changes</span><span class="opt-desc">Defense in depth for POST/PUT/DELETE requests.</span></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Automated Test Suite</span><div class="test-summary" id="summary-cors"></div></div>
+            <div class="card-body"><div class="test-list" id="tests-cors"></div></div>
+          </div>
+        </div>
+
+        <!-- ── Lab 8: Command Injection ──────────────────────────────────── -->
+        <div class="view" id="view-cmdi">
+          <div class="view-head">
+            <div>
+              <h2>Command Injection &amp; Safe Subprocess Lab</h2>
+              <p>Eliminate shell interpretation with strict IPv4/RFC-1123 allowlists and argv arrays (<code>shell: false</code>).</p>
+            </div>
+            <div class="view-actions">
+              <span class="status-badge err" id="status-cmdi">VULNERABLE</span>
+              <button class="btn btn-ghost btn-sm" data-hint="cmdi" type="button">Hint</button>
+              <button class="btn btn-ghost btn-sm" data-reset="cmdi" type="button">Reset Vulnerable</button>
+              <button class="btn btn-run btn-sm" data-patch="cmdi" type="button">Apply Reference Fix</button>
+            </div>
+          </div>
+          <div class="callout warn hint-panel" id="hint-cmdi">
+            <strong>Guided Hint:</strong> Filtering <code>;</code> and <code>|</code> leaves <code>$(id)</code>, <code>&amp;&amp;</code>, newlines, and leading option flags (<code>-h</code>) wide open. Switch to <strong>Strict Allowlist + argv Array (shell: false)</strong> with <code>--</code> before the host operand.
+          </div>
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span>Ping Diagnostic Sandbox</span><span class="tag" id="cmdiShellTag">SHELL: TRUE</span></div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label for="cmdiInput">Target IPv4 or Hostname</label>
+                  <input id="cmdiInput" type="text" class="full-input" value="8.8.8.8" />
+                </div>
+                <div class="chip-row mb-12" id="cmdiPresets">
+                  <button class="chip muted" data-cmdi-preset="8.8.8.8" type="button">8.8.8.8</button>
+                  <button class="chip muted" data-cmdi-preset="api.example.com" type="button">api.example.com</button>
+                  <button class="chip muted" data-cmdi-preset="8.8.8.8; whoami" type="button">; whoami</button>
+                  <button class="chip muted" data-cmdi-preset="$(id)" type="button">$(id)</button>
+                  <button class="chip muted" data-cmdi-preset="8.8.8.8 && cat /etc/passwd" type="button">&amp;&amp; chain</button>
+                  <button class="chip muted" data-cmdi-preset="8.8.8.8 | id" type="button">| pipe</button>
+                  <button class="chip muted" data-cmdi-preset="-h" type="button">-h option</button>
+                  <button class="chip muted" data-cmdi-preset="999.999.999.999" type="button">999.999.999.999</button>
+                </div>
+                <div class="small muted mb-8">Effective Subprocess Call</div>
+                <div class="box mb-12" id="cmdiCmdBox"></div>
+                <div class="callout" id="cmdiVerdict"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Execution Strategy</span></div>
+              <div class="card-body">
+                <div class="opt-list" id="cmdiModes">
+                  <label class="opt-item active"><input type="radio" name="cmdiMode" value="shellConcat" checked /><span><span class="opt-title">Shell String Concatenation</span><span class="opt-desc">Runs <code>ping -c 1 &lt;host&gt;</code> through a shell interpreter.</span></span></label>
+                  <label class="opt-item"><input type="radio" name="cmdiMode" value="naiveFilter" /><span><span class="opt-title">Naive Metacharacter Strip</span><span class="opt-desc">Strips <code>;</code> and <code>|</code> only (misses <code>$( )</code>, <code>&amp;&amp;</code>, newlines, flags).</span></span></label>
+                  <label class="opt-item safe"><input type="radio" name="cmdiMode" value="safeArgv" /><span><span class="opt-title">Strict Allowlist + argv (shell: false)</span><span class="opt-desc">Validates IPv4/RFC-1123 host and inserts <code>--</code> delimiter.</span></span></label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>Automated Test Suite</span><div class="test-summary" id="summary-cmdi"></div></div>
+            <div class="card-body"><div class="test-list" id="tests-cmdi"></div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Tutorial Modal (18 Lessons) -->
+  <div class="modal-backdrop hidden" id="tutorialModal" role="dialog" aria-modal="true" aria-labelledby="tutModalTitle">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title">
+          <h2 id="tutModalTitle">Defensive AppSec Curriculum</h2>
+          <span class="tab-meta" id="tutHeaderMeta">Lesson 1 of 18</span>
+        </div>
+        <div class="tut-head-right">
+          <button id="tutOpenLabBtn" class="btn btn-accent btn-sm" type="button">Open Live Lab</button>
+          <button id="btnCloseTutorial" class="btn btn-ghost btn-sm" type="button">&times; Close</button>
+        </div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgLabel">0 / 18 Completed</span><button id="tutResetProgBtn" class="btn-link" type="button">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutBody"></div>
+          <div class="tut-footer">
+            <button id="tutPrevBtn" class="btn btn-ghost btn-sm" type="button">&larr; Previous</button>
+            <button id="tutDoneBtn" class="btn btn-run btn-sm" type="button">Mark Complete</button>
+            <button id="tutNextBtn" class="btn btn-accent btn-sm" type="button">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Reference Modal -->
+  <div class="modal-backdrop hidden" id="refModal" role="dialog" aria-modal="true" aria-labelledby="refModalTitle">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2 id="refModalTitle">AppSec Quick Reference</h2>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm" type="button">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" class="ref-search" type="search" placeholder="Filter patterns, headers, CIDRs, glossary..." />
+        <div class="chip-row" id="refFilterChips"></div>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl+K) -->
+  <div class="modal-backdrop hidden" id="paletteModal" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" class="pal-input" type="search" placeholder="Jump to lab, lesson, or action..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

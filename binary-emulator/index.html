@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reverse Engineering &amp; Binary Studio — ELF64, Memory, ABI &amp; Hardening Lab</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    .kbd {
+      font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px;
+      border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted);
+    }
+    .hex-grid {
+      background: #070a0f; border: 1px solid var(--border-strong); border-radius: 6px;
+      padding: 10px 12px; font-family: var(--font-mono); font-size: 12.2px;
+      overflow-x: auto; line-height: 1.75; user-select: none;
+    }
+    .hex-row { display: flex; align-items: center; gap: 12px; white-space: pre; }
+    .hex-off { color: var(--text-muted); min-width: 66px; }
+    .hex-bytes { display: flex; gap: 4px; }
+    .hex-sep { width: 8px; }
+    .hb, .ac {
+      cursor: pointer; border-radius: 3px; padding: 0 3px; transition: background 0.1s, color 0.1s;
+    }
+    .hb:hover, .ac:hover { background: var(--bg-hover); color: #f8fafc; }
+    .hb.sel, .ac.sel { background: var(--accent); color: #06101b; font-weight: 700; }
+    .hb.win, .ac.win { background: rgba(56, 189, 248, 0.24); color: #bae6fd; }
+    .hb.zero { color: #475569; }
+    .hex-ascii { display: flex; border-left: 1px solid var(--border); padding-left: 10px; color: #cbd5e1; letter-spacing: 0.02em; }
+    .ac { padding: 0 1px; }
+    .struct-row-item {
+      display: grid; grid-template-columns: 1fr 110px 64px auto; gap: 6px; align-items: center;
+      padding: 5px 8px; background: #0b0f17; border: 1px solid var(--border); border-radius: 5px;
+    }
+    .struct-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+    .toggle-card {
+      display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
+      background: #0b0f17; border: 1px solid var(--border); border-radius: 5px; cursor: pointer; font-size: 12.2px;
+    }
+    .toggle-card:hover { border-color: var(--accent); }
+    .toggle-card input { margin-top: 2px; accent-color: var(--green); }
+    .reg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+    .reg-pill {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 5px 8px; border-radius: 4px; background: #0b0f17; border: 1px solid var(--border);
+      font-family: var(--font-mono); font-size: 11.5px;
+    }
+    .reg-pill.changed { border-color: var(--amber); background: rgba(251, 191, 36, 0.12); color: #fef3c7; }
+    .bit-btn {
+      min-width: 21px; height: 26px; padding: 0 2px; border-radius: 3px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700; cursor: pointer;
+      border: 1px solid var(--border-strong); background: #0b0f17; color: var(--text-muted);
+    }
+    .bit-btn.on { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #e0f2fe; }
+    .bit-wrap { display: flex; flex-wrap: wrap; gap: 3px; }
+    .bit-grp { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; margin-right: 4px; }
+    .bit-grp-lbl { font-family: var(--font-mono); font-size: 9px; color: var(--text-muted); }
+    .puzzle-opt {
+      width: 100%; text-align: left; padding: 7px 10px; border-radius: 5px;
+      border: 1px solid var(--border); background: #0b0f17; color: var(--text-secondary);
+      cursor: pointer; font-family: var(--font-mono); font-size: 12px;
+    }
+    .puzzle-opt:hover { border-color: var(--accent); background: var(--bg-hover); }
+    .puzzle-opt.correct { border-color: var(--green); background: var(--green-dim); color: #a7f3d0; }
+    .puzzle-opt.wrong { border-color: var(--rose); background: var(--rose-dim); color: #fecdd3; }
+    .perm-badge {
+      display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      padding: 2px 6px; border-radius: 3px; letter-spacing: 0.04em;
+    }
+    .perm-rx { background: var(--green-dim); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.45); }
+    .perm-r  { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.45); }
+    .perm-rw { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.45); }
+    .perm-none { background: rgba(148, 163, 184, 0.12); color: var(--text-muted); border: 1px solid var(--border); }
+    .step-pill {
+      padding: 5px 9px; border-radius: 4px; border: 1px solid var(--border);
+      background: #0b0f17; color: var(--text-secondary); font-size: 11.5px; cursor: pointer;
+    }
+    .step-pill.active { background: var(--accent-dim); border-color: var(--accent); color: #7dd3fc; font-weight: 600; }
+    .elf-region { cursor: pointer; transition: opacity 0.12s; }
+    .elf-region:hover { opacity: 0.9; }
+    .check-done { accent-color: var(--green); margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">BIN</div>
+          <div class="brand-text">
+            <span class="brand-title">Reverse Engineering &amp; Binary Studio</span>
+            <span class="brand-sub">ELF64, Struct ABI, Stack Frames, Hardening &amp; PLT/GOT Lab</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">SYS V AMD64</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8981; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (18)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Bytes &amp; Formats</div>
+        <button class="nav-item active" data-view="hex">
+          <span class="nav-icon">0x</span>
+          <div><div class="nav-label">Hex Dump &amp; Magic</div><div class="nav-sub">LE/BE types &amp; signatures</div></div>
+          <span class="nav-lvl">1</span>
+        </button>
+        <button class="nav-item" data-view="elf">
+          <span class="nav-icon">ELF</span>
+          <div><div class="nav-label">ELF64 Explorer</div><div class="nav-sub">Headers, sections &amp; W^X</div></div>
+          <span class="nav-lvl">2</span>
+        </button>
+        <button class="nav-item" data-view="struct">
+          <span class="nav-icon">{ }</span>
+          <div><div class="nav-label">Struct Padding Lab</div><div class="nav-sub">Alignment &amp; optimizer</div></div>
+          <span class="nav-lvl">3</span>
+        </button>
+
+        <div class="sidebar-group-title">Execution &amp; Assembly</div>
+        <button class="nav-item" data-view="stack">
+          <span class="nav-icon">RSP</span>
+          <div><div class="nav-label">Stack Frame &amp; ABI</div><div class="nav-sub">SysV AMD64 vs cdecl</div></div>
+          <span class="nav-lvl">4</span>
+        </button>
+        <button class="nav-item" data-view="bitwise">
+          <span class="nav-icon">&amp;|^</span>
+          <div><div class="nav-label">Bitwise &amp; Puzzles</div><div class="nav-sub">64-bit masks &amp; decompiling</div></div>
+          <span class="nav-lvl">6</span>
+        </button>
+
+        <div class="sidebar-group-title">Defensive Security</div>
+        <button class="nav-item" data-view="overflow">
+          <span class="nav-icon">NX</span>
+          <div><div class="nav-label">Overflow &amp; Mitigations</div><div class="nav-sub">Canary, NX, ASLR, strncpy</div></div>
+          <span class="nav-lvl">5</span>
+        </button>
+        <button class="nav-item" data-view="vulns">
+          <span class="nav-icon">!</span>
+          <div><div class="nav-label">Int, UAF &amp; Format Str</div><div class="nav-sub">Wraparound &amp; heap safety</div></div>
+          <span class="nav-lvl">7</span>
+        </button>
+        <button class="nav-item" data-view="pltgot">
+          <span class="nav-icon">GOT</span>
+          <div><div class="nav-label">PLT, GOT &amp; RELRO</div><div class="nav-sub">Lazy binding &amp; BIND_NOW</div></div>
+          <span class="nav-lvl">8</span>
+        </button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">8</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">Esc</span> closes modals.</p>
+          <p class="mt-8">Defensively educational &middot; <strong>100% offline</strong> &middot; zero external URLs.</p>
+        </div>
+      </aside>
+
+      <!-- Main Stage -->
+      <section class="stage" id="stage">
+
+        <!-- ── LAB 1: Hex Dump, ASCII & Primitive Type Inspector ─────────── -->
+        <div class="view active" id="view-hex">
+          <div class="view-head">
+            <div>
+              <h2>Hex Dump, ASCII &amp; Primitive Type Inspector</h2>
+              <p>Inspect raw bytes with a synchronized Hex/ASCII viewer, decode <strong>Little-Endian &amp; Big-Endian</strong> primitives, and detect file magic signatures.</p>
+            </div>
+            <div class="view-actions">
+              <label class="inline-lbl">Preset:
+                <select id="hexPreset">
+                  <option value="elf" selected>ELF64 Header (x86-64 Exec)</option>
+                  <option value="png">PNG Magic + IHDR</option>
+                  <option value="floats">IEEE 754 Floats &amp; Endian Test</option>
+                  <option value="cstring">C String &amp; Struct Memory</option>
+                  <option value="net">Network Header (IPv4 / TCP)</option>
+                  <option value="pdf">PDF Document Magic</option>
+                </select>
+              </label>
+              <button id="btnHexApply" class="btn btn-accent btn-sm">Parse Hex</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Byte Count</span><span class="kpi-value" id="hexKpiLen">0</span><span class="kpi-sub">Total parsed bytes</span></div>
+            <div class="kpi-card"><span class="kpi-label">Selected Offset</span><span class="kpi-value accent" id="hexKpiOff">0x00</span><span class="kpi-sub">Click any byte or ASCII</span></div>
+            <div class="kpi-card"><span class="kpi-label">Magic Signature</span><span class="kpi-value ok" id="hexKpiMagic" style="font-size:16px">—</span><span class="kpi-sub" id="hexKpiMagicSub">Offset 0x00 check</span></div>
+            <div class="kpi-card"><span class="kpi-label">Selected Byte</span><span class="kpi-value" id="hexKpiByte">0x00</span><span class="kpi-sub" id="hexKpiBin">00000000</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Synchronized Hex / ASCII Viewer</span>
+                <span class="small muted">Dark blue = 4-byte LE/BE decode window</span>
+              </div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label for="hexInput">Raw Hex Input (spaces, 0x prefixes, commas &amp; newlines accepted)</label>
+                  <textarea id="hexInput" rows="3"></textarea>
+                </div>
+                <div id="hexError" class="callout err hidden mb-8"></div>
+                <div id="hexGrid" class="hex-grid" aria-label="Hex and ASCII dump"></div>
+                <div id="magicBox" class="callout mt-12"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Primitive Type Inspector</span>
+                <span id="hexWinBadge" class="tag">0x00..0x03</span>
+              </div>
+              <div class="card-body">
+                <div class="kv-list mb-12" id="hexSingleKv"></div>
+                <div class="table-wrap">
+                  <table class="mono-table">
+                    <thead><tr><th>Type</th><th class="num">Little-Endian</th><th class="num">Big-Endian</th></tr></thead>
+                    <tbody id="hexDecodeBody"></tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="card-foot">Detects: ELF, PE/MZ, Mach-O, PNG, PDF, ZIP, JPEG, SQLite, WASM.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 2: ELF64 Binary Header & Section Explorer ─────────────── -->
+        <div class="view" id="view-elf">
+          <div class="view-head">
+            <div>
+              <h2>ELF64 Binary Header &amp; Section Explorer</h2>
+              <p>Click any region in the ELF64 layout map to inspect real offsets, <code>Elf64_Ehdr</code> fields, and the <code>R/W/X</code> memory permission map (<code>W^X</code>).</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button id="btnElfExec" class="btn btn-sm btn-seg active">ET_EXEC (Fixed)</button>
+                <button id="btnElfPie" class="btn btn-sm btn-seg">ET_DYN (PIE)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Clickable ELF64 Layout Map</span>
+              <span class="small muted">File View (Disk) &amp; Runtime Load Mapping</span>
+            </div>
+            <div class="card-body">
+              <svg id="elfSvg" class="svg-box" viewBox="0 0 920 140" aria-label="ELF64 layout diagram"></svg>
+              <div id="elfDetailBox" class="callout mt-12"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Elf64_Ehdr (64-Byte Header Fields)</span><span class="tag">Offset 0x00..0x3F</span></div>
+              <div class="card-body table-wrap">
+                <table class="mono-table">
+                  <thead><tr><th>Field</th><th>Off</th><th>Decoded Value</th><th>Notes</th></tr></thead>
+                  <tbody id="elfHeaderBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>R/W/X Memory Permission Map (W^X Invariant)</span><span class="tag ok">NO RWX PAGES</span></div>
+              <div class="card-body">
+                <div class="table-wrap mb-12">
+                  <table class="mono-table">
+                    <thead><tr><th>Segment</th><th>VirtAddr</th><th>Perms</th><th>Purpose</th></tr></thead>
+                    <tbody id="elfPermBody"></tbody>
+                  </table>
+                </div>
+                <div class="callout ok"><strong>W^X Enforced:</strong> Code (<code>.text</code>) is <code>R-X</code> (immutable). Writable data (<code>.data</code>, <code>.bss</code>, stack) is <code>RW-</code> (non-executable via <code>PT_GNU_STACK</code>). This prevents trivial shellcode injection into writable memory.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 3: C Struct Alignment & Padding Optimizer ─────────────── -->
+        <div class="view" id="view-struct">
+          <div class="view-head">
+            <div>
+              <h2>C Struct Alignment &amp; Padding Optimizer</h2>
+              <p>Compute exact <strong>System V AMD64 ABI</strong> offsets, internal padding, tail padding, and wasted memory — then reorder fields in one click.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-ghost btn-sm" data-struct-preset="classic">{char; double; char}</button>
+              <button class="btn btn-ghost btn-sm" data-struct-preset="node">Cache Node</button>
+              <button class="btn btn-ghost btn-sm" data-struct-preset="header">Packet Header</button>
+              <button id="btnStructOptimize" class="btn btn-run btn-sm">&#9889; Optimize Field Order</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Total sizeof()</span><span class="kpi-value accent" id="structKpiTotal">24 B</span><span class="kpi-sub" id="structKpiAlign">alignof = 8</span></div>
+            <div class="kpi-card"><span class="kpi-label">Useful Data</span><span class="kpi-value ok" id="structKpiData">10 B</span><span class="kpi-sub">Actual field bytes</span></div>
+            <div class="kpi-card"><span class="kpi-label">Padding Bytes</span><span class="kpi-value warn" id="structKpiPad">14 B</span><span class="kpi-sub" id="structKpiTail">incl. 7 B tail</span></div>
+            <div class="kpi-card"><span class="kpi-label">Wasted Space</span><span class="kpi-value err" id="structKpiWaste">58.3%</span><span class="kpi-sub" id="structKpiSaved">Try Optimize!</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Byte-Slot Memory Grid (8 Bytes / Row)</span>
+                <span class="small muted">Amber = internal pad &middot; Orange = tail pad</span>
+              </div>
+              <div class="card-body">
+                <svg id="structSvg" class="svg-box mb-12" viewBox="0 0 720 180" aria-label="C struct memory layout grid"></svg>
+                <pre id="structCode" class="code-block"></pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Struct Field Editor</span><button id="btnStructClear" class="btn btn-ghost btn-xs">Clear</button></div>
+              <div class="card-body">
+                <div class="grid-form mb-12">
+                  <div class="field"><label for="sfName">Name</label><input id="sfName" type="text" placeholder="field" value="flag" /></div>
+                  <div class="field"><label for="sfType">Type</label>
+                    <select id="sfType">
+                      <option value="char">char (1B)</option>
+                      <option value="short">short (2B)</option>
+                      <option value="int">int (4B)</option>
+                      <option value="float">float (4B)</option>
+                      <option value="long">long (8B)</option>
+                      <option value="ptr">void* (8B)</option>
+                      <option value="double">double (8B)</option>
+                    </select>
+                  </div>
+                  <div class="field"><label for="sfCount">Count</label><input id="sfCount" type="number" min="1" max="16" value="1" /></div>
+                </div>
+                <button id="btnStructAdd" class="btn btn-accent btn-sm mb-12" style="width:100%">+ Add Field</button>
+                <div id="structFieldList" style="display:flex;flex-direction:column;gap:6px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 4: Stack Frame & Calling Convention Visualizer ────────── -->
+        <div class="view" id="view-stack">
+          <div class="view-head">
+            <div>
+              <h2>Stack Frame &amp; Calling Convention Visualizer</h2>
+              <p>Step through prologue, locals, nested calls, and epilogue comparing <strong>System V AMD64</strong> vs <strong>32-bit x86 <code>cdecl</code></strong>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button id="btnAbiSysv" class="btn btn-sm btn-seg active">System V AMD64</button>
+                <button id="btnAbiCdecl" class="btn btn-sm btn-seg">x86 cdecl (32-bit)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="stackStepTitle">1. Caller Loads Registers</span>
+              <div class="row-gap">
+                <button id="btnStackPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+                <button id="btnStackPlay" class="btn btn-run btn-sm">&#9654; Play</button>
+                <button id="btnStackNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+                <button id="btnStackReset" class="btn btn-ghost btn-sm">Reset</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="chip-row mb-12" id="stackPhasePills"></div>
+              <div class="grid-main-side">
+                <div>
+                  <svg id="stackSvg" class="svg-box" viewBox="0 0 600 320" aria-label="Function call stack diagram"></svg>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  <div class="callout" id="stackDesc"></div>
+                  <div>
+                    <div class="small muted mb-8">Active Assembly Instructions</div>
+                    <pre id="stackAsm" class="code-block mt-0"></pre>
+                  </div>
+                  <div>
+                    <div class="small muted mb-8">CPU Registers (amber = changed this step)</div>
+                    <div id="stackRegs" class="reg-grid"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 5: Buffer Overflow & Memory Mitigations (Defensive) ──── -->
+        <div class="view" id="view-overflow">
+          <div class="view-head">
+            <div>
+              <h2>Buffer Overflow &amp; Memory Mitigations Lab (Defensive)</h2>
+              <p>Educational visualization of how stack bounds bugs corrupt adjacent memory — and how <strong>Canaries</strong>, <strong>NX/DEP</strong>, <strong>ASLR</strong>, and safe <code>strncpy</code> stop them.</p>
+            </div>
+            <div class="view-actions">
+              <span id="ovStatusBadge" class="status-badge">SAFE</span>
+              <button id="btnOvReroll" class="btn btn-ghost btn-sm">&#8635; Re-roll ASLR</button>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Input Length</span><span class="kpi-value accent" id="ovKpiLen">6 B</span><span class="kpi-sub">buf[8] capacity</span></div>
+            <div class="kpi-card"><span class="kpi-label">Bytes Written</span><span class="kpi-value" id="ovKpiWritten">6 B</span><span class="kpi-sub" id="ovKpiMode">Unsafe strcpy()</span></div>
+            <div class="kpi-card"><span class="kpi-label">Stack Base (ASLR)</span><span class="kpi-value" id="ovKpiStack" style="font-size:14px">0x7FFFE0000000</span><span class="kpi-sub" id="ovKpiLibc">libc: 0x7FFFF7D9A000</span></div>
+            <div class="kpi-card"><span class="kpi-label">Outcome</span><span class="kpi-value ok" id="ovKpiOut" style="font-size:15px">SAFE</span><span class="kpi-sub">Defensive verdict</span></div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Stack Memory Layout (Low &rarr; High Address)</span>
+                <span class="small muted">Red = overwritten / corrupted region</span>
+              </div>
+              <div class="card-body">
+                <svg id="ovSvg" class="svg-box mb-12" viewBox="0 0 680 155" aria-label="Stack buffer layout diagram"></svg>
+                <div id="ovMessage" class="callout ok mb-12"></div>
+                <div class="grid-2">
+                  <div>
+                    <div class="small muted mb-8">Unsafe C (vulnerable)</div>
+                    <pre class="code-block mt-0">void handle(const char *src) {
+  char buf[8];
+  int local_flag = 0;
+  strcpy(buf, src); // NO bounds check!
+}</pre>
+                  </div>
+                  <div>
+                    <div class="small muted mb-8">Safe C (bounded + null-terminated)</div>
+                    <pre class="code-block mt-0">void handle(const char *src) {
+  char buf[8];
+  int local_flag = 0;
+  strncpy(buf, src, sizeof(buf) - 1);
+  buf[sizeof(buf) - 1] = '\0';
+}</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Input &amp; Hardening Controls</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
+                <div class="field">
+                  <label for="ovLenSlider">Input Length: <span id="ovLenVal" class="mono text-accent">6</span> bytes</label>
+                  <input id="ovLenSlider" type="range" min="0" max="38" value="6" />
+                </div>
+                <div class="field">
+                  <label for="ovText">Sample Input Text (updates length)</label>
+                  <input id="ovText" type="text" class="full-input" value="AAAAAA" />
+                </div>
+                <div class="chip-row">
+                  <button class="btn btn-ghost btn-xs" data-ov-len="6">6B Safe</button>
+                  <button class="btn btn-ghost btn-xs" data-ov-len="11">11B Flag</button>
+                  <button class="btn btn-ghost btn-xs" data-ov-len="16">16B Canary</button>
+                  <button class="btn btn-ghost btn-xs" data-ov-len="32">32B RetAddr</button>
+                </div>
+                <label class="toggle-card"><input type="checkbox" id="ovCanary" checked /><span><strong>Stack Canary</strong> (<code>-fstack-protector</code>)<br><span class="muted small">Detects overflow before <code>ret</code> &rarr; SIGABRT</span></span></label>
+                <label class="toggle-card"><input type="checkbox" id="ovNx" checked /><span><strong>NX / DEP</strong> (Non-Executable Stack)<br><span class="muted small">Marks stack pages <code>RW-</code> (blocks code exec)</span></span></label>
+                <label class="toggle-card"><input type="checkbox" id="ovAslr" checked /><span><strong>ASLR</strong> (Address Randomization)<br><span class="muted small">Randomizes stack &amp; libc base per run</span></span></label>
+                <label class="toggle-card"><input type="checkbox" id="ovSafe" /><span><strong>Safe <code>strncpy</code></strong> (Bounds Check)<br><span class="muted small">Caps copy at 7 chars + <code>'\0'</code></span></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 6: x86-64 Bitwise, Shifts, Masks & Decompiler Puzzles ──── -->
+        <div class="view" id="view-bitwise">
+          <div class="view-head">
+            <div>
+              <h2>x86-64 Bitwise, Shifts, Masks &amp; Decompiler Puzzles</h2>
+              <p>Exact BigInt-powered 32/64-bit mask workbench (click any bit to toggle!) plus <strong>4 Beginner-to-Expert x86-64 Decompiler Reading Puzzles</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button id="btnBw32" class="btn btn-sm btn-seg active">32-bit</button>
+                <button id="btnBw64" class="btn btn-sm btn-seg">64-bit</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Interactive Bitwise &amp; Shift Workbench</span>
+              <div class="chip-row">
+                <button class="btn btn-ghost btn-xs" data-bw-preset="align">Align 16</button>
+                <button class="btn btn-ghost btn-xs" data-bw-preset="clrlow">Clear Low Bit</button>
+                <button class="btn btn-ghost btn-xs" data-bw-preset="sar">SAR Negative</button>
+                <button class="btn btn-ghost btn-xs" data-bw-preset="mask">Low Byte Mask</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label for="bwOp">Operation</label>
+                  <select id="bwOp">
+                    <option value="AND">AND (A &amp; B)</option>
+                    <option value="OR">OR (A | B)</option>
+                    <option value="XOR">XOR (A ^ B)</option>
+                    <option value="NOT">NOT (~A)</option>
+                    <option value="SHL">SHL (A &lt;&lt; sh)</option>
+                    <option value="SHR">SHR (logical &gt;&gt;)</option>
+                    <option value="SAR">SAR (arithmetic &gt;&gt;)</option>
+                    <option value="ROL">ROL (rotate left)</option>
+                    <option value="ROR">ROR (rotate right)</option>
+                  </select>
+                </div>
+                <div class="field"><label for="bwA">Operand A (hex / dec / 0b)</label><input id="bwA" type="text" class="full-input" value="0xF0F0002A" /></div>
+                <div class="field"><label for="bwB">Operand B (mask)</label><input id="bwB" type="text" class="full-input" value="0x000000FF" /></div>
+                <div class="field"><label for="bwShift">Shift / Rotate Count</label><input id="bwShift" type="number" min="0" max="63" value="4" /></div>
+              </div>
+              <div class="small muted mb-8">Click any bit of <strong>Operand A</strong> to toggle it:</div>
+              <div id="bwBitGrid" class="bit-wrap mb-12"></div>
+              <div class="kpi-row mb-12">
+                <div class="kpi-card"><span class="kpi-label">Result (Hex)</span><span class="kpi-value accent" id="bwKpiHex" style="font-size:16px">0x0000002A</span><span class="kpi-sub" id="bwKpiFormula">A &amp; B</span></div>
+                <div class="kpi-card"><span class="kpi-label">Unsigned / Signed</span><span class="kpi-value" id="bwKpiDec" style="font-size:16px">42</span><span class="kpi-sub" id="bwKpiSigned">signed: 42</span></div>
+                <div class="kpi-card"><span class="kpi-label">Popcount</span><span class="kpi-value ok" id="bwKpiPop">3</span><span class="kpi-sub">Set bits (Hamming wt)</span></div>
+                <div class="kpi-card"><span class="kpi-label">CLZ / CTZ / Pow2</span><span class="kpi-value" id="bwKpiZeros" style="font-size:16px">26 / 1</span><span class="kpi-sub" id="bwKpiPow2">isPowerOf2: false</span></div>
+              </div>
+              <div id="bwResBin" class="box mono small"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>4 Decompiler Reading Puzzles (x86-64 &rarr; C)</span><span id="puzzleScore" class="tag ok">0 / 4 solved</span></div>
+            <div class="card-body grid-2" id="puzzleGrid"></div>
+          </div>
+        </div>
+
+        <!-- ── LAB 7: Format Strings, Integer Overflow & UAF Simulator ────── -->
+        <div class="view" id="view-vulns">
+          <div class="view-head">
+            <div>
+              <h2>Format Strings, Integer Overflow &amp; UAF Simulator</h2>
+              <p>Safe defensive simulations of fixed-width integer wraparound, heap Use-After-Free (dangling pointers), and <code>printf(user_input)</code> stack leaks.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span>Integer Overflow &amp; Wraparound Calculator</span>
+              <div class="chip-row">
+                <button class="btn btn-ghost btn-xs" data-int-preset="u8">uint8 255 + 1</button>
+                <button class="btn btn-ghost btn-xs" data-int-preset="i8">int8 127 + 1</button>
+                <button class="btn btn-ghost btn-xs" data-int-preset="u8sub">uint8 0 - 1</button>
+                <button class="btn btn-ghost btn-xs" data-int-preset="alloc">malloc(size_t) bug</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="grid-form mb-12">
+                <div class="field"><label for="intType">Integer Type</label>
+                  <select id="intType">
+                    <option value="uint8" selected>uint8_t (0..255)</option>
+                    <option value="int8">int8_t (-128..127)</option>
+                    <option value="uint16">uint16_t (0..65535)</option>
+                    <option value="int16">int16_t (-32768..32767)</option>
+                    <option value="uint32">uint32_t</option>
+                    <option value="int32">int32_t</option>
+                  </select>
+                </div>
+                <div class="field"><label for="intA">Operand A</label><input id="intA" type="text" class="full-input" value="255" /></div>
+                <div class="field"><label for="intOp">Op</label>
+                  <select id="intOp">
+                    <option value="+">+ (add)</option>
+                    <option value="-">- (sub)</option>
+                    <option value="*">* (mul)</option>
+                  </select>
+                </div>
+                <div class="field"><label for="intB">Operand B</label><input id="intB" type="text" class="full-input" value="1" /></div>
+              </div>
+              <div id="intOut" class="callout mb-8"></div>
+              <pre class="code-block mt-0">// Safe C overflow check (GCC/Clang built-in):
+size_t total;
+if (__builtin_mul_overflow(count, sizeof(Item), &amp;total)) return NULL;
+void *buf = malloc(total); // Cannot wrap around!</pre>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Use-After-Free (Heap Dangling Pointer)</span>
+                <label class="inline-lbl"><input type="checkbox" id="uafSafe" /> Safe (p = NULL + ASan)</label>
+              </div>
+              <div class="card-body">
+                <div class="row-gap mb-8">
+                  <button id="btnUafPrev" class="btn btn-ghost btn-xs">&larr; Prev</button>
+                  <button id="btnUafNext" class="btn btn-accent btn-xs">Next &rarr;</button>
+                  <span id="uafStepLbl" class="tag">Step 1 / 5</span>
+                </div>
+                <svg id="uafSvg" class="svg-box mb-8" viewBox="0 0 540 165" aria-label="Heap use-after-free diagram"></svg>
+                <div id="uafDesc" class="callout mb-8"></div>
+                <pre id="uafCode" class="code-block mt-0"></pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span>Format String Leak Simulator</span>
+                <label class="inline-lbl"><input type="checkbox" id="fmtSafe" /> Fix: printf("%s", in)</label>
+              </div>
+              <div class="card-body">
+                <div class="field mb-8">
+                  <label for="fmtInput">Untrusted User Input</label>
+                  <input id="fmtInput" type="text" class="full-input" value="Hello %p %p %x %s" />
+                </div>
+                <div class="chip-row mb-8">
+                  <button class="btn btn-ghost btn-xs" data-fmt-preset="Hello world">Benign</button>
+                  <button class="btn btn-ghost btn-xs" data-fmt-preset="%p %p %p %p">Leak %p</button>
+                  <button class="btn btn-ghost btn-xs" data-fmt-preset="id=%x tok=%p">Mixed</button>
+                  <button class="btn btn-ghost btn-xs" data-fmt-preset="AAAA%n">%n Write</button>
+                </div>
+                <div id="fmtRisk" class="callout mb-8"></div>
+                <div class="small muted mb-8">Simulated Output:</div>
+                <div id="fmtOut" class="box mb-8"></div>
+                <pre class="code-block mt-0">// Compile with -Werror=format-security
+// UNSAFE: printf(user_input);
+// SAFE:   printf("%s", user_input);</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── LAB 8: Dynamic Linking: PLT, GOT & RELRO Tracer ───────────── -->
+        <div class="view" id="view-pltgot">
+          <div class="view-head">
+            <div>
+              <h2>Dynamic Linking: PLT, GOT &amp; RELRO Tracer</h2>
+              <p>Step through <strong>Lazy Binding</strong> (<code>call puts@plt &rarr; GOT &rarr; ld.so &rarr; libc</code>) comparing <strong>No RELRO</strong>, <strong>Partial RELRO</strong>, and <strong>Full RELRO (<code>BIND_NOW</code>)</strong>.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg" data-relro="none">No RELRO</button>
+                <button class="btn btn-sm btn-seg active" data-relro="partial">Partial RELRO</button>
+                <button class="btn btn-sm btn-seg" data-relro="full">Full RELRO</button>
+              </div>
+              <label class="inline-lbl"><input type="checkbox" id="pltWarm" /> 2nd Call (Resolved)</label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span id="pltTitle">1. main(): call puts@plt (1st call)</span>
+              <div class="row-gap">
+                <button id="btnPltPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+                <button id="btnPltNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+                <button id="btnPltReset" class="btn btn-ghost btn-sm">Reset</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <svg id="pltSvg" class="svg-box mb-12" viewBox="0 0 880 185" aria-label="PLT GOT lazy binding diagram"></svg>
+              <div class="kpi-row mb-12">
+                <div class="kpi-card"><span class="kpi-label">GOT[puts] Value</span><span class="kpi-value accent" id="pltKpiGot" style="font-size:14px">0x00401036</span><span class="kpi-sub">Current table entry</span></div>
+                <div class="kpi-card"><span class="kpi-label">.got Permissions</span><span class="kpi-value" id="pltKpiPermGot" style="font-size:16px">R--</span><span class="kpi-sub">Data relocations</span></div>
+                <div class="kpi-card"><span class="kpi-label">.got.plt Perms</span><span class="kpi-value warn" id="pltKpiPermPlt" style="font-size:16px">RW-</span><span class="kpi-sub">Function jump slots</span></div>
+                <div class="kpi-card"><span class="kpi-label">Binding Mode</span><span class="kpi-value" id="pltKpiBind" style="font-size:15px">Lazy</span><span class="kpi-sub" id="pltKpiFlag">-Wl,-z,relro</span></div>
+              </div>
+              <div id="pltDesc" class="callout"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Static vs Dynamic Linking Trade-offs</span></div>
+            <div class="card-body table-wrap">
+              <table class="mono-table">
+                <thead><tr><th>Dimension</th><th>Dynamic Linking (.so / libc)</th><th>Static Linking (all-in-one)</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Binary Size</strong></td><td>Tiny (tens of KB; shares libc)</td><td>Large (MBs; embeds libc &amp; deps)</td></tr>
+                  <tr><td><strong>RAM Sharing</strong></td><td>OS shares clean <code>R-X</code> pages across processes</td><td>Each binary loads its own copy</td></tr>
+                  <tr><td><strong>Security Patching</strong></td><td>Update <code>libc.so</code> once &rarr; fixes all apps</td><td>Must rebuild &amp; redeploy every binary</td></tr>
+                  <tr><td><strong>Startup Time</strong></td><td>Slightly slower (<code>ld.so</code> symbol lookup)</td><td>Instant (zero dynamic relocations)</td></tr>
+                  <tr><td><strong>Portability</strong></td><td>Depends on matching host glibc / libraries</td><td>Runs anywhere (ideal for <code>scratch</code> containers)</td></tr>
+                  <tr><td><strong>Attack Surface</strong></td><td>GOT/PLT indirection (mitigated by Full RELRO)</td><td>No GOT/PLT, but larger ROP gadget pool</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <!-- Tutorial Modal -->
+  <div id="tutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Binary Academy Tutorial">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">BINARY ACADEMY</span><h2>Reverse Engineering &amp; Binary Studio (18 Lessons)</h2></div>
+        <div class="tut-head-right"><span id="tutProgress" class="tab-meta">1 / 18</span><button id="btnCloseTut" class="btn btn-ghost btn-sm">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <nav class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgPct">0% complete</span><button id="btnResetTut" class="btn-link">Reset</button></div>
+          </div>
+          <div id="tutSidebar"></div>
+        </nav>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button id="btnTutPrev" class="btn btn-ghost btn-sm">&larr; Prev</button>
+            <button id="btnTutOpenLab" class="btn btn-run btn-sm">Open Live Lab</button>
+            <button id="btnTutNext" class="btn btn-accent btn-sm">Next &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reference Modal -->
+  <div id="refModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Binary Reference">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><span class="tag">QUICK REF</span><h2>Magic Bytes, ABI Registers, ELF Sections &amp; Mitigations</h2></div>
+        <button id="btnCloseRef" class="btn btn-ghost btn-sm">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter magic bytes, registers, flags, commands..." />
+        <span id="refCount" class="tab-meta"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- Command Palette -->
+  <div id="palModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Jump Palette">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="text" class="pal-input" placeholder="Jump to any lab, tool, or tutorial lesson... (Esc to close)" />
+      <div id="palList" class="pal-list"></div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

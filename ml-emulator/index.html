@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI &amp; ML Studio — Gradients, Neural Nets, Metrics, Embeddings &amp; Transformers</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="../dbms-emulator/css/styles.css" />
+  <style>
+    /* Minimal ML-specific styling (shared theme stays untouched) */
+    .kbd { font-family: var(--font-mono); font-size: 10px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--border-strong); background: #0a0f18; color: var(--text-muted); }
+    .canvas-wrap { position: relative; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .ml-canvas { width: 100%; height: auto; display: block; cursor: crosshair; image-rendering: auto; }
+    .ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+    .slider-field { display: flex; flex-direction: column; gap: 3px; min-width: 145px; flex: 1; }
+    .slider-field label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .slider-field label strong { color: var(--accent); }
+    .legend-row { display: flex; flex-wrap: wrap; gap: 10px 14px; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); align-items: center; }
+    .leg-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+    .leg-line { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: 2px; }
+    .cm-grid { display: grid; grid-template-columns: 74px 1fr 1fr; gap: 6px; font-family: var(--font-mono); }
+    .cm-hdr { display: flex; align-items: center; justify-content: center; font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 4px; }
+    .cm-cell { border-radius: 6px; border: 1px solid var(--border-strong); padding: 10px; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; }
+    .cm-cell.ok { background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.5); }
+    .cm-cell.err { background: rgba(251, 113, 133, 0.12); border-color: rgba(251, 113, 133, 0.45); }
+    .cm-cell.warn { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.45); }
+    .cm-cell input { width: 82px; text-align: center; font-family: var(--font-mono); font-size: 16px; font-weight: 700; }
+    .cm-lbl { font-size: 10.5px; font-weight: 700; color: var(--text-secondary); }
+    .tok-wrap { display: flex; flex-wrap: wrap; gap: 5px; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; padding: 10px; min-height: 54px; align-items: center; }
+    .tok-pill { display: inline-flex; flex-direction: column; align-items: center; padding: 3px 7px; border-radius: 4px; font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--border-strong); line-height: 1.25; }
+    .tok-pill small { font-size: 9px; color: var(--text-muted); }
+    .tok-c0 { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+    .tok-c1 { background: rgba(129, 140, 248, 0.16); border-color: rgba(129, 140, 248, 0.45); color: #c7d2fe; }
+    .tok-c2 { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+    .tok-c3 { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    .tok-c4 { background: rgba(192, 132, 252, 0.15); border-color: rgba(192, 132, 252, 0.45); color: #e9d5ff; }
+    .tree-box { font-family: var(--font-mono); font-size: 11.8px; line-height: 1.55; white-space: pre; overflow-x: auto; background: #070a0f; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; color: var(--text-secondary); }
+    .adv-result { padding: 12px 14px; background: linear-gradient(135deg, rgba(56,189,248,0.1), rgba(129,140,248,0.08)); border: 1px solid rgba(56,189,248,0.45); border-radius: 7px; }
+    .adv-result h3 { margin: 0 0 4px; font-size: 17px; color: #f8fafc; }
+    .mat-tbl { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+    .mat-tbl th, .mat-tbl td { border: 1px solid rgba(30, 41, 59, 0.7); padding: 4px 6px; text-align: right; }
+    .mat-tbl th { background: #101622; color: var(--text-muted); text-align: center; }
+    .mat-tbl td.row-lbl { background: #101622; color: var(--accent); text-align: left; font-weight: 700; }
+    .check-row { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer; }
+    .check-row input { accent-color: var(--accent); cursor: pointer; }
+    .vram-stack { display: flex; height: 22px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border-strong); background: #070a0f; }
+    .vram-seg { height: 100%; transition: width 0.2s; }
+    .vram-w { background: linear-gradient(90deg, #38bdf8, #0ea5e9); }
+    .vram-kv { background: linear-gradient(90deg, #c084fc, #818cf8); }
+    .vram-oh { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+    .emb-dot { cursor: pointer; transition: r 0.12s; }
+    .emb-dot:hover { stroke: #f8fafc; stroke-width: 2.2; }
+    .dim-bar-grid { display: grid; grid-template-columns: 62px 1fr 38px; gap: 3px 6px; align-items: center; font-family: var(--font-mono); font-size: 10.5px; }
+    .dim-track { height: 9px; background: #090e17; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; }
+    .dim-fill { height: 100%; border-radius: 2px; transition: width 0.18s; }
+    .mixer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 6px 10px; }
+    .mixer-item { display: flex; flex-direction: column; gap: 2px; font-family: var(--font-mono); font-size: 10.5px; }
+    .mixer-item label { display: flex; justify-content: space-between; color: var(--text-muted); }
+    .mixer-item label strong { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Back to ComputerConcepts Hub">&larr; Hub</a>
+        <div class="divider-v"></div>
+        <div class="brand">
+          <div class="brand-chip">ML</div>
+          <div class="brand-text">
+            <span class="brand-title">AI &amp; ML Studio</span>
+            <span class="brand-sub">Gradients, Neural Nets, Metrics, Embeddings &amp; Transformers</span>
+          </div>
+        </div>
+        <div class="divider-v"></div>
+        <button id="btnToggleNav" class="btn btn-ghost btn-sm">&#9776; Labs</button>
+      </div>
+      <div class="topbar-right">
+        <span class="tag ok">LIVE MATH</span>
+        <button id="btnPalette" class="btn btn-ghost btn-sm" title="Quick Jump (Ctrl+K)">&#8984; Jump <span class="kbd">Ctrl+K</span></button>
+        <button id="btnRef" class="btn btn-ghost btn-sm" title="Searchable Reference (?)">? Ref</button>
+        <button id="btnTutorial" class="btn btn-accent btn-sm">&#128214; Tutorial (21)</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-group-title">Core Optimization</div>
+        <button class="nav-item active" data-view="gd"><span class="nav-icon">GD</span><div><div class="nav-label">Gradient Descent</div><div class="nav-sub">1D/2D, SGD→Adam</div></div><span class="nav-lvl">1</span></button>
+        <button class="nav-item" data-view="reg"><span class="nav-icon">REG</span><div><div class="nav-label">Linear &amp; Logistic</div><div class="nav-sub">OLS, GD &amp; Sigmoid</div></div><span class="nav-lvl">2</span></button>
+        <button class="nav-item" data-view="nn"><span class="nav-icon">MLP</span><div><div class="nav-label">Neural Net Backprop</div><div class="nav-sub">Live XOR &amp; Circle</div></div><span class="nav-lvl">3</span></button>
+
+        <div class="sidebar-group-title">Classical ML &amp; Eval</div>
+        <button class="nav-item" data-view="cls"><span class="nav-icon">CLS</span><div><div class="nav-label">KNN, K-Means &amp; Tree</div><div class="nav-sub">Regions, WCSS, Gini</div></div><span class="nav-lvl">4</span></button>
+        <button class="nav-item" data-view="metrics"><span class="nav-icon">ROC</span><div><div class="nav-label">Metrics &amp; ROC/AUC</div><div class="nav-sub">Matrix, F1, PR Curve</div></div><span class="nav-lvl">5</span></button>
+        <button class="nav-item" data-view="poly"><span class="nav-icon">BV</span><div><div class="nav-label">Bias–Variance &amp; L2</div><div class="nav-sub">Ridge &amp; U-Curve</div></div><span class="nav-lvl">6</span></button>
+
+        <div class="sidebar-group-title">Modern AI &amp; LLMs</div>
+        <button class="nav-item" data-view="emb"><span class="nav-icon">VEC</span><div><div class="nav-label">Embeddings Visualizer</div><div class="nav-sub">PCA, k-NN, Mixer, BPE</div></div><span class="nav-lvl">7</span></button>
+        <button class="nav-item" data-view="attn"><span class="nav-icon">QKV</span><div><div class="nav-label">Self-Attention</div><div class="nav-sub">Softmax, Causal Mask</div></div><span class="nav-lvl">8</span></button>
+        <button class="nav-item" data-view="scale"><span class="nav-icon">LLM</span><div><div class="nav-label">Scaling &amp; Advisor</div><div class="nav-sub">VRAM, KV, FLOPs</div></div><span class="nav-lvl">9</span></button>
+
+        <div class="sidebar-tips">
+          <p><strong>Shortcuts:</strong> Keys <span class="kbd">1</span>–<span class="kbd">9</span> switch labs, <span class="kbd">Ctrl+K</span> Quick Jump, <span class="kbd">?</span> Ref, <span class="kbd">Esc</span> closes modals.</p>
+        </div>
+      </aside>
+
+      <section class="stage">
+        <!-- ===================== LAB 1: GRADIENT DESCENT ===================== -->
+        <div class="view active" id="view-gd">
+          <div class="view-head">
+            <div>
+              <h2>Gradient Descent &amp; Loss Landscapes</h2>
+              <p>Compare <strong>SGD</strong>, <strong>Momentum</strong>, <strong>RMSProp</strong> &amp; <strong>Adam</strong> live on convex, non-convex &amp; valley landscapes with exact analytical gradients.</p>
+            </div>
+            <div class="view-actions">
+              <button id="gdStep" class="btn btn-accent btn-sm">Step</button>
+              <button id="gdPlay" class="btn btn-run btn-sm">&#9654; Play</button>
+              <button id="gdReset" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="gdFunc">Landscape Function</label>
+                <select id="gdFunc">
+                  <option value="bowl2d">2D: f(x,y) = x² + 4y² (Elongated Bowl)</option>
+                  <option value="rosenbrock2d">2D: Rosenbrock Valley (Scaled)</option>
+                  <option value="quad1d">1D: f(x) = x² (Convex Parabola)</option>
+                  <option value="nonconvex1d">1D: f(x) = x⁴ − 3x² + x (Non-Convex)</option>
+                </select>
+              </div>
+              <div class="slider-field">
+                <label for="gdLr"><span>Learning Rate (α)</span><strong id="gdLrVal">0.16</strong></label>
+                <input id="gdLr" type="range" min="0.002" max="1.20" step="0.002" value="0.16" />
+              </div>
+              <div class="legend-row">
+                <span><span class="leg-line" style="background:#fb7185"></span>SGD</span>
+                <span><span class="leg-line" style="background:#fbbf24"></span>Momentum</span>
+                <span><span class="leg-line" style="background:#c084fc"></span>RMSProp</span>
+                <span><span class="leg-line" style="background:#34d399"></span>Adam</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="gdTitle">Contour Landscape</span><span id="gdStepBadge" class="tag">Step 0</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="gdCanvas" class="ml-canvas" width="600" height="390"></canvas></div>
+                <svg id="gdSvg1d" class="svg-box hidden" viewBox="0 0 600 390"></svg>
+              </div>
+              <div class="card-foot" id="gdNote"></div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Optimizer Telemetry</span><span id="gdFormulaTag" class="tag indigo"></span></div>
+                <div class="card-body tight">
+                  <div class="table-wrap"><table class="mono-table" id="gdTable"></table></div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Loss vs Step (log scale)</span></div>
+                <div class="card-body tight"><svg id="gdLossSvg" class="svg-box" viewBox="0 0 380 185"></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 2: LINEAR & LOGISTIC REGRESSION ===================== -->
+        <div class="view" id="view-reg">
+          <div class="view-head">
+            <div>
+              <h2>Linear &amp; Logistic Regression Lab</h2>
+              <p>Click the plot to add points! Compare closed-form <strong>OLS</strong> vs live <strong>Gradient Descent</strong>, or switch to <strong>Sigmoid Logistic Regression</strong> with live Cross-Entropy &amp; probability field.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-reg-mode="linear">Linear (OLS/GD)</button>
+                <button class="btn btn-sm btn-seg" data-reg-mode="logistic">Logistic (Sigmoid)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group" id="regPresets"></div>
+              <div class="divider-v"></div>
+              <div id="regClassWrap" class="hidden row-gap">
+                <span class="small muted">Click class:</span>
+                <button class="btn btn-xs btn-seg active" data-reg-cls="0" style="color:#fb7185">Class 0</button>
+                <button class="btn btn-xs btn-seg" data-reg-cls="1" style="color:#38bdf8">Class 1</button>
+              </div>
+              <div class="slider-field" style="max-width:210px">
+                <label for="regLr"><span>GD Learning Rate</span><strong id="regLrVal">0.08</strong></label>
+                <input id="regLr" type="range" min="0.01" max="0.60" step="0.01" value="0.08" />
+              </div>
+              <button id="regStep" class="btn btn-accent btn-sm">GD Step</button>
+              <button id="regPlay" class="btn btn-run btn-sm">&#9654; Train</button>
+              <button id="regReset" class="btn btn-ghost btn-sm">Reset Weights</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="regPlotTitle">Click plot to add data points</span><span id="regPtBadge" class="tag">0 pts</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="regCanvas" class="ml-canvas" width="600" height="400"></canvas></div>
+              </div>
+              <div class="card-foot" id="regFoot">Solid green = Closed-form OLS. Dashed amber = Live Gradient Descent.</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="kpi-row" id="regKpis"></div>
+              <div class="card">
+                <div class="card-head"><span>Parameters &amp; Formulas</span></div>
+                <div class="card-body"><div class="kv-list" id="regDetails"></div></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Loss Curve</span></div>
+                <div class="card-body tight"><svg id="regLossSvg" class="svg-box" viewBox="0 0 380 155"></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 3: NEURAL NETWORK BACKPROP ===================== -->
+        <div class="view" id="view-nn">
+          <div class="view-head">
+            <div>
+              <h2>Neural Network Backpropagation Playground</h2>
+              <p>Real <code>2 → H → 1</code> MLP trained <strong>live via exact analytical backprop</strong> + Adam. Prove visually why XOR needs a hidden layer!</p>
+            </div>
+            <div class="view-actions">
+              <button id="nnStep" class="btn btn-accent btn-sm">+1 Epoch</button>
+              <button id="nnPlay" class="btn btn-run btn-sm">&#9654; Train</button>
+              <button id="nnReset" class="btn btn-ghost btn-sm">Re-init</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="nnDataset">Dataset</label>
+                <select id="nnDataset">
+                  <option value="xor">XOR (Classic Non-Linear)</option>
+                  <option value="circle">Concentric Circle</option>
+                  <option value="spiral">Two Spirals</option>
+                  <option value="and">AND Gate</option>
+                  <option value="or">OR Gate</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="nnAct">Hidden Activation</label>
+                <select id="nnAct">
+                  <option value="tanh">Tanh</option>
+                  <option value="relu">ReLU</option>
+                  <option value="sigmoid">Sigmoid</option>
+                </select>
+              </div>
+              <div class="slider-field" style="max-width:155px">
+                <label for="nnHidden"><span>Hidden Neurons</span><strong id="nnHiddenVal">4</strong></label>
+                <input id="nnHidden" type="range" min="2" max="6" step="1" value="4" />
+              </div>
+              <div class="slider-field" style="max-width:170px">
+                <label for="nnLr"><span>Learning Rate</span><strong id="nnLrVal">0.08</strong></label>
+                <input id="nnLr" type="range" min="0.005" max="0.25" step="0.005" value="0.08" />
+              </div>
+              <div class="slider-field" style="max-width:150px">
+                <label for="nnL2"><span>L2 Decay (λ)</span><strong id="nnL2Val">0.000</strong></label>
+                <input id="nnL2" type="range" min="0" max="0.05" step="0.002" value="0" />
+              </div>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Epoch</span><span class="kpi-value accent" id="nnEpoch">0</span></div>
+            <div class="kpi-card"><span class="kpi-label">BCE Loss</span><span class="kpi-value" id="nnLoss">0.693</span></div>
+            <div class="kpi-card"><span class="kpi-label">Accuracy</span><span class="kpi-value ok" id="nnAcc">50.0%</span></div>
+            <div class="kpi-card"><span class="kpi-label">Parameters</span><span class="kpi-value" id="nnParams">17</span><span class="kpi-sub">weights + biases</span></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>2D Decision Boundary Heatmap</span><span class="tag">P(y=1 | x,y)</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="nnCanvas" class="ml-canvas" width="440" height="360"></canvas></div>
+              </div>
+              <div class="card-foot">Blue = Class 1 (p→1), Rose = Class 0 (p→0), bright boundary = p≈0.5.</div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Live Network Graph</span><span class="small muted">Width = |w|, Green +, Rose −</span></div>
+                <div class="card-body tight"><svg id="nnGraphSvg" class="svg-box" viewBox="0 0 440 210"></svg></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Training Loss Curve (BCE)</span></div>
+                <div class="card-body tight"><svg id="nnLossSvg" class="svg-box" viewBox="0 0 440 135"></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 4: KNN, K-MEANS & DECISION TREE ===================== -->
+        <div class="view" id="view-cls">
+          <div class="view-head">
+            <div>
+              <h2>Classification &amp; Clustering: KNN, K-Means &amp; CART Tree</h2>
+              <p>Click to add 2D points! Explore lazy neighborhood voting, step-by-step Lloyd centroid updates with WCSS elbow curve, and exact Gini / Entropy splits.</p>
+            </div>
+            <div class="view-actions">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-seg active" data-cls-mode="knn">KNN</button>
+                <button class="btn btn-sm btn-seg" data-cls-mode="kmeans">K-Means</button>
+                <button class="btn btn-sm btn-seg" data-cls-mode="tree">Decision Tree</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="btn-group">
+                <button class="btn btn-xs" id="clsPresetBlobs">3 Clusters</button>
+                <button class="btn btn-xs" id="clsPresetMoons">Two Moons</button>
+                <button class="btn btn-xs btn-ghost" id="clsClearPts">Clear</button>
+              </div>
+              <div class="divider-v"></div>
+              <div class="row-gap" id="clsAddClassWrap">
+                <span class="small muted">Add class:</span>
+                <button class="btn btn-xs btn-seg active" data-cls-c="0" style="color:#38bdf8">0</button>
+                <button class="btn btn-xs btn-seg" data-cls-c="1" style="color:#fb7185">1</button>
+                <button class="btn btn-xs" data-cls-c="2" style="color:#34d399">2</button>
+              </div>
+
+              <div id="clsKnnCtrls" class="row-gap">
+                <div class="slider-field" style="min-width:130px;max-width:160px">
+                  <label for="clsK"><span>Neighbors K</span><strong id="clsKVal">3</strong></label>
+                  <input id="clsK" type="range" min="1" max="15" step="1" value="3" />
+                </div>
+                <select id="clsMetric">
+                  <option value="euclidean">Euclidean (L2)</option>
+                  <option value="manhattan">Manhattan (L1)</option>
+                </select>
+              </div>
+
+              <div id="clsKmCtrls" class="row-gap hidden">
+                <div class="slider-field" style="min-width:120px;max-width:145px">
+                  <label for="clsKmK"><span>Clusters K</span><strong id="clsKmKVal">3</strong></label>
+                  <input id="clsKmK" type="range" min="2" max="5" step="1" value="3" />
+                </div>
+                <button id="kmStepBtn" class="btn btn-accent btn-sm">Assign / Update</button>
+                <button id="kmResetBtn" class="btn btn-ghost btn-sm">Re-seed</button>
+              </div>
+
+              <div id="clsTreeCtrls" class="row-gap hidden">
+                <div class="slider-field" style="min-width:120px;max-width:145px">
+                  <label for="clsDepth"><span>Max Depth</span><strong id="clsDepthVal">3</strong></label>
+                  <input id="clsDepth" type="range" min="1" max="5" step="1" value="3" />
+                </div>
+                <select id="clsCrit">
+                  <option value="gini">Gini Impurity</option>
+                  <option value="entropy">Entropy / Info Gain</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head"><span id="clsTitle">KNN Decision Regions</span><span id="clsBadge" class="tag">0 pts</span></div>
+              <div class="card-body tight">
+                <div class="canvas-wrap"><canvas id="clsCanvas" class="ml-canvas" width="560" height="390"></canvas></div>
+              </div>
+              <div class="card-foot" id="clsFoot">Click anywhere on the canvas to place a new point of the selected class.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span id="clsSideTitle">Algorithm Diagnostics</span></div>
+              <div class="card-body" id="clsSideBody"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 5: EVALUATION METRICS & ROC/AUC ===================== -->
+        <div class="view" id="view-metrics">
+          <div class="view-head">
+            <div>
+              <h2>Evaluation Metrics, Confusion Matrix &amp; ROC-AUC</h2>
+              <p>Edit <code>TP, FP, FN, TN</code> directly or scrub the classification threshold across balanced vs <strong>99% negative fraud</strong> score distributions.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-xs btn-seg active" data-met-preset="balanced">Balanced (50/50)</button>
+              <button class="btn btn-xs btn-seg" data-met-preset="fraud">Fraud (1% Pos!)</button>
+              <button class="btn btn-xs btn-seg" data-met-preset="strong">Strong Model</button>
+              <button class="btn btn-xs btn-seg" data-met-preset="noisy">Noisy Model</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field" style="max-width:340px">
+                <label for="metThr"><span>Decision Threshold (predict 1 if score ≥ θ)</span><strong id="metThrVal">0.50</strong></label>
+                <input id="metThr" type="range" min="0.01" max="0.99" step="0.01" value="0.50" />
+              </div>
+              <span id="metWarn" class="tag ok">Balanced dataset</span>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="metKpis"></div>
+
+          <div class="grid-main-side">
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Editable Confusion Matrix</span><span class="small muted">Changes update KPIs instantly</span></div>
+                <div class="card-body">
+                  <div class="cm-grid">
+                    <div></div>
+                    <div class="cm-hdr">Pred: Positive (1)</div>
+                    <div class="cm-hdr">Pred: Negative (0)</div>
+                    <div class="cm-hdr">Actual: 1</div>
+                    <div class="cm-cell ok"><span class="cm-lbl">True Positive (TP)</span><input id="cmTP" type="number" min="0" value="80" /></div>
+                    <div class="cm-cell err"><span class="cm-lbl">False Negative (FN)</span><input id="cmFN" type="number" min="0" value="20" /></div>
+                    <div class="cm-hdr">Actual: 0</div>
+                    <div class="cm-cell warn"><span class="cm-lbl">False Positive (FP)</span><input id="cmFP" type="number" min="0" value="15" /></div>
+                    <div class="cm-cell ok"><span class="cm-lbl">True Negative (TN)</span><input id="cmTN" type="number" min="0" value="85" /></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Score Distribution &amp; Threshold Cut</span></div>
+                <div class="card-body tight"><svg id="metHistSvg" class="svg-box" viewBox="0 0 540 165"></svg></div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>ROC Curve (TPR vs FPR)</span><span id="metAucTag" class="tag ok">AUC = 0.000</span></div>
+                <div class="card-body tight"><svg id="metRocSvg" class="svg-box" viewBox="0 0 340 210"></svg></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><span>Precision–Recall Curve</span><span id="metPrTag" class="tag purple">PR-AUC = 0.000</span></div>
+                <div class="card-body tight"><svg id="metPrSvg" class="svg-box" viewBox="0 0 340 190"></svg></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 6: BIAS-VARIANCE & REGULARIZATION ===================== -->
+        <div class="view" id="view-poly">
+          <div class="view-head">
+            <div>
+              <h2>Bias–Variance, Regularization &amp; Overfitting</h2>
+              <p>Fit degree <code>1–11</code> polynomials with exact <strong>Ridge (L2)</strong> normal equations <code>(XᵀX + λI')w = Xᵀy</code> and watch the Train vs Validation U-curve live.</p>
+            </div>
+            <div class="view-actions">
+              <button id="polyResample" class="btn btn-accent btn-sm">Resample Noise</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="slider-field">
+                <label for="polyDeg"><span>Polynomial Degree</span><strong id="polyDegVal">3</strong></label>
+                <input id="polyDeg" type="range" min="1" max="11" step="1" value="3" />
+              </div>
+              <div class="slider-field">
+                <label for="polyLam"><span>Ridge Penalty (log₁₀ λ)</span><strong id="polyLamVal">0.0001</strong></label>
+                <input id="polyLam" type="range" min="-6" max="1" step="0.2" value="-4" />
+              </div>
+              <div class="slider-field">
+                <label for="polyNoise"><span>Noise σ</span><strong id="polyNoiseVal">0.20</strong></label>
+                <input id="polyNoise" type="range" min="0.05" max="0.55" step="0.05" value="0.20" />
+              </div>
+              <span id="polyRegime" class="tag ok">Sweet Spot</span>
+            </div>
+          </div>
+
+          <div class="kpi-row">
+            <div class="kpi-card"><span class="kpi-label">Train MSE</span><span class="kpi-value accent" id="polyTrainMse">0.000</span></div>
+            <div class="kpi-card"><span class="kpi-label">Validation MSE</span><span class="kpi-value" id="polyValMse">0.000</span></div>
+            <div class="kpi-card"><span class="kpi-label">Gap (Val − Train)</span><span class="kpi-value" id="polyGap">0.000</span></div>
+            <div class="kpi-card"><span class="kpi-label">Weight Norm ‖w‖₂</span><span class="kpi-value" id="polyNorm">0.00</span></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Fitted Curve vs True Sine Function</span></div>
+              <div class="card-body tight"><svg id="polyFitSvg" class="svg-box" viewBox="0 0 500 320"></svg></div>
+              <div class="card-foot">Solid green dashed = true signal. Cyan = Ridge fit. Dots: blue=train, amber=validation.</div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span>Bias–Variance U-Curve (Degrees 1–11)</span></div>
+              <div class="card-body tight"><svg id="polyUCurveSvg" class="svg-box" viewBox="0 0 500 320"></svg></div>
+              <div class="card-foot">Cyan = Train MSE (drops monotonically). Rose = Validation MSE (U-shape reveals overfitting!).</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 7: EMBEDDINGS VISUALIZER & TOKENIZATION ===================== -->
+        <div class="view" id="view-emb">
+          <div class="view-head">
+            <div>
+              <h2>Embeddings Visualizer, Semantic Search &amp; Tokenizer</h2>
+              <p>Explore a <strong>28-concept 10D embedding space</strong> with <strong>Real PCA</strong>, clickable vectors, <strong>dimension barcodes</strong>, live <strong>k-NN / RAG retrieval</strong>, custom mixer sliders, sentence mean-pooling, analogy math (<code>king − man + woman ≈ queen</code>), and BPE tokenization.</p>
+            </div>
+            <div class="view-actions">
+              <label class="check-row"><input type="checkbox" id="embShowKnn" checked /> k-NN Lines</label>
+              <label class="check-row"><input type="checkbox" id="embShowAnalogy" checked /> Analogy Arrow</label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field">
+                <label for="embProjMode">2D Projection Method</label>
+                <select id="embProjMode">
+                  <option value="interp">Interpretable Semantic 2D</option>
+                  <option value="pca">Real PCA (Top 2 Eigenvectors)</option>
+                  <option value="axes">Custom Axis Pair (Slice 2 Dims)</option>
+                </select>
+              </div>
+              <div class="field hidden" id="embAxisXWrap"><label for="embAxisX">X Axis Dim</label><select id="embAxisX"></select></div>
+              <div class="field hidden" id="embAxisYWrap"><label for="embAxisY">Y Axis Dim</label><select id="embAxisY"></select></div>
+              <div class="field">
+                <label for="embMetric">Similarity Metric</label>
+                <select id="embMetric">
+                  <option value="cosine">Cosine Similarity (angle)</option>
+                  <option value="dot">Dot Product (a·b)</option>
+                  <option value="euclidean">Euclidean Distance (L2)</option>
+                  <option value="manhattan">Manhattan Distance (L1)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="embK">Top-K Neighbors</label>
+                <select id="embK">
+                  <option value="3">Top 3</option>
+                  <option value="5" selected>Top 5</option>
+                  <option value="8">Top 8</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="embQuerySrc">Active Query (★)</label>
+                <select id="embQuerySrc">
+                  <option value="vecA">Vector A</option>
+                  <option value="mixer">Custom 10D Mixer</option>
+                  <option value="sentence">Sentence Mean-Pool</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div class="card">
+              <div class="card-head">
+                <span>Interactive Embedding Space (10D → 2D)</span>
+                <div class="row-gap">
+                  <span id="embProjTag" class="tag ok">28 concepts</span>
+                </div>
+              </div>
+              <div class="card-body tight"><svg id="embSpaceSvg" class="svg-box" viewBox="0 0 600 370"></svg></div>
+              <div class="card-foot">
+                <div class="legend-row">
+                  <span><span class="leg-dot" style="background:#fbbf24"></span>Royalty</span>
+                  <span><span class="leg-dot" style="background:#38bdf8"></span>People</span>
+                  <span><span class="leg-dot" style="background:#34d399"></span>Animals</span>
+                  <span><span class="leg-dot" style="background:#c084fc"></span>AI/Tech</span>
+                  <span><span class="leg-dot" style="background:#fb7185"></span>Emotion</span>
+                  <span><span class="leg-dot" style="background:#fb923c"></span>Food/Nature</span>
+                  <span class="muted">&middot; Click any dot to set <strong>Vector A</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Nearest-Neighbor Retrieval (k-NN / RAG)</span><span id="embQueryTag" class="tag indigo">Query: king</span></div>
+                <div class="card-body" id="embKnnOut"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><span>Pairwise Similarity Calculator</span></div>
+                <div class="card-body">
+                  <div class="grid-2" style="gap:8px">
+                    <div class="field"><label for="embA">Vector A</label><select id="embA"></select></div>
+                    <div class="field"><label for="embB">Vector B</label><select id="embB"></select></div>
+                  </div>
+                  <div class="kv-list mt-12" id="embSimOut"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>10D Dimension Inspector (What IS an Embedding?)</span><span class="tag">Barcode View</span></div>
+              <div class="card-body" id="embBarcodeOut"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Vector Analogy Solver (A − B + C)</span></div>
+              <div class="card-body">
+                <div class="row-gap">
+                  <select id="anaA"></select><span class="mono">−</span>
+                  <select id="anaB"></select><span class="mono">+</span>
+                  <select id="anaC"></select>
+                </div>
+                <div id="anaResult" class="mt-12"></div>
+                <p class="small muted mt-8">Try: <code>king − man + woman</code>, <code>prince − boy + girl</code>, <code>kitten − cat + dog</code>, or <code>lion − cat + forest</code>.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span>Custom 10D Query Mixer (Live ★ Star in Space)</span>
+                <div class="btn-group">
+                  <button class="btn btn-xs" data-mix-preset="royal_youth">Royal Youth</button>
+                  <button class="btn btn-xs" data-mix-preset="ai_research">AI Lab</button>
+                  <button class="btn btn-xs" data-mix-preset="cute_pet">Cute Pet</button>
+                  <button class="btn btn-xs" data-mix-preset="cafe">Cafe</button>
+                  <button class="btn btn-ghost btn-xs" data-mix-preset="zero">Zero</button>
+                </div>
+              </div>
+              <div class="card-body"><div class="mixer-grid" id="embMixerWrap"></div></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Sentence Mean-Pooling (How RAG Embeds Chunks)</span><span id="embPoolTag" class="tag">0 matched</span></div>
+              <div class="card-body">
+                <input id="embSentence" type="text" class="full-input" value="young royal woman" placeholder="e.g. neural matrix gpu, wild lion forest, happy coffee" />
+                <div class="row-gap mt-8 small" id="embPoolTokens"></div>
+                <div class="mt-8" id="embPoolTop"></div>
+                <p class="small muted mt-8">Averaging token vectors produces one fixed-size sentence embedding. Real encoders (BERT, E5, BGE) weight tokens contextually with Self-Attention first.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Cosine Similarity Matrix Heatmap (Cluster Block Structure)</span><span class="tag">12 representative concepts</span></div>
+            <div class="card-body tight"><svg id="embHeatSvg" class="svg-box" viewBox="0 0 640 310"></svg></div>
+            <div class="card-foot">Bright diagonal blocks reveal semantic neighborhoods (Royalty, People, Animals, AI/Tech, Emotion, Food/Nature).</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Subword Tokenizer (BPE-style simulation)</span><span id="tokStats" class="tag">0 tokens</span></div>
+            <div class="card-body">
+              <textarea id="tokInput" rows="2">Transformers tokenize unfamiliar words like neuralnetworkization into meaningful subwords for deep learning models!</textarea>
+              <div class="tok-wrap mt-8" id="tokOutput"></div>
+              <div class="row-gap mt-8 small muted" id="tokMeta"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 8: TRANSFORMER SELF-ATTENTION ===================== -->
+        <div class="view" id="view-attn">
+          <div class="view-head">
+            <div>
+              <h2>Transformer Scaled Dot-Product Self-Attention</h2>
+              <p>Live exact computation of <code>Attention(Q, K, V) = softmax(QKᵀ / √dₖ) · V</code>. Toggle <strong>Causal Mask</strong> to compare GPT-style decoders vs BERT-style encoders!</p>
+            </div>
+            <div class="view-actions">
+              <label class="check-row"><input type="checkbox" id="attnCausal" /> Causal Mask (GPT decoder)</label>
+              <button id="attnSeedBtn" class="btn btn-ghost btn-sm">Reseed W<sub>Q,K,V</sub></button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-body ctrl-row">
+              <div class="field" style="flex:1;min-width:240px">
+                <label for="attnText">Input Sentence (max 10 tokens)</label>
+                <input id="attnText" type="text" value="Alice gave Bob her book" />
+              </div>
+              <div class="btn-group" id="attnPresets"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span>Attention Weight Matrix (Softmax Rows = 1.000)</span><span id="attnModeTag" class="tag ok">Encoder (Bidirectional)</span></div>
+              <div class="card-body tight"><svg id="attnHeatSvg" class="svg-box" viewBox="0 0 440 340"></svg></div>
+              <div class="card-foot">Hover/click any row token label to highlight its outgoing attention weights.</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Token-to-Token Attention Flow</span><span id="attnFocusTag" class="tag indigo">Row: All</span></div>
+              <div class="card-body tight"><svg id="attnArcSvg" class="svg-box" viewBox="0 0 440 340"></svg></div>
+              <div class="card-foot">Line thickness &amp; opacity correspond directly to exact softmax attention weight.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span>Step-by-Step Numeric Readout</span><span class="small muted">d_model = 4, d_k = 4, scale = √4 = 2.0</span></div>
+            <div class="card-body">
+              <div class="subtabs mb-8" id="attnMatTabs">
+                <button class="subtab-btn active" data-mat="weights">Weights (softmax)</button>
+                <button class="subtab-btn" data-mat="scaled">Scaled QKᵀ/√dₖ</button>
+                <button class="subtab-btn" data-mat="raw">Raw QKᵀ</button>
+                <button class="subtab-btn" data-mat="output">Output = W·V</button>
+              </div>
+              <div class="table-wrap" id="attnMatWrap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== LAB 9: LLM SCALING & ADVISOR ===================== -->
+        <div class="view" id="view-scale">
+          <div class="view-head">
+            <div>
+              <h2>LLM Scaling, VRAM Calculator &amp; Algorithm Advisor</h2>
+              <p>Estimate weights memory, <strong>KV-cache growth</strong>, Chinchilla optimal tokens (<code>20×N</code>), training FLOPs (<code>6ND</code>), and pick the right ML algorithm for your task.</p>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-xs" data-llm-preset="7b">7B Model</button>
+              <button class="btn btn-xs" data-llm-preset="8b">8B (GQA)</button>
+              <button class="btn btn-xs" data-llm-preset="70b">70B Llama</button>
+            </div>
+          </div>
+
+          <div class="grid-main-side">
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div class="card">
+                <div class="card-head"><span>Model &amp; Inference Configuration</span></div>
+                <div class="card-body grid-form">
+                  <div class="field"><label for="scParams">Parameters (B)</label><input id="scParams" type="number" step="0.5" min="0.1" value="7" /></div>
+                  <div class="field"><label for="scPrec">Precision</label>
+                    <select id="scPrec">
+                      <option value="FP32">FP32 (4 B/param)</option>
+                      <option value="FP16" selected>FP16 (2 B/param)</option>
+                      <option value="BF16">BF16 (2 B/param)</option>
+                      <option value="INT8">INT8 (1 B/param)</option>
+                      <option value="INT4">INT4 (0.5 B/param)</option>
+                    </select>
+                  </div>
+                  <div class="field"><label for="scSeq">Context Length</label><input id="scSeq" type="number" step="512" min="128" value="4096" /></div>
+                  <div class="field"><label for="scBatch">Batch Size</label><input id="scBatch" type="number" step="1" min="1" value="1" /></div>
+                  <div class="field"><label for="scLayers">Layers (L)</label><input id="scLayers" type="number" min="1" value="32" /></div>
+                  <div class="field"><label for="scKvHeads">KV Heads</label><input id="scKvHeads" type="number" min="1" value="32" /></div>
+                  <div class="field"><label for="scHeadDim">Head Dim</label><input id="scHeadDim" type="number" min="16" step="16" value="128" /></div>
+                  <div class="field"><label for="scTokens">Train Tokens (B)</label><input id="scTokens" type="number" min="1" value="140" /></div>
+                </div>
+              </div>
+
+              <div class="kpi-row" id="scKpis"></div>
+
+              <div class="card">
+                <div class="card-head"><span>Inference VRAM Breakdown (GB)</span><span id="scGpuTag" class="tag ok"></span></div>
+                <div class="card-body">
+                  <div class="vram-stack">
+                    <div class="vram-seg vram-w" id="scBarW"></div>
+                    <div class="vram-seg vram-kv" id="scBarKV"></div>
+                    <div class="vram-seg vram-oh" id="scBarOH"></div>
+                  </div>
+                  <div class="legend-row mt-8" id="scLegend"></div>
+                  <div class="kv-list mt-12" id="scDetails"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span>Which Algorithm Fits My Problem?</span><span class="tag indigo">Advisor</span></div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:10px;">
+                <div class="field"><label for="advTask">Problem Type</label>
+                  <select id="advTask">
+                    <option value="classification">Classification (categories)</option>
+                    <option value="regression">Regression (continuous number)</option>
+                    <option value="cluster">Clustering (unlabeled)</option>
+                    <option value="generation">Text / Content Generation</option>
+                  </select>
+                </div>
+                <div class="field"><label for="advData">Data Modality</label>
+                  <select id="advData">
+                    <option value="tabular">Tabular (rows &amp; columns)</option>
+                    <option value="text">Text / Documents</option>
+                    <option value="image">Images / Video</option>
+                  </select>
+                </div>
+                <div class="field"><label for="advSize">Dataset Size</label>
+                  <select id="advSize">
+                    <option value="small">Small (&lt; 5k rows)</option>
+                    <option value="medium" selected>Medium (5k – 1M)</option>
+                    <option value="large">Large (1M+)</option>
+                  </select>
+                </div>
+                <div class="field"><label for="advExplain">Interpretability Need</label>
+                  <select id="advExplain">
+                    <option value="normal">Standard accuracy focus</option>
+                    <option value="high">High (regulated / explainable)</option>
+                  </select>
+                </div>
+                <div id="advOut" class="adv-result mt-8"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== TUTORIAL MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="tutModal">
+    <div class="modal-card tut-modal-card">
+      <div class="modal-head">
+        <div class="tut-head-title"><h2>&#128214; AI &amp; ML Academy</h2><span class="tag ok">21 Lessons</span></div>
+        <div class="tut-head-right"><span class="tab-meta" id="tutMeta">1 / 21</span><button class="btn btn-ghost btn-sm" data-close="tutModal">&times; Close</button></div>
+      </div>
+      <div class="tut-layout">
+        <aside class="tut-sidebar">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-bar"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+            <div class="tut-prog-meta"><span id="tutProgText">0 / 21 done</span><button class="btn-link" id="tutResetProg">Reset</button></div>
+          </div>
+          <div id="tutNavList"></div>
+        </aside>
+        <div class="tut-main">
+          <div class="tut-scroll" id="tutContent"></div>
+          <div class="tut-footer">
+            <button class="btn btn-ghost btn-sm" id="tutPrev">&larr; Previous</button>
+            <button class="btn btn-accent btn-sm" id="tutOpenLab">Open Live Lab &rarr;</button>
+            <button class="btn btn-run btn-sm" id="tutNext">Next Lesson &rarr;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== REFERENCE MODAL ===================== -->
+  <div class="modal-backdrop hidden" id="refModal">
+    <div class="modal-card ref-modal-card">
+      <div class="modal-head">
+        <h2>? AI &amp; ML Quick Reference</h2>
+        <button class="btn btn-ghost btn-sm" data-close="refModal">&times; Close</button>
+      </div>
+      <div class="ref-toolbar">
+        <input id="refSearch" type="search" class="ref-search" placeholder="Filter formulas, activations, losses, optimizers, metrics..." />
+        <span class="tab-meta" id="refCount"></span>
+      </div>
+      <div class="ref-body" id="refBody"></div>
+    </div>
+  </div>
+
+  <!-- ===================== COMMAND PALETTE ===================== -->
+  <div class="modal-backdrop hidden" id="palModal">
+    <div class="modal-card pal-modal-card">
+      <input id="palInput" type="search" class="pal-input" placeholder="Jump to any lab, tutorial lesson, or reference..." />
+      <div class="pal-list" id="palList"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script src="js/engines.js"></script>
+  <script src="js/reference.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
