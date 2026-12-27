@@ -8,7 +8,7 @@
 
 ## Live Portal
 
-- **GitHub Pages:** [`https://nikhilgajam.github.io/nikhilgajam/ComputerConcepts`](https://nikhilgajam.github.io/nikhilgajam/ComputerConcepts)
+- **GitHub Pages:** [`https://nikhilgajam.github.io/ComputerConcepts/`](https://nikhilgajam.github.io/ComputerConcepts/)
 - **Repository:** [`https://github.com/nikhilgajam/ComputerConcepts`](https://github.com/nikhilgajam/ComputerConcepts)
 
 ---
@@ -180,7 +180,7 @@ ComputerConcepts/
 1. Push your changes to the `main` branch.
 2. Open **Repository → Settings → Pages**.
 3. Under **Build and deployment**, select **Deploy from a branch** → `main` · `/ (root)` → **Save**.
-4. Open: [`https://nikhilgajam.github.io/nikhilgajam/ComputerConcepts`](https://nikhilgajam.github.io/nikhilgajam/ComputerConcepts)
+4. Open: [`https://nikhilgajam.github.io/ComputerConcepts/`](https://nikhilgajam.github.io/ComputerConcepts/)
 
 > Includes `.nojekyll` so GitHub Pages serves all static files directly without Jekyll processing.
 
